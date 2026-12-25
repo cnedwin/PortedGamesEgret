@@ -27,13 +27,13 @@ part 3 of [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md). Item 1 came with th
 - 现象：托盘里的积木换了以后，代码把旧积木的贴图租约 `release()` 掉，但空中那块积木的 `Bitmap` 还挂着同一张贴图（已经隐藏）。`release()` 本身不报错，下一帧画面收集时抛出 `ASSET_LEASE_RELEASED`，帧循环停下。报错里看不出是哪个 `Bitmap`、哪张贴图。 · What happens: a lease was released while a hidden `Bitmap` still held it; `release()` succeeded, and the next frame threw `ASSET_LEASE_RELEASED` and the loop stopped, without saying which bitmap or texture.
 - 绕过办法：只放掉没有任何积木、也没有任何 `Bitmap` 在用的贴图（`src/view/play.mjs` 的 `forget`）。 · Workaround: release only textures no piece and no bitmap uses.
 - 建议：`Bitmap` 被赋予租约时自己记一次引用，或者 `release()` 时发现还有显示对象在用就直接报错并带上那个对象的名字；画面收集时遇到已放掉的租约，跳过这个对象并警告一次，而不是让整帧失败。 · Suggestion: let a `Bitmap` hold its own reference, or make `release()` fail at once naming the display object still using it; when drawing meets a released lease, skip that object with one warning instead of failing the frame.
-- 状态：已写入文档（引擎 #485，`8637ace`）：引擎把这条写成 guide 卡片 pixel-strips；放掉仍在显示的贴图仍不当场报错，下一帧以 `ASSET_LEASE_RELEASED` 失败。 · Documented (engine #485, `8637ace`): the engine wrote this up as its pixel-strips guide card; releasing a shown lease still does not throw, and the next frame fails with `ASSET_LEASE_RELEASED`.
+- 状态 · Status — 7.5.0 已解决。两种模式的 [沙盘](src/view/board.mjs) 使用 createWritableTexture 和 write，去掉十五条贴图及异步交换。 · Both modes now update one writable texture and no longer swap strip leases.
 
-### 4. 2D 没有可以局部更新的贴图 · No 2D texture that can be updated in part — 已写入文档 / documented
-<!-- engine-note: {"id": "SandScroll#4", "status": "documented", "topic": "texture-partial-update", "workaround": ["src/view/board.mjs"]} -->
+### 4. 沙盘贴图局部更新 · Partial texture updates — 7.5.0 已解决 / resolved
+<!-- engine-note: {"id": "SandScroll#4", "status": "resolved", "topic": "texture-partial-update"} -->
 
 - 现象：沙盘每帧都有沙在动。2D 的 `Texture` 是不可变的，`game.textureFromPixels` 每调一次就是一张新贴图（新的资源键、新的显卡纹理）。整张 200×300 的沙盘每帧重建一张贴图太浪费。 · What happens: 2D textures are immutable and each `textureFromPixels` call makes a new one; rebuilding the whole tray each frame is wasteful.
-- 绕过办法：沙盘切成十五条 200×20 的贴图，每条一个 `Bitmap`，只有沙动了的那几条重新 `textureFromPixels`，换上新租约后放掉旧的；同一条上一次还没传完就等下一帧（`src/view/board.mjs`）。 · Workaround: fifteen strip textures, each its own bitmap; only the strips whose sand moved are made again, the old lease released after the swap.
+- 旧版绕过办法：沙盘切成十五条 200×20 的贴图，每条一个 `Bitmap`，只有沙动了的那几条重新 `textureFromPixels`，换上新租约后放掉旧的；同一条上一次还没传完就等下一帧（`src/view/board.mjs`）。 · Workaround: fifteen strip textures, each its own bitmap; only the strips whose sand moved are made again, the old lease released after the swap.
 - 建议：给 2D 一个可写的贴图，例如 `game.createDynamicTexture(width, height)` 返回 `{ lease, write(pixels, rect) }`，`write` 只上传改动的矩形（WebGL2 的 `texSubImage2D`、WebGPU 的 `writeTexture`）。World3D 的 `Texture3D.setSource` 已经能换源，2D 可以对齐。 · Suggestion: a writable 2D texture whose `write(pixels, rect)` uploads only the changed rectangle, in line with `Texture3D.setSource` in World3D.
 - 状态：已写入文档（引擎 #485，`8637ace`）：引擎把本作的条带做法写成 guide 卡片 pixel-strips；可局部更新的 2D 贴图还没有。 · Documented (engine #485, `8637ace`): the engine wrote this game's strips up as its pixel-strips guide card; a 2D texture that updates in part is not there yet.
 

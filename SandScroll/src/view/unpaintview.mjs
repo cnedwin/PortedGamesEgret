@@ -150,8 +150,7 @@ export async function createUnpaintView(app, scope, root, kit, game, hooks) {
   const field = root.addChild(scope.use(new DisplayObjectContainer()));
   field.x = b.x;
   field.y = b.y;
-  const board = await createBoardView(scope, field, game, textures, { scale: S });
-  scope.use(board);
+  const board = await createBoardView(scope, field, game, app.game, { scale: S });
   const streams = root.addChild(scope.use(new Sprite()));
   const beltLayer = root.addChild(scope.use(new DisplayObjectContainer()));
   const laneLayer = root.addChild(scope.use(new DisplayObjectContainer()));

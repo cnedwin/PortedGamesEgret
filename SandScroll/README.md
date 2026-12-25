@@ -87,7 +87,7 @@ Your first clear sets the palette of Spring Hills. Azurite shades the far peaks,
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
 | `@egret/engine/web/game` · `createBrowserGame` | 舞台、帧循环、指针与键盘；有可用的 WebGPU 适配器时用 WebGPU，否则 WebGL2（`?backend=` 可指定） · the stage, the loop, pointer and keys; WebGPU where an adapter is available, WebGL2 otherwise | `src/main.mjs` |
-| `game.textureFromPixels` | 沙盘切成十五条贴图，哪条有沙动了只重传哪条；每块积木一张贴图 · the tray as fifteen strip textures, only the strips that changed sent again; one texture a piece | `src/view/board.mjs`、`src/view/play.mjs` |
+| `game.createWritableTexture` · `write` | 两种沙盘共用按行更新的画法，堆叠遮蔽与闪光算完后跳过没有变化的行段。积木仍使用单独的静态纹理。 · Both modes write changed rows into one persistent texture, including shading and glints. Falling pieces retain static textures. | [board.mjs](src/view/board.mjs) |
 | `Bitmap`（默认最近点采样 · nearest sampling by default） | 沙粒放大两倍仍然颗颗分明 · grains stay sharp at twice their size | `src/view/board.mjs` |
 | `Sprite.graphics` | 落点光柱、警戒线、空中的光点、暂停时的遮罩 · the shaft, the dashed line, the sparks in flight, the shade behind the pause | `src/view/play.mjs`、`src/screens.mjs` |
 | `clearAlpha: 0`（透明画布 · a clear canvas） | 紫檀框、碟子、手卷与装裱、卷首和卷尾的画由页面在引擎画布下面画一次，引擎每帧只画会动的东西 · the frame, the dishes, the scroll and its mount, the title and the end are painted once by the page under the engine's canvas, which draws only what moves | `src/main.mjs`（`backdrop`） |
@@ -133,7 +133,6 @@ Your first clear sets the palette of Spring Hills. Azurite shades the far peaks,
 - 关卡编辑器与分享码（会用到引擎的文字输入框和段落排版）。 · A level editor with share codes (which will use the engine's text input and paragraphs).
 - 用 WebGPU 计算着色器跑沙的模拟：引擎现在还没有开放计算通道（ENGINE-NOTES 5），沙的规则在主线程上跑。 · Running the sand on WebGPU compute: the engine has no compute pass yet (ENGINE-NOTES 5); the rules run on the main thread.
 - 每日一卷、更多拆画关卡和卷轴收藏。 · A scroll of the day, more unpaint pictures and a shelf of finished scrolls.
-- 沙盘本身（十五条贴图）在软件渲染下仍是主要开销；引擎有了可局部更新的贴图（ENGINE-NOTES 4）后可以合成一张。 · The tray's fifteen strips are still the main cost under software drawing; a texture updatable in part (ENGINE-NOTES 4) would make them one.
 
 ## 目录结构 · Layout
 
@@ -145,7 +144,7 @@ Your first clear sets the palette of Spring Hills. Azurite shades the far peaks,
 | `src/sim/sand.mjs` | 作画规则：沙盘、积木、落沙、连通消除、连消、警戒线、爆竹、无尽沙盘 · the painting rules |
 | `src/sim/unpaint.mjs` | 拆画规则：取样成沙、发桶、传送带、合成、堵住 · the unpaint rules |
 | `src/view/unpaintview.mjs`、`src/view/unpaintart.mjs` | 拆画的画面、从山水取样成沙 · the unpaint view and sampling the picture |
-| `src/view/board.mjs` | 沙盘的像素着色与分条上传 · shading the grains and sending strips |
+| `src/view/board.mjs` | 沙盘着色与局部写入 · grain shading and partial writes |
 | `src/view/play.mjs` | 一局的画面：布局、托盘、拖放、光柱、特效、手卷 · the round's view |
 | `src/view/scroll.mjs` | 用代码画的三卷山水和揭开合成 · the three painted scrolls and their uncovering |
 | `src/audio/sound.mjs` | 合成音效与背景音乐 · synthesized sound and music |
@@ -156,7 +155,7 @@ Your first clear sets the palette of Spring Hills. Azurite shades the far peaks,
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1，见 `vendor/SOURCE.md`）。 · Engine commit `78a87ea3` (see `vendor/SOURCE.md`).
+- 引擎提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0，见 `vendor/SOURCE.md`）。 · Engine commit `cb6e72e1` (see `vendor/SOURCE.md`).
 - 生成命令（在引擎仓库里）· Made with, in the engine repository:
 
 ```sh

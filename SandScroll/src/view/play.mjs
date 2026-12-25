@@ -209,8 +209,7 @@ export async function createPlayView(app, scope, root, kit, game, hooks) {
   field.x = b.x;
   field.y = b.y;
   const shaft = field.addChild(scope.use(new Sprite()));
-  const board = await createBoardView(scope, field, game, textures, { scale: S });
-  scope.use(board);
+  const board = await createBoardView(scope, field, game, app.game, { scale: S });
   const queueTargets = field.addChild(scope.use(new Sprite()));
   const danger = field.addChild(scope.use(new Sprite()));
   const fx = field.addChild(scope.use(new DisplayObjectContainer()));
