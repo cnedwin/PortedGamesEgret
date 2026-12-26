@@ -1,5 +1,30 @@
 # 品质验收 · Quality — Tea Horse Road · 茶马古道
 
+## 7.5.0 · 沿途捎货 / Optional pickups
+
+本机 macOS，Node 26.7，100/100 单测和引擎检查通过。发布包只增加 7,347 字节脚本，gzip 对照增加约 3 KB，无新增美术或音频下载。Edge 159 通过游戏内的辅助转向和加速模拟跑完以下路线。接单走浏览器触控、键盘与鼠标输入，未测真机、实体手柄和真实玩家偏好。
+
+The macOS run passed 100 Node tests and the Egret check. The production script grew by 7,347 bytes, about 3 KB with gzip. No art or audio downloads were added. Edge 159 used assisted steering and accelerated simulation between browser inputs. Physical phones, gamepads and player preferences remain untested.
+
+| 脚本 · Runner | 路线 · Route | 结果 · Result |
+|---|---|---|
+| [haul.mjs](test/haul.mjs) | 中文触控稳送，种子 80 · Steady, touch | 3/3 单，+30 茶票，送达 72 捆 · 3 drops, +30, 72 delivered |
+| [haul.mjs](test/haul.mjs) | 英文键鼠快送，种子 55 · Express, keyboard and mouse | 3/3 单，+48 茶票，送达 72 捆 · 3 drops, +48, 72 delivered |
+| [expedition.mjs](test/expedition.mjs) | 略过全部捎货，换胎换单 · Skip all, change tyres and contracts | 7/7 路印，送达 72 捆，能再次出发 · All seals, 72 delivered, new journey available |
+| [relay.mjs](test/relay.mjs) / [caravan.mjs](test/caravan.mjs) | 鸣笛、货单、摄影、读档 · Horns, manifest, photo, reload | 三次鸣笛和存档恢复通过 · All calls and restore passed |
+
+在本目录运行 `TEA_METAL=1 node test/haul.mjs <输出目录>`。另检 568 × 320 触控按钮安全区、44 像素目标、暂停冻结与过桥后减速提示。输入 `?seed=80` 开始新旅程即可复现货物和邀约位置。旧存档沿用出发时间。途中收据在 `journey.hauls`，终点保留最近一趟的 `lastHauls`。每段记录选单位置、选择、用时、平稳里程、结果、原因和加赏。可据此核对实际接单比例和不同送法的失手原因，不上传记录。
+
+Run `TEA_METAL=1 node test/haul.mjs <output-folder>` here. The check covers 568 × 320 touch bounds, 44 px targets, paused clocks and braking after the bridge. Start a new trip with `?seed=80` to reproduce the offers. Earlier saves use their departure time. Local receipts in `journey.hauls` and the most recent completed trip in `lastHauls` record where and how a player chose, elapsed time, steady metres, outcome, reason and bonus. They allow local review of take-up and failures. The game sends no receipts.
+
+**自愿试玩**　从本目录运行 `node test/player-trial.mjs --check` 确认旧版和候选版均可驾驶。完整克隆保留 9535e467 后，使用 `node test/player-trial.mjs /path/outside/repo/round-01.json 1`，每位同意的试玩者用新文件和递增序号。两个版本各开独立浏览器环境，轮换顺序，开到第一驿。先自由选择，再分别询问乐趣、重玩意愿和偏好原因。仅在本机记录，提前退出单列，自动化自检不计入问卷。真实反馈尚待收集。
+
+**Opt-in playtest.** Run `node test/player-trial.mjs --check` with the reference commit available. Two isolated sessions use opposite orders for successive participants. Ask about fun and replay intent after each first leg. Keep the local records separate from automation and count early exits. No player ratings have been collected.
+
+**历史标题差异**　Chromium 153 SwiftShader 的 `test/accept.mjs` 出发、跳过、油门、松手均通过。标题与历史基线相差 3.082%，超过 2% 门槛。相同机器、浏览器和画幅下，0a0278f2 和本次发布包的标题 PNG 逐字节相同。未改基线或门槛。
+
+**Title baseline.** Chromium 153 with SwiftShader passed departure, skip, throttle and release in `test/accept.mjs`. The title exceeded the 2% historical threshold at 3.082%. Under identical conditions, the title PNGs from 0a0278f2 and the current build matched byte for byte. The baseline and threshold are unchanged.
+
 ## 7.5.0 · 鸣笛接力 / Caravan calls
 
 macOS，87 项 Node 测试和引擎检查通过。Edge 生产包使用触屏模拟与 H 键完成三次应答，弯道间用游戏自带的辅助转向和加速仿真。车队抵达溪畔驿，72 捆茶、两枚路印，存档收入 102 茶票，已含三次应答的 10 票。未测手机真机。

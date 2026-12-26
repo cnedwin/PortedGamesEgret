@@ -1,5 +1,6 @@
 // Transport contracts are settled once, on entering a post. Only the checkpoint
 // is persisted; retrying a stage can neither clone vouchers nor stack seals.
+import { receipt as haulReceipt } from './haul.mjs';
 import { relayReward } from './relay.mjs';
 import { clamp } from '../world/noise.mjs';
 import { spurOffset } from '../world/geography.mjs';
@@ -121,13 +122,14 @@ export function driveLeg(stage, seconds, { s, kmh, offset, slip, depth, hit = 0 
   return { won, title: section.title };
 }
 
-export function settle(stage, cargo, priorSeals = 0) {
+export function settle(stage, cargo, priorSeals = 0, consignment) {
   const delivered = clamp(cargo / 72);
   const eligible = cargo > 0 && (stage.contract === 'tea' ? cargo >= 68 :
     stage.contract === 'rush' ? stage.seconds <= timeLimit(stage) : Math.ceil(stage.condition) >= 94);
   const bonus = eligible ? CONTRACTS[stage.contract].bonus : 0;
   const seals = Math.max(0,stage.seals.length-priorSeals);
   const relay = relayReward(stage);
-  const reward = Math.floor(50 * delivered * (0.55 + 0.45 * stage.condition/100)) + bonus + seals*12 + relay;
-  return { ...(relay ? { relay } : {}), ...(stage.receipt?{trail:stage.receipt}:{}), reward, bonus, seals, earned: stage.earned + reward };
+  const haul = haulReceipt(consignment, cargo);
+  const reward = Math.floor(50 * delivered * (0.55 + 0.45 * stage.condition/100)) + bonus + seals*12 + relay + (haul?.reward ?? 0);
+  return { ...(haul ? { haul } : {}), ...(relay ? { relay } : {}), ...(stage.receipt?{trail:stage.receipt}:{}), reward, bonus, seals, earned: stage.earned + reward };
 }

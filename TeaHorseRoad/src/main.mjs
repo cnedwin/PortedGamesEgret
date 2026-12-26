@@ -18,6 +18,7 @@ import { createConvoy } from './play/convoy.mjs';
 import { createEffects } from './play/effects.mjs';
 import { CONTRACTS, TYRES, canChange, canRepair, driveLeg, trailText, loadStageData, newStage, settle, statusFor, timeLimit } from './play/dispatch.mjs';
 import { createLens, VIEWS } from './play/lens.mjs';
+import { chooseHaul, driveHaul, haulLine, planHaul, receipt } from './play/haul.mjs';
 import { answerCall, relayCue, CALLS } from './play/relay.mjs';
 import { pacePedal } from './play/pace.mjs';
 import { createDriveInput } from './play/input.mjs';
@@ -123,7 +124,7 @@ const startS = (station) => STATIONS[station].s + (station === 0 ? 0 : 14);
 const beginS = params.has('film') ? STATIONS[3].s - 143 : params.has('s') ? Number(params.get('s')) : startS(journey?.station ?? 0);
 const p0 = pointAt(beginS);
 let stage = loadStageData(journey?.stage, journey?.station ?? 0, beginS);
-let prevKmh = 0;
+let prevKmh = 0, haul;
 const roadSample = {};
 const pace = pacePedal();
 
@@ -216,7 +217,7 @@ ui.projection = ui.game.scope.use(createBrowserSemantics({
   semantics: ui.semantics, canvas: ui.overlay.canvas, width: ui.game.screen.width, height: ui.game.screen.height,
   label: english ? 'Tea Horse Road' : '茶马古道 · Tea Horse Road', onError: (cause) => console.warn('semantics', cause)
 }));
-markers = createMarkers(ui.overlay, camera, { sceneCanvas: canvas,
+markers = createMarkers(ui.overlay, camera, { sceneCanvas: canvas, english,
   calls: CALLS.map(({ s, min, max }) => {
     const [x, y, z] = pointAt(s), [dx, dz] = directionAt(s);
     return { x: x - dz * 4.5, y: y + 3.3, z: z + dx * 4.5, zh: min + '–' + max };
@@ -279,11 +280,26 @@ async function restoreConvoy(s) {
   placeConvoy(s);
 }
 
+function planConsignment() {
+  haul = planHaul(stage.station, journey?.haulSeed ?? journey?.startedAt);
+  if (!haul) return;
+  const [x,y,z] = pointAt(haul.end), [dx,dz] = directionAt(haul.end);
+  markers.setDrop([x - dz * 4.5, y + 3.3, z + dx * 4.5]);
+}
+
+function takeConsignment(mode) {
+  if (state !== 'drive' || paused || !chooseHaul(haul,mode)) return;
+  sound.play('arrive', null, { volume: .26 });
+  input.rumble(.22, 90);
+  updateHud(0);
+}
+
 function placeConvoy(s) {
   lens.reset();
   prevKmh = 0;
   pace.clear();
   stage = loadStageData(journey?.stage, journey?.station ?? 0, s);
+  planConsignment();
   convoy.setTyres(stage.tyres);
   convoy.lead.model.setOrder(stage.contract);
   convoy.trucks.forEach((truck, i) => convoy.reset(truck, Math.max(2, s - i * 16)));
@@ -319,6 +335,7 @@ async function buildHudNow() {
       semantics: ui.semantics,
       onPause: () => pause(true),
       onManifest: () => pause(true, true),
+      onChoose: takeConsignment,
       onHorn: () => honk(),
       onCamera: () => nextView(),
       onRecover: () => recover()
@@ -352,7 +369,7 @@ async function updatePlace(overlay = hud) {
 
 function updateHud(seconds, overlay = hud, relay = currentCall()) {
   const lead = convoy.lead;
-  overlay?.update(seconds, { relay, s: lead.s, kmh: Math.abs(lead.vehicle.speed) * 3.6, cargo: convoy.cargo, capacity: convoy.capacity, odometerKm: odometer / 1000, drive: lead.driveState, order: statusFor(stage), pace: pace.target });
+  overlay?.update(seconds, { relay, haul:state==='drive' && !paused ? haul : null, s: lead.s, kmh: Math.abs(lead.vehicle.speed) * 3.6, cargo: convoy.cargo, capacity: convoy.capacity, odometerKm: odometer / 1000, drive: lead.driveState, order: statusFor(stage), pace: pace.target });
 }
 
 /** Say a line in the subtitles. */
@@ -441,12 +458,19 @@ async function showTitle() {
   if (startupReady) screen.focusFirst();
 }
 
+function newDeparture() {
+  const value = freshJourney(convoy.trucks.map(() => TRUCK.cargoSlots));
+  const seed = params.get('seed');
+  if (seed && /^\d{1,10}$/.test(seed)) value.haulSeed = Number(seed) >>> 0;
+  return value;
+}
+
 async function startJourney(fresh) {
   if (state !== 'title' || !startupReady) return;
   state = 'opening';
   void sound.start();
   if (fresh || !save.data.journey) {
-    journey = freshJourney(convoy.trucks.map(() => TRUCK.cargoSlots));
+    journey = newDeparture();
     save.update((data) => {
       data.journey = { ...journey };
     });
@@ -530,10 +554,22 @@ function noteDrive(step) {
   const lead = convoy.lead, v = lead.driveState;
   const speed = Math.abs(v.kmh);
   const road = nearestRoad(lead.chassis.position[0], lead.chassis.position[2], roadSample);
-  const event = driveLeg(stage, step, {
+  const sample = {
     s: lead.s, kmh: speed, offset: road.d * road.side, slip: v.slip, depth: v.depth,
     hit: (prevKmh - speed) / 3.6
-  });
+  };
+  const event = driveLeg(stage, step, sample);
+  const handoff = driveHaul(haul, step, sample);
+  if (handoff === 'won') {
+    const r = receipt(haul);
+    say({ who:'drolma', zh:haulLine(r,false), en:haulLine(r,true) }, 2.8);
+    sound.play('arrive', null, { volume:.45 });
+    input.rumble(.34, 160);
+  } else if (handoff === 'missed') {
+    const reason = haul.reason === 'late' ? ['交货超时','Too late'] :
+      haul.reason === 'overshot' ? ['错过慢交区','Missed the drop'] : ['货筐颠簸过多','Rough ride'];
+    say({ who:'drolma', zh:reason[0]+'，原单照送。', en:reason[1]+'. Main contract unchanged.' }, 2.8);
+  }
   prevKmh = speed;
   if (event?.won) {
     say({ zh: '收下「' + event.title + '」路印  ·  到驿加赏 12 茶票', en: 'Road seal earned. +12 vouchers at the next post.' }, 3.2);
@@ -778,14 +814,16 @@ async function arrive(index) {
     truck.vehicle.throttle = 0;
     truck.vehicle.brake = 1;
   }
-  const bill = settle(stage, convoy.cargo, journey.stage?.seals?.length ?? 0);
+  const bill = settle(stage, convoy.cargo, journey.stage?.seals?.length ?? 0, haul);
   stage.earned = bill.earned;
   stage = newStage(index, startS(index), stage);
+  planConsignment();
   convoy.lead.model.setOrder(stage.contract);
   prevKmh = 0;
   journey = {
     ...journey,
     bill,
+    hauls: [...(Array.isArray(journey.hauls) ? journey.hauls : []), bill.haul ?? null].slice(-3),
     stage: { ...stage, seals: [...stage.seals] },
     station: index,
     cargo: cargoOf(),
@@ -804,6 +842,7 @@ async function arrive(index) {
 }
 
 async function stationCard(index) {
+  const additions = [journey.bill?.relay && ((english ? 'Horn +' : '鸣笛 +') + journey.bill.relay), haulLine(journey.bill?.haul, english)].filter(Boolean);
   const station = landmarks.stations[index],
     line = STATION_LINES[index],
     cargo = convoy.cargo;
@@ -819,8 +858,7 @@ async function stationCard(index) {
       { kind: 'title', zh: english ? station.english : station.name, en: station.english },
       { kind: 'text', zh: english ? line.en : line.zh },
       { kind: 'text', zh: english ? `${cargo} bundles · +${journey.bill?.reward ?? 0} vouchers · ${journey.bill?.seals ?? 0} seals` : `送到 ${cargo} 捆  ·  进账 ${journey.bill?.reward ?? 0} 茶票  ·  本段路印 ${journey.bill?.seals ?? 0}` },
-      ...(journey.bill?.relay ? [{ kind: 'note', zh: english ? 'Includes +' + journey.bill.relay + ' for horn calls' :
-        '含鸣笛接力加赏 ' + journey.bill.relay + ' 茶票' }] : []),
+      ...(additions.length ? [{ kind:'note', zh:(english?'Includes ':'含 ') + additions.join('  /  ') }] : []),
       ...(journey.bill?.trail ? [{kind:'trail',zh:trailText(journey.bill.trail,english),strip:journey.bill.trail.strip,english}] : []),
       { kind: 'note', zh: english ? "Progress saved at this post" : `已存档  ·  Saved    /    ${line.en}` },
       { kind: 'buttons', items: [
@@ -914,6 +952,7 @@ async function finish() {
     record = { delivered, seconds: Math.round(journey.seconds), stolen: journey.stolen, recovered: journey.recovered, knocked: journey.knocked };
   save.update((data) => {
     data.best = better(data.best, record);
+    data.lastHauls = journey.hauls;
     data.journey = null;
   });
   const media = (file) => new URL('../media/' + file, import.meta.url).href;
@@ -941,6 +980,9 @@ async function results(record) {
   state = 'end';
   sound.setMood(0);
   const story = ending(record.delivered / convoy.capacity);
+  const taken = (journey?.hauls ?? []).filter(item => item?.mode);
+  const wins = taken.filter(item => item.reward > 0);
+  const extra = wins.reduce((sum,item)=>sum+item.reward,0);
   card = await openCard(ui.game, {
     semantics: ui.semantics,
     sound,
@@ -950,6 +992,8 @@ async function results(record) {
     rows: [
       { kind: 'title', zh: english ? story.title.en : story.title.zh, en: story.title.en },
       { kind: 'text', zh: english ? `${stage.earned} vouchers · ${Math.ceil(stage.condition)}% intact · ${stage.seals.length}/7 seals` : `本程收入 ${stage.earned} 茶票 · 完好 ${Math.ceil(stage.condition)}% · 路印 ${stage.seals.length}/7` },
+      ...(taken.length ? [{kind:'note', zh:english ? 'Pickups '+wins.length+'/'+taken.length+' · +'+extra+' vouchers included' :
+        '沿途捎货 '+wins.length+'/'+taken.length+' 单送达 · 本程含加赏 '+extra+' 茶票'}] : []),
       ...story.lines.flatMap((line) => english ? [{ kind: 'text', zh: line.en }] : [
         { kind: 'text', zh: line.zh },
         { kind: 'note', zh: line.en }
@@ -981,6 +1025,8 @@ function tick(dt) {
     else if (card && (state === 'title' || state === 'end')) card.close();
   }
   if (state === 'drive' && !paused) {
+    if (input.pressed('gentle')) takeConsignment('gentle');
+    else if (input.pressed('rush')) takeConsignment('rush');
     if (input.pressed('horn')) honk();
     if (input.pressed('camera')) nextView();
     if (input.pressed('recover')) recover();
@@ -1091,7 +1137,8 @@ function tick(dt) {
   waters.update(elapsed, pos);
   sound.update(step, { snow: biome[2] });
   const relay = state === 'drive' ? currentCall() : null;
-  if (state === 'drive' || state === 'station') markers.update(nextStation, lead.s, relay?.index);
+  if (state === 'drive' || state === 'station') markers.update(nextStation, lead.s, relay?.index,
+    haul?.phase==='running' && lead.s >= haul.end-112);
   placeTimer -= step;
   if (placeTimer <= 0) {
     placeTimer = 1;
@@ -1251,7 +1298,7 @@ if (params.has('film')) {
   ui.overlay.canvas.style.display = 'none';
   window.teaHorseRoadFilm = { seconds: FILM_SECONDS, frame: filmFrame, settle: (seconds) => { for (let t = 0; t < seconds; t += 1 / 30) filmFrame(0, 1 / 30); } };
 } else if (params.has('s')) {
-  journey = freshJourney(convoy.trucks.map(() => TRUCK.cargoSlots));
+  journey = newDeparture();
   journey.station = Math.max(0, STATIONS.findLastIndex((station) => station.s <= beginS));
   placeConvoy(beginS);
   void beginDriving();
@@ -1275,6 +1322,7 @@ window.egretGame = { get ready() { return startupReady && !globalThis.egretLaunc
 window.teaHorseRoad = {
   app,
   convoy,
+  get haul() { return haul ? { ...haul } : null; },
   get dispatch() { return { ...stage, seals: [...stage.seals] }; },
   get view() { return lens.view; },
   get pace() { return pace.target; },

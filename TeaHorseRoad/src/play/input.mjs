@@ -9,6 +9,8 @@ import { bindBrowserInputActions } from '@egret/engine/web/kit';
 import { createBrowserGamepadInput } from '@egret/engine/web/gamepad';
 
 const BUTTONS = {
+  gentle: ['Key:Digit1', 'Key:Numpad1'],
+  rush: ['Key:Digit2', 'Key:Numpad2'],
   horn: ['Key:KeyH', 'Key:KeyE'],
   camera: ['Key:KeyC'],
   handbrake: ['Key:Space'],
@@ -18,7 +20,7 @@ const BUTTONS = {
   recover: ['Key:KeyR']
 };
 // Gamepad buttons by their standard names for the same actions.
-const PAD = { horn: 'y', camera: 'r3', handbrake: 'x', pause: 'start', confirm: 'a', recover: 'select' };
+const PAD = { gentle: 'l1', rush: 'r1', horn: 'y', camera: 'r3', handbrake: 'x', pause: 'start', confirm: 'a', recover: 'select' };
 
 export function createDriveInput({ onError } = {}) {
   const actions = createInputActions({
