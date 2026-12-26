@@ -689,7 +689,7 @@ function hurtHero(game, amount, from, move, foe) {
   hero.vx = ((hero.x - from.x) / d) * push;
   hero.vz = ((hero.z - from.z) / d) * push;
   hero.freeze = move.heavy ? 0.1 : 0.06;
-  emit(game, 'hurt', { x: hero.x, z: hero.z, heavy: !!move.heavy, amount });
+  emit(game, 'hurt', { x: hero.x, z: hero.z, face: toward + Math.PI, heavy: !!move.heavy, amount });
   if (fell(game)) return 'dead';
   enter(hero, 'hurt');
   hero.staggerFor = move.heavy ? HERO.hurt.stagger * 1.5 : HERO.hurt.stagger;

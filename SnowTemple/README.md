@@ -121,6 +121,12 @@ The dice fall differently every time, and these make each run play differently t
 - [徽记](src/ui/insignia.mjs) 分战技、枪谱、回目三张透明图集。攻击与回马枪只换裁切区域。标题可操作后才请求战技图，加载失败可用矢量图继续。 · Three transparent sheets hold actions, spear studies and chapter illustrations. The riposte changes the crop in place. Action art loads after title input is ready, with vector fallback.
 - 启动入口与三个共享模块先加载。[续篇场景](src/view/journey-scene.mjs)和[遭遇规则](src/rules/journey.mjs)在启程时按需加载。换回期间先准备角色、场景和着色程序，再交还操作。 · The entry and three shared modules load first. Journey scenery and encounters load on departure. Each chapter prepares characters, scenery and programs before returning control.
 
+## 衣甲与发力 · Cloth and spear work
+
+五名角色的三档 GLB 在解码后重排衣袖、衣摆与靴口的骨骼权重。林冲衣摆随髋腿运动，绛巾两尾随风扬起。直刺、横扫、下劈由右腕送枪，左手沿杆滑动。兵器击中时，人物沿来招方向侧倾回正，火星分向溅开。格挡与反击的时机、可移动出枪的窗口和判伤规则保持原样。
+
+All five GLB bodies share a one-time garment skin refit at each detail level. Lin Chong’s hip and thigh joints carry the coat while the cloak joint carries the scarf tails. His right wrist drives each strike and the left hand slides on the shaft. Directional recoil and split sparks leave the damage, movement and counter windows intact.
+
 ## Staged character loading · 角色分阶段加载
 
 The illustrated loading screen appears first. Lin Chong's GLB loads alongside the scene and is used from the first rendered frame. The three yard roles load after the first frame with two concurrent requests. Lu Qian loads separately after them. Every role enters the scene with its chosen body and keeps it for the visit. If networking delays a body, combat waits until the relevant roles are ready. The three scene packs contain only scenery and equipment. Their former stock bodies share one separate pack, requested if a GLB is unavailable or if `?characters=original` is selected.

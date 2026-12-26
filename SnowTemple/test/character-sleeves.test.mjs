@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import '../vendor/node-register.mjs';
+import { fitGarment, BONES } from '../src/view/rig.mjs';
 
 const { Mesh3D, loadGltf3D } = await import('@egret/engine/world3d');
 const assets = new URL('../assets/characters/', import.meta.url);
@@ -46,6 +47,20 @@ for (const [role, tiers] of Object.entries(roles)) {
         assert.equal(meshes.length, 2);
         const [body, hands] = meshes;
         assert.equal(hands.geometry.drawCount, 6652 * 3);
+        fitGarment(body.geometry, role);
+        const joints = body.geometry.getAttribute('joints').data;
+        const weights = body.geometry.getAttribute('weights').data;
+        const cloak = BONES.indexOf('cloak');
+        for (let i = 0; i < weights.length; i += 4) {
+          let total = 0;
+          for (let j = i; j < i+4; j++) {
+            assert.ok(Number.isFinite(weights[j]) && weights[j] >= 0);
+            assert.ok(joints[j] < body.skeleton.bones.length);
+            assert.ok(joints[j] !== cloak || !weights[j], name+' sewn cloth follows the torso');
+            total += weights[j];
+          }
+          assert.ok(Math.abs(total - 1) < 1e-5, name+' normalized skin');
+        }
         for (const side of ['L', 'R']) {
           const wrist = body.skeleton.bones.find(bone => bone.name === 'palm' + side).matrixWorld;
           for (const depth of [0.020, 0.035, 0.055, 0.072]) {

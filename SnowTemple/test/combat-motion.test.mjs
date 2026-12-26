@@ -8,7 +8,7 @@ import { HANDS } from '../src/view/rig.mjs';
 import { attackTiming, sampleCombat } from '../src/view/combat-motion.mjs';
 
 // The engine is found under the names the page uses: the vendored copy brings its own Node loader.
-const { createFigure, heroPose, foePose, pose } = await import('../src/view/figures.mjs');
+const { createFigure, heroPose, foePose, pose, takeImpact } = await import('../src/view/figures.mjs');
 const { loadModels, loadStockCharacters } = await import('../src/view/models.mjs');
 const assets = createSnowWebAssets({ fetch: async url => new Response(await readFile(url)) });
 const models = await loadModels(assets, 'low');
@@ -124,5 +124,48 @@ test('the thrust rotates relief with the blade and keeps the low-detail material
   } finally {
     hero.dispose();
     low.dispose();
+  }
+});
+
+test('the spear clears the ribs and both hands are spaced along the haft during each active cut', () => {
+  for (const hz of [30, 60, 120]) for (const [cut, timing] of HERO.cuts.entries()) {
+    const f = createFigure('hero', models, 'low');
+    try {
+      const dt = 1/hz;
+      for (let frame = -hz; frame/hz < timing.windup + timing.active; frame++) {
+        const t = frame/hz, state = t < 0 ? { state: 'free' } : { state: 'cut', t, cut };
+        const [target, rate] = heroPose(state, HERO, t, 0, 0, f.gait, dt);
+        pose(f, target, rate, dt);
+        if (t < timing.windup) continue;
+        const { weapon, spine, palmL, palmR } = f.joints;
+        const chest = weapon.worldToLocal([], spine.localToWorld([], [0,.26,-.06]));
+        const support = weapon.worldToLocal([], palmL.localToWorld([], HANDS.L.grip));
+        const drive = weapon.worldToLocal([], palmR.localToWorld([], HANDS.R.grip));
+        const where = 'cut '+cut+' at '+t+' ('+hz+' Hz)';
+        assert.ok(Math.hypot(...drive) < .001, where+' driving hand');
+        assert.ok(Math.hypot(chest[0], chest[1]) > .21, where+' chest clearance');
+        assert.ok(support[2] > .22 && Math.hypot(support[0], support[1]) < .056, where+' support hand '+support);
+      }
+    } finally { f.dispose(); }
+  }
+});
+
+test('a side impact yields in the incoming direction during hit-stop then recovers without moving the root', () => {
+  for (const kind of ['hero','lu','blade','shield','bow']) for (const direction of [-1, 1]) {
+    const f = createFigure(kind, models, 'low');
+    try {
+      f.root.setPosition(3,0,-2);
+      f.root.setRotation(0, Math.PI/2, 0);
+      const guard = { spine:[.04, .05, 0] };
+      pose(f, guard, 1e4, .04);
+      const rest = f.joints.head.getWorldPosition();
+      takeImpact(f, Math.PI/2 + direction*Math.PI/2, .27);
+      pose(f, guard, 0, .04);
+      const hit = f.joints.head.getWorldPosition();
+      assert.ok((rest[2] - hit[2])*direction > .10, kind+' recoils in the right direction');
+      assert.deepEqual([...f.root.position],[3,0,-2]);
+      for (let i = 0; i < 14; i++) pose(f, guard, 0, 1/60);
+      assert.ok(distance(rest, f.joints.head.getWorldPosition()) < .0001);
+    } finally { f.dispose(); }
   }
 });

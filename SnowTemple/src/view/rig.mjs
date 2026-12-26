@@ -70,3 +70,64 @@ export const YARD_GRIPS = {
 };
 /** Rotation about z of the joints that are not straight in the sculpted pose. */
 export const BIND = { armL: 0.6, armR: -0.6, legL: 0.09, legR: -0.09 };
+
+// A fitted robe is sewn around the hips. In the reduced character exports
+// many of its back panels were bound to the separate cloak joint, stretching
+// triangles from waist to shoulder on a downward blow. Refit the shared skin
+// once per decoded body. All levels use the same metre-space bind pose.
+const easeBand = (x, lo, hi) => {
+  const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
+  return t*t*(3-2*t);
+};
+const index = Object.fromEntries(BONES.map((name, i) => [name, i]));
+export function fitGarment(geometry, kind) {
+  const skin = geometry.getAttribute('joints'), influence = geometry.getAttribute('weights');
+  const points = geometry.getAttribute('position').data, joints = skin.data, weights = influence.data;
+  const sin = Math.sin(BIND.armL), cos = Math.cos(BIND.armL);
+  const long = kind === 'hero' || kind === 'lu';
+  const palette = long ? BONES : YARD_BONES;
+  const bootL = palette.indexOf('footL'), bootR = palette.indexOf('footR');
+  // A cuff follows the lower arm, never the much faster-moving palm.
+  for (let v = 0, i = 0; v < points.length; v += 3, i += 4) {
+    const x = points[v], y = points[v+1], width = Math.abs(x);
+    const left = x > 0;
+    joints[i+3] = 0;
+    weights[i+3] = 0;
+    if (y > 1.51) {
+      const neck = easeBand(y, 1.54, 1.65) * (1-easeBand(width,.08,.17));
+      const head = Math.max(neck, easeBand(y,1.63,1.71));
+      joints[i] = index.spine; joints[i+1] = index.head; joints[i+2] = 0;
+      weights[i] = 1-head; weights[i+1] = head; weights[i+2] = 0;
+    } else if (y > .93) {
+      // Resolve the sleeve along its splayed bind axis. The elbow must
+      // bend across continuous rings, including duplicated vertices at UV seams.
+      const along = (width - .21)*sin + (1.46-y)*cos;
+      const deltoid = easeBand(width, .175, .307) * (1-easeBand(y,1.43,1.51)) * easeBand(y,1.12,1.39);
+      const arm = Math.max(deltoid, easeBand(width,.243,.307) * (1-easeBand(y,1.36,1.51)));
+      const fore = arm * easeBand(along,.203,.374);
+      const spine = easeBand(y,.93,1.13) * (1-arm);
+      joints[i] = index.hips; joints[i+1] = index.spine;
+      joints[i+2] = left ? index.armL : index.armR;
+      joints[i+3] = left ? index.foreL : index.foreR;
+      weights[i] = Math.max(0, 1-spine-arm); weights[i+1] = spine; weights[i+2] = arm-fore; weights[i+3] = fore;
+    } else if (y < .24) {
+      // Share a continuous roll across boot seams, including the captain's greaves.
+      const shin = easeBand(y, .065, .189);
+      joints[i] = left ? index.shinL : index.shinR; joints[i+1] = left ? bootL : bootR;
+      joints[i+2] = 0;
+      weights[i] = shin; weights[i+1] = 1-shin; weights[i+2] = 0;
+    } else {
+      // The wide hem follows the two thighs together across the split.
+      const leg = 1-easeBand(y, long ? .49 : .65, .93);
+      const spread = long ? .15 : .064;
+      const across = easeBand(x, -spread, spread);
+      const knee = 1-easeBand(y,.37,.575);
+      const shin = leg*knee;
+      joints[i] = index.hips; joints[i+1] = index.legL; joints[i+2] = index.legR;
+      joints[i+3] = left ? index.shinL : index.shinR;
+      weights[i] = 1-leg; weights[i+1] = (leg-shin)*across; weights[i+2] = (leg-shin)*(1-across); weights[i+3] = shin;
+    }
+  }
+  skin.touch();
+  influence.touch();
+}

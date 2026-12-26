@@ -82,11 +82,11 @@ function surfaced(material) {
 const LOOKS = {
   // A small body-only lift in the distant game camera keeps the cloth and
   // silhouettes readable against snow. The authored portrait fill is intact.
-  hero: { size: 1, weapon: 'spear', grip: 0.5, articulated: true, fill: [0.008, 0.015, 0.024], playFill: [0.008, 0.014, 0.018] },
+  hero: { size: 1, weapon: 'spear', grip: 0.5, articulated: true, fill: [0.008, 0.015, 0.024], playFill: [0.024, 0.032, 0.039] },
   blade: { size: 1, weapon: 'sabre', fill: [0.01, 0.006, 0.003], playFill: [0.012, 0.009, 0.006] },
   shield: { size: 1.06, weapon: 'short', off: 'rattan', offScale: 1.12, fill: [0.01, 0.008, 0.004], playFill: [0.012, 0.01, 0.006] },
   bow: { size: 0.98, off: 'longbow', offScale: 1.08, fill: [0.006, 0.008, 0.012], playFill: [0.008, 0.011, 0.014] },
-  lu: { size: 1.2, weapon: 'glaive', grip: 0.55, articulated: true, fill: [0.019, 0.006, 0.008], playFill: [0.015, 0.009, 0.007] }
+  lu: { size: 1.2, weapon: 'glaive', grip: 0.55, articulated: true, fill: [0.019, 0.006, 0.008], playFill: [0.028, 0.017, 0.012] }
 };
 /** Check descriptors even when none of the actors of this kind have spawned. */
 export function validateCharacterBody(parts) {
@@ -115,7 +115,7 @@ export function createFigure(kind, models, detail = 'high', externalBody) {
     fine = detail !== 'low',
     mainWeapon = kind === 'hero' || kind === 'lu',
     dress = (material) => (fine ? surfaced(material) : material),
-    gear = createStandardMaterial3D({ vertexColors: true, roughness: 0.6, metallic: 0.1 }),
+    gear = dress(createStandardMaterial3D({ vertexColors: true, roughness: .75, metallic: .06 })),
     // The night scene has direct light and a low sky fill. Leave enough diffuse
     // response for the forged faces and bevels to read when they miss a highlight.
     metal = dress(createStandardMaterial3D({ vertexColors: true, roughness: mainWeapon ? 0.36 : 0.28, metallic: mainWeapon ? 0.48 : 0.9, emissive: 0x9fd4ff, emissiveIntensity: 0 })),
@@ -148,11 +148,12 @@ export function createFigure(kind, models, detail = 'high', externalBody) {
         const own = clone ? template.clone() : template;
         // Lin's hands retain vertex colour, unlike the textured face and robe.
         // Temper the ivory cast under torchlight without tinting the shared GLB.
-        if (kind === 'hero' && clone) {
-          if (template.name === 'original-articulated-hands') own.color.set([.72, .56, .49]);
+        if (clone) {
+          if (template.name === 'winter-wrap') dress(own);
+          if (template.name === 'original-articulated-hands') own.color.set(kind === 'hero' ? [.72, .56, .49] : [.67, .53, .45]);
           if (template.map && template.normalMap) {
-            own.metallic *= .37;
-            own.normalScale *= .82;
+            own.metallic *= kind === 'lu' ? .54 : .21;
+            own.normalScale *= .71;
           }
         }
         materials.set(template, own);
@@ -189,8 +190,15 @@ export function createFigure(kind, models, detail = 'high', externalBody) {
     bodyTint[0] = red;
     bodyTint[1] = green;
     bodyTint[2] = blue;
-    for (const { material, authored, strength } of body.glow)
+    for (const { material, authored, strength } of body.glow) {
       for (let i = 0; i < 3; i++) material.emissive[i] = (authored[i] + bodyTint[i]) / strength;
+      // The snow fill would otherwise turn the red cloth blue in deep shade.
+      if (material.name === 'winter-wrap') {
+        material.emissive[0] += .083;
+        material.emissive[1] *= .48;
+        material.emissive[2] *= .32;
+      }
+    }
   }
   function installBody(next) {
     for (const mesh of next.meshes) root.addChild(mesh);
@@ -235,7 +243,7 @@ export function createFigure(kind, models, detail = 'high', externalBody) {
   for (const name of posed) angles[name] = [0, 0, 0];
   const gait = { phase: 0, travelled: 0, speed: 0, heading: 0, walk: {}, run: {}, contacts: {}, combat: {} };
   const plants = { L: {}, R: {} };
-  return { kind, look, root, joints, rest, posed, angles, gait, plants, string, held: 0, slide: 0, rightOpening: 0, lift: 0, tintBody, stageBody, installBody, disposeBody, dispose, metal, glow: 0, flash: 0, scale: look.size, sink: 0 };
+  return { kind, look, root, joints, rest, posed, angles, gait, plants, recoil: { age: 1 }, string, held: 0, slide: 0, rightOpening: 0, lift: 0, tintBody, stageBody, installBody, disposeBody, dispose, metal, glow: 0, flash: 0, scale: look.size, sink: 0 };
 }
 
 // ---- poses --------------------------------------------------------------------------------
@@ -265,6 +273,7 @@ const ZERO = [0, 0, 0];
 const STAND = {
   hero: { spine: [0.06, -0.3, 0], head: [0, 0.25, 0], armR: [0.3, 0, -0.25], foreR: [-1.0, 0, 0], weapon: [-0.22, 1.1, 0], armL: [-0.25, 0, 0.18], foreL: [-0.7, 0, 0], legL: [-0.18, 0, 0.07], shinL: [0.2, 0, 0], legR: [0.22, 0, -0.07], shinR: [0.18, 0, 0], cloak: [0.12, 0, 0] },
   foe: { spine: [0.1, -0.2, 0], armR: [0.1, 0, -0.3], foreR: [-0.9, 0, 0], weapon: [-0.5, 0.25, 0], armL: [-0.2, 0, 0.2], foreL: [-0.6, 0, 0], legL: [-0.15, 0, 0.08], shinL: [0.18, 0, 0], legR: [0.18, 0, -0.08], shinR: [0.15, 0, 0], cloak: [0.1, 0, 0] },
+  lu: { spine: [.08, -.31, -.04], head: [-.045, .26, .025], armR: [.04, .04, -.24], foreR: [-1.19, .04, .07], weapon: [-.4, 1.12, .03], armL: [-.32, .03, .18], foreL: [-.86, .04, 0] },
   blade: { spine: [0.13, -0.25, -0.04], armR: [0.2, 0, -0.41], foreR: [-0.68, 0, -0.1], weapon: [-0.3, -0.46, 0.09], armL: [-0.23, 0, 0.17], foreL: [-0.51, 0, 0] },
   shield: { spine: [0.22, 0.15, 0], armL: [-0.91, 0, 0.1], foreL: [-1.13, 0, -0.47], off: [1.26, 0.06, -0.03], armR: [0.19, 0, -0.36], foreR: [-0.68, 0, -0.04], weapon: [-0.57, -0.53, -0.16] },
   bow: { spine: [0.08, -0.1, 0.02], armL: [-0.59, 0, 0.23], foreL: [-0.55, 0, -0.06], off: [0.83, 0.02, 0.32], armR: [-0.05, 0, -0.21], foreR: [-0.37, 0, 0] }
@@ -344,6 +353,28 @@ const CUTS = [
 ];
 const CUT_CAPTURES = ['thrust', 'sweep', 'overhead'];
 
+// The source captures were made without a three-metre pole. Shape the
+// driving wrist in chest space so the projecting butt passes outside the
+// ribs on the way up AND down. The other hand can still slide on the wood.
+// Each marker holds wrist x/y/z followed by pitch and yaw of the shaft.
+const CARRIAGE = {
+  thrust: [[-.306,.20,.054,-.137,.90],[-.12,.316,.21,-.105,.87],[-.11,.273,.22,-.08,.87]],
+  sweep: [[-.242,.246,.118,-.06,.95],[-.142,.31,.24,-.12,.9],[-.108,.272,.388,-.05,1.3]],
+  overhead: [[-.204,.64,.191,-1.38,.75],[-.142,.315,.223,.11,.88],[-.148,.24,.21,.23,.91]]
+};
+function directShaft(pose, path, phase, weight) {
+  const i = phase < .5 ? 0 : 1;
+  const k = ease(span(phase, .25+i*.25, .5+i*.25));
+  const a = path[i], b = path[i+1];
+  pose.drive = { weight, wrist:[mix(a[0],b[0],k), mix(a[1],b[1],k), mix(a[2],b[2],k)] };
+  pose.weapon[0] = mix(pose.weapon[0], mix(a[3],b[3],k), weight);
+  pose.weapon[1] = mix(pose.weapon[1], mix(a[4],b[4],k), weight);
+  // Turn the leading shoulder into range of the sliding cradle hand.
+  const sweep = path === CARRIAGE.sweep;
+  const turn = sweep ? mix(-.98, .56, ease(span(phase,.25,.76))) : mix(-.75, -.59, ease(span(phase,.25,.53)));
+  pose.spine[1] = mix(pose.spine[1], turn - pose.hips[1], weight);
+  pose.head[1] = mix(pose.head[1], -.76 * turn, weight);
+}
 function capturedAttack(base, draw, follow, capture, t, marks, gait) {
   const sample = sampleCombat(capture, t, marks, gait?.combat);
   const phase = sample.phase;
@@ -360,7 +391,9 @@ function capturedAttack(base, draw, follow, capture, t, marks, gait) {
   else pose = blend(carried, base, ease((phase - .75) * 4));
   const weight = ease(span(phase, 0, .20)) * (1 - ease(span(phase, .77, 1)));
   pose.actionFloor = true;
-  return applyCombatBody(pose, sample, weight);
+  applyCombatBody(pose, sample, weight);
+  if (CARRIAGE[capture]) directShaft(pose,CARRIAGE[capture],phase,weight);
+  return pose;
 }
 
 const HERO_POSES = {
@@ -669,6 +702,33 @@ export function foePose(foe, clock, travelled, gait, dt = 0) {
   return [{ ...base, lift: breath }, 10];
 }
 
+// Capture the incoming direction in bind axes once. Decay in render time,
+// including hit-stop, without feeding any offset back into movement or IK.
+export function takeImpact(figure, face, strength) {
+  figure.root.updateWorldMatrix();
+  const m = figure.root.matrixWorld, local = face - Math.atan2(m[8], m[10]);
+  const { recoil } = figure;
+  recoil.age = 0;
+  recoil.along = Math.cos(local) * strength;
+  recoil.side = Math.sin(local) * strength;
+}
+
+function absorbImpact(figure, dt) {
+  const { joints, angles, recoil } = figure;
+  recoil.age += dt;
+  const t = recoil.age;
+  if (t >= .24) return;
+  // Yield into the strike, then spring slightly past centre. The head and
+  // loose scarf lag the rib cage. Re-seat the wrists after the shoulders move.
+  const wave = t < .04 ? ease(t/.04) : t < .16 ? 1-1.15*ease((t-.04)/.12)
+    : -.15*(1-ease((t-.16)/.08));
+  const pitch = recoil.along * wave, roll = recoil.side * wave;
+  const spine = angles.spine, head = angles.head, cloak = angles.cloak;
+  joints.spine.setRotation(spine[0]+pitch, spine[1]+roll*.56, spine[2]-roll);
+  joints.head.setRotation(head[0]-pitch*.55, head[1]-roll*.37, head[2]+roll*.44);
+  joints.cloak.setRotation(cloak[0]+Math.abs(pitch)*.72, cloak[1]+roll*.7, cloak[2]+roll*.85);
+}
+
 /** Ease the figure's joints toward a pose and place its weapon in its right hand. */
 export function pose(figure, target, rate, dt) {
   const k = 1 - Math.exp(-rate * dt),
@@ -679,9 +739,12 @@ export function pose(figure, target, rate, dt) {
     for (let i = 0; i < 3; i++) now[i] += (want[i] - now[i]) * k;
     joints[name].setRotation(now[0], now[1], now[2]);
   }
+  if (figure.recoil.age < .24) absorbImpact(figure, dt);
   figure.lift += ((target.lift ?? 0) - figure.lift) * k;
   joints.hips.setPosition(0, figure.rest.hips[1] + figure.lift, 0);
   groundBoots(joints, figure.plants, target);
+  if (target.drive) reach(joints.armR, joints.foreR, figure.rest.armR, target.drive.wrist,
+    target.drive.weight, -HANDS.R.wrist[1], -1);
   if (target.actionFloor) fitActionFloor(figure);
   if (figure.look.articulated) {
     poseGrip(figure, target, dt);

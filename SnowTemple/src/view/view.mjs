@@ -15,7 +15,7 @@ import { turnTo } from '../rules/game.mjs';
 import { HERO } from '../rules/tune.mjs';
 import { createBuilder, rgb } from './build.mjs';
 import { TINT, createEffects, impactCue } from './effects.mjs';
-import { FALL_CONTACT, bowstringDraws, createFigure, foePose, heroPose, pose, validateCharacterBody } from './figures.mjs';
+import { FALL_CONTACT, bowstringDraws, createFigure, foePose, heroPose, pose, takeImpact, validateCharacterBody } from './figures.mjs';
 import { buildScenery, height, paved } from './scenery.mjs';
 
 const GRADE_TINT = [TINT.white, TINT.jade, TINT.gold];
@@ -383,13 +383,21 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
           px = e.x - d[0] * 0.45,
           pz = e.z - d[2] * 0.45,
           tint = e.source === 'star' || e.source === 'rain' ? TINT.spear : TINT.gold;
-        fx.burst(px, 1.15, pz, { count: e.heavy ? 22 : 11, dir: [d[0], 0.35, d[2]], spread: 0.55, speed: e.heavy ? 12 : 8, life: 0.36, size: 0.067, tint, power: 3.7 });
+        // A tight spray follows the stroke, with shorter flecks coming back
+        // off the edge. Reuse the existing pool and the same particle budget.
         const counter = e.source === 'riposte';
+        fx.burst(px, 1.15, pz, { count: e.heavy ? 15 : 8, dir: [d[0], .3, d[2]], spread: counter ? .18 : .42,
+          speed: e.heavy ? 12 : 8, life: .32, size: .063, tint, power: 3.7 });
+        fx.burst(px, 1.15, pz, { count: e.heavy ? 7 : 3, dir: [-d[0], .56, -d[2]], spread: .68,
+          speed: e.heavy ? 5 : 3, life: .19, size: .044, tint: TINT.white, power: 3.4 });
         const cue = impactCue(e.source, e.heavy), impactSize = cue.radius;
         fx.spawn('ring', { ...cue, x: px, y: 1.1, z: pz, from: [0.2, 1, 0.2], to: [impactSize, 1, impactSize] });
         fx.flash(px, pz, [1, 0.8, 0.55], counter ? 34 : e.heavy ? 22 : 10, 0.16, 8);
         const figure = figures.get(e.id);
-        if (figure) figure.flash = 1;
+        if (figure) {
+          takeImpact(figure, e.face, counter ? .32 : e.heavy ? .26 : .15);
+          figure.flash = e.heavy ? .72 : .48;
+        }
         view.shake = Math.max(view.shake, e.heavy ? 0.6 : 0.25);
         if (e.interrupted) fx.spawn('ring', { mode: 1, x: e.x, y: 1.2, z: e.z, life: 0.4, from: [0.4, 1, 0.4], to: [3, 1, 3], tint: TINT.gold, power: 3 });
         break;
@@ -398,6 +406,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
       case 'block':
       case 'parry': {
         const big = e.type === 'parry';
+        takeImpact(heroFigure, e.type === 'deflect' ? e.face : e.face + Math.PI, big ? .064 : .11);
         // The guard catches a blow between the two hands on the posed shaft.
         const [px,py,pz] = heroFigure.joints.weapon.localToWorld([0,0,0],[0,0,.38]);
         const tint = e.type==='deflect' ? TINT.spear : TINT.gold;
@@ -495,6 +504,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
         break;
       }
       case 'hurt':
+        takeImpact(heroFigure, e.face, e.heavy ? .255 : .16);
         fx.burst(e.x, 1.2, e.z, { count: 16, spread: 1, speed: 6, life: 0.4, tint: [1, 0.3, 0.25], power: 3 });
         heroFigure.flash = 1;
         view.shake = Math.max(view.shake, e.heavy ? 0.9 : 0.55);
@@ -681,12 +691,11 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
       figure.travel += Math.hypot(x - figure.last.x, z - figure.last.z);
       figure.last.x = x;
       figure.last.z = z;
-      const [want, speed] = foePose(foe, clock, figure.travel, figure.gait, dt),
-        jitter = foe.shake > 0 ? Math.sin(clock * 90) * foe.shake * 0.25 : 0;
+      const [want, speed] = foePose(foe, clock, figure.travel, figure.gait, dt);
       if (foe.state === 'dead' && foe.t > 2.6) figure.sink = Math.min(1.4, figure.sink + dt * 0.5);
       else figure.sink = 0;
       figure.root.visible = figure.sink < 1.4;
-      figure.root.setPosition(x + jitter, -figure.sink, z);
+      figure.root.setPosition(x, -figure.sink, z);
       figure.root.setRotation(0, face, 0);
       pose(figure, want, foe.freeze > 0 ? 0 : speed, dt);
       if (dt > 0) bodyContact(figure, foe.state === 'dead' ? foe.t : 0, foe.x, foe.z);
@@ -955,6 +964,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     heroFigure.landed = false;
     heroFigure.held = heroFigure.slide = heroFigure.rightOpening = 0;
     heroLast = { x: game.hero.x, z: game.hero.z };
+    heroFigure.recoil.age = 1;
     heroFigure.glow = heroFigure.flash = 0;
     // He stands as the new round finds him, whatever he was doing when the last one ended.
     heroFigure.root.setPosition(game.hero.x, 0, game.hero.z);
