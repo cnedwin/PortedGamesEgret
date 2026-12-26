@@ -411,7 +411,11 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
         (zh?'金星 · 守到最后':'Gold · Survive');
       challengeTitle.set(title,done?C.green:C.gold);
       challengeCount.set(target ? run.chains+'/'+target : '★ '+run.chains);
-      const tip=human.releaseTip==='early'?(zh?'松早了 · 再等一下':'Too early · wait a beat'):
+      const tip=human.lampReady&&human.jumpHeld?(zh?'选方向 · 松开跳跃':'Aim + release Jump'):
+        human.lampReady?(zh?'选方向 · 轻点跳跃':'Aim + tap Jump now'):
+        human.linkUntil>gameState.t?(zh?'空中接灯 +120':'Catch a light for +120'):
+        human.lampAnchor&&human.springFlight&&human.combo>0&&!human.slamming?(zh?'砸中灯心 · 再跳接力':'Slam the light, jump again'):
+        human.releaseTip==='early'?(zh?'松早了 · 再等一下':'Too early · wait a beat'):
         human.releaseTip==='late'?(zh?'松晚了 · 早一点松':'Too late · release sooner'):
         human.coach&&human.misses>=2?(zh?'鼓圈收紧时松开跳跃':'Release as the ring closes'):
         human.rainbow>0?(zh?'彩虹连弹 · 拾取加分':'Rainbow · more points'):
@@ -457,6 +461,12 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
         if(!gameState.pandas[ev.panda]?.human)break;
         say(locale.zh()?(ev.combo>=3?'彩虹连弹 ×'+ev.combo:ev.drum?'金鼓起跳！':'完美连弹 ×'+ev.combo):
           (ev.combo>=3?'Rainbow ×'+ev.combo:ev.drum?'Drum jump!':'Rebound ×'+ev.combo),when,.86,'good');
+        break;
+      case 'lampLeap':
+        say(locale.zh()?'踏灯飞跃 +'+ev.points:'Lantern leap +'+ev.points,when,1.1,'good');
+        break;
+      case 'lampLink':
+        say(locale.zh()?'空中接灯 +'+ev.points:'Air link +'+ev.points,when,1.3,'good');
         break;
       case 'lightStyle':
         say(locale.zh()?'花式点灯 +'+ev.points:'Style +'+ev.points,when,1.25,'good');

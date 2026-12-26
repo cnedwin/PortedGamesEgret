@@ -897,6 +897,15 @@ export function createParade(scene,instanced,camera) {
           .083+sin(a)*.032,a,fireworks[i]);
       }
     }
+    // Mark the real centre of a newly caught lamp for a precision slam.
+    // These pearls share the fixed star stream, including its frustum check.
+    const ember=player?.lampAnchor;
+    if(ember&&player.springFlight&&!player.down){
+      for(let i=0;i<8;i++){
+        const a=i*TAU/8+time*2;
+        shine(ember.x+1.26*cos(a),ember.y+.18,ember.z+1.26*sin(a),.126,a,fireworks[i%2?2:3]);
+      }
+    }
     if(player&&!player.down&&player.rebound>0){
       for(let j=0;j<7;j++){
         const angle=j*TAU/7+time*6;

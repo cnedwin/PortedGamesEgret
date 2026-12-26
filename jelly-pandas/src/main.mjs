@@ -413,7 +413,7 @@ async function main() {
 
     // 2. Rules.
     if (mode === 'title') {
-      follow.yaw=reducedMotion?0:.26*Math.sin(now*.53);
+      follow.yaw=reducedMotion?0:.16+.16*Math.sin(now*.53);
       if(settings.party===1)human.facing=follow.yaw+(titleLayout.portrait?0:.32);
       if(!pressedPreview&&previewRelease&&now>=previewRelease){
         previewRelease=human.charge=0;
@@ -484,10 +484,14 @@ async function main() {
       if(titleLayout.portrait&&p&&p.height>0){
         follow.distance=Math.max(8,Math.min(22,3.35*s.height/p.height));
         follow.pitch=Math.min(.6,.32+.075*Math.max(0,s.height/p.height-2));
-      } else {follow.distance=settings.party===1?4.2:7.5;follow.pitch=settings.party===1?.2:.32;}
+      } else {
+        // Fit outstretched paws inside narrow preview panels as well.
+        follow.distance=settings.party===1?Math.max(3.66,Math.min(7.5,2.19*s.height/Math.max(1,p?.width??s.width))):7.5;
+        follow.pitch=settings.party===1?.172:.32;
+      }
       const span=2*follow.distance*Math.tan(55*Math.PI/360);
       if(p){aside=Math.max(-12,Math.min(12,(.5-(p.x+p.width*.5)/s.width)*span*s.width/s.height));
-        vertical=Math.max(-12,Math.min(4,((p.y+p.height*(titleLayout.portrait?.5:.55))/s.height-.5)*span-(titleLayout.portrait?0:.9)));}
+        vertical=Math.max(-12,Math.min(4,((p.y+p.height*(titleLayout.portrait?.5:.575))/s.height-.5)*span-(titleLayout.portrait?0:.9)));}
       else aside=titleLayout.portrait?0:2.3;
     }
     const ease = snapTitle?1:Math.min(1, real * 12),

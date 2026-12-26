@@ -12,7 +12,7 @@ export function createInput(canvas) {
   const down = new Set(), listeners = [];
   const touchPressed = new Set(), touchTaps = new Set();
   let enabled = true, touchEnabled = false, resetNativeTouch;
-  let lookX = 0, lookY = 0, zoom = 0, slamQueued = false, mouseButtons = 0, dragging = false;
+  let lookX = 0, lookY = 0, zoom = 0, jumpQueued = false, slamQueued = false, mouseButtons = 0, dragging = false;
   let touchForward = 0, touchRight = 0, sampledTouchJump = false;
   let lookOwner, lastX, lastY, touchLookX = 0, touchLookY = 0, releasedLookX = 0, releasedLookY = 0;
   let previousPad = new Set(), gamepadMode = false, padBlocked = false;
@@ -91,7 +91,7 @@ export function createInput(canvas) {
   function clearGameplay() {
     const cancelOtherJump = input.jump || held('jump');
     for (const button of previousPad) padNeedsRelease.add(button);
-    down.clear(); mouseButtons = 0; dragging = false; slamQueued = false;
+    down.clear(); mouseButtons = 0; dragging = false; jumpQueued = slamQueued = false;
     lookX = lookY = zoom = 0;
     if (!clearTouch() && cancelOtherJump) input.onJumpCancel?.();
     Object.assign(input, { forward: 0, right: 0, jump: false, slam: false, roll: false, lookX: 0, lookY: 0, zoom: 0 });
@@ -117,6 +117,9 @@ export function createInput(canvas) {
     else if (event.code === 'Escape' || event.code === 'KeyP') input.onCommand?.('menu');
     if (!enabled) return;
     down.add(event.code);
+    // Mirror the touch tap latch. Both halves of a short compression tap
+    // can fall between two animation frames on a busy scene.
+    if (KEYS.jump.includes(event.code)) jumpQueued = true;
     if (KEYS.slam.includes(event.code)) slamQueued = true;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault();
   });
@@ -219,7 +222,7 @@ export function createInput(canvas) {
     let forward = (held('forward') ? 1 : 0) - (held('back') ? 1 : 0) + touchForward;
     let right = (held('right') ? 1 : 0) - (held('left') ? 1 : 0) + touchRight;
     sampledTouchJump = touchPressed.has('jump') || touchTaps.has('jump');
-    let jump = held('jump') || sampledTouchJump || playButton(0),
+    let jump = jumpQueued || held('jump') || sampledTouchJump || playButton(0),
       roll = held('roll') || !!(mouseButtons & 2) || touchPressed.has('roll') || touchTaps.has('roll') || playButton(2),
       slam = slamQueued || touchTaps.has('slam') || (playButton(1) && edge(1));
     if (gamepad && enabled && mode === 'play') {
@@ -234,7 +237,7 @@ export function createInput(canvas) {
     input.lookX = enabled ? lookX + touchLookX + releasedLookX : 0;
     input.lookY = enabled ? lookY + touchLookY + releasedLookY : 0;
     input.zoom = enabled ? zoom : 0;
-    touchTaps.clear(); slamQueued = false;
+    touchTaps.clear(); jumpQueued = slamQueued = false;
     lookX = lookY = zoom = touchLookX = touchLookY = releasedLookX = releasedLookY = 0;
     return input;
   };

@@ -206,10 +206,10 @@ const ball = createSphereGeometry3D({ radius: 1, widthSegments: 28, heightSegmen
 const smallBall = createSphereGeometry3D({ radius: 1, widthSegments: 14, heightSegments: 8 });
 const bead = createSphereGeometry3D({ radius: 1, widthSegments: 10, heightSegments: 6 });
 const fleck = createSphereGeometry3D({ radius: 1, widthSegments: 6, heightSegments: 4 });
-const headWidth = 0.729,
-  headHeight = 0.566,
+const headWidth = 0.693,
+  headHeight = 0.587,
   headDepth = 0.566;
-const cheekCurve = 0.104;
+const cheekCurve = 0.093;
 
 // Broader at the cheeks, narrower at the crown. Transform smooth normals
 // with the inverse transpose of the same taper, including both UV poles.
@@ -249,9 +249,29 @@ function marking(x, y, width, height, depth, tilt) {
   geometry.invalidateBounds();
   return geometry;
 }
-const patches = [-1, 1].map((side) => marking(side * 0.309, -0.019, 0.22, 0.166, 0.022, -side * 0.55));
+// Teardrop eye masks taper over the cheeks. Bake the darker brow and the
+// warm lower edge once, in the shared mesh, with no additional face layer.
+const patches = [-1, 1].map(side => {
+  const shape = marking(side * .303, -.008, .237, .159, .018, -side * .61);
+  const p = shape.getAttribute('position').data;
+  const n = smallBall.getAttribute('position').data;
+  const c = shape.getAttribute('color').data;
+  for (let i=0; i<p.length; i+=3) {
+    const out = side * n[i], height = n[i+1];
+    const depth = p[i+2] - faceZ(p[i],p[i+1]);
+    p[i+1] -= .044*out*height + .021*out*out;
+    p[i+2] = faceZ(p[i],p[i+1]) + depth;
+    const shade = .94 - .57 * height + .23 * out;
+    c[i] = shade + .68 * Math.max(0,-height);
+    c[i+1] = shade;
+    c[i+2] = shade + .12 * height;
+  }
+  shape.computeNormals();
+  shape.invalidateBounds();
+  return shape;
+});
 const blush = [-1, 1].map((side) => {
-  const shape = marking(side * 0.394, -0.197, 0.159, 0.096, 0.032, side * 0.12);
+  const shape = marking(side * .371, -.189, .166, .111, .053, side * .09);
   const rgba = new Float32Array(shape.vertexCount * 4).fill(1);
   const sphere = smallBall.getAttribute('position').data;
   for (let i = 0; i < shape.vertexCount; i++) rgba[i * 4 + 3] = Math.max(0, sphere[i * 3 + 2]) ** 3;
@@ -270,16 +290,19 @@ const scarfColors = {
   cherry: 0x007577,
   mint: 0xed2c49,
 };
-const loop = createTorusGeometry3D({ radius: 1, tube: 0.154, radialSegments: 8, tubularSegments: 24 });
+const loop = createTorusGeometry3D({ radius: 1, tube: 0.154, radialSegments: 7, tubularSegments: 22 });
+const bellRim = createTorusGeometry3D({radius:.096,tube:.009,radialSegments:4,tubularSegments:14});
 function collar(tint) {
+  const shade = [((tint>>16)&255)/320, ((tint>>8)&255)/370, (tint&255)/375];
   return buildShape([
-    [loop, [0, 0.017, 0], [0.43, 0.407, 0.49], tint, [Math.PI / 2, 0, 0]],
-    [loop, [0, -0.025, 0], [0.41, 0.41, 0.42], tint, [Math.PI / 2, 0, 0.08]],
+    [loop, [0, 0.017, 0], [.456,.423,.52], shade, [Math.PI/2,0,-.08]],
+    [loop, [0, -0.025, 0], [.446,.437,.44], tint, [Math.PI/2,.08,.07]],
     [bead, [0, 0.012, 0.449], [0.13, 0.086, 0.058], tint],
-    [smallBall, [0, -0.045, 0.496], 0.093, 0xffb012],
-    [bead, [-0.033, -0.007, 0.573], [0.027, 0.017, 0.012], 0xfff6c4, [0, 0, 0.6]],
-    [fleck, [0, -0.054, 0.588], 0.016, 0x51231c],
-    [fleck, [0, -0.079, 0.581], [0.007, 0.029, 0.01], 0x51231c, [0.38, 0, 0]],
+    [smallBall, [0,-.052,.5],.102,0xffbd2c],
+    [bellRim, [0,-.04,.50],1,0xad530f,[Math.PI/2+.12,0,0]],
+    [bead, [-.041,-.003,.582], [0.027, 0.017, 0.012], 0xfff6c4, [0, 0, 0.6]],
+    [fleck, [0,-.064,.602], .015, 0x51231c],
+    [fleck, [0,-.087,.593], [0.007, 0.029, 0.01], 0x51231c, [0.38, 0, 0]],
   ]);
 }
 
@@ -304,13 +327,23 @@ function silk(tint) {
   ]);
 }
 
+// Light passes through the thinner edge of a gummy. Shade the dense core
+// and give the thinner paw tips a brighter fruit colour in the same draw.
+function sugarEdge(mesh) {
+  const sphere=smallBall.getAttribute('position').data;
+  const color=mesh.getAttribute('color').data;
+  for (let i=0;i<sphere.length;i+=3) {
+    const t = Math.max(0,.42 - sphere[i+1] * .58);
+    const edge=t*t;
+    for(let j=i;j<i+3;j++)color[j]=color[j]*(1.04+edge*2.8)+.026*edge;
+  }
+}
 const trimmings = new WeakMap();
 function trim(skin) {
   const cached = trimmings.get(skin);
   if (cached && !Object.values(cached).some((g) => g.isDisposed)) return cached;
   const ear = [
-    [smallBall, [0, 0, 0], [0.223, 0.219, 0.151], skin.patch],
-    [bead, [0, 0.018, 0.112], [0.139, 0.138, 0.055], skin.body],
+    [smallBall, [0, 0, 0], [.232, .224, .164], skin.patch],
     [fleck, [-0.061, 0.092, 0.151], [0.042, 0.018, 0.013], skin.accent ?? 0xffffff, [0, 0, 0.55]],
   ];
   const silkColor = scarfColors[skin.key] ?? scarfColors.bamboo;
@@ -321,47 +354,55 @@ function trim(skin) {
     left: buildShape(ear),
     right: buildShape([...ear, ...earCharm(skin.key, bead)]),
     paw: buildShape([
-      [smallBall, [0, -0.126, 0], [0.172, 0.242, 0.17], skin.patch],
-      [bead, [0, -0.305, 0.081], [0.08, 0.061, 0.081], skin.body, [-0.55, 0, 0]],
-      ...[-1, 0, 1].map((i) => [fleck, [i * 0.079, -0.355 + 0.019 * Math.abs(i), -0.037], 0.036, skin.body]),
+      [smallBall, [0, -0.126, 0], [.195, .252, .197], skin.patch],
+      [bead, [0,-.361,-.039],[.079,.033,.062], skin.accent ?? skin.body, [.24,0,0]],
+      ...[-1, 0, 1].map((i) => [fleck, [i*.076, -.353+.016*Math.abs(i), .081-.019*Math.abs(i)], [.033,.031,.036], skin.accent ?? skin.body]),
     ]),
     foot: buildShape([
-      [smallBall, [0, -0.083, 0.044], [0.206, 0.176, 0.242], skin.patch],
-      [bead, [0, -0.132, 0.254], [0.085, 0.068, 0.042], skin.body],
+      [smallBall, [0, -0.083, 0.044], [.219,.176,.245], skin.patch],
+      [bead, [0,-.145,.254], [.094,.064,.038], skin.accent ?? skin.body],
       ...[-1, 0, 1].map((i) => [
         fleck,
-        [i * 0.075, -0.044 + 0.02 * (1 - Math.abs(i)), 0.249 - Math.abs(i) * 0.009],
-        [0.032, 0.037, 0.021],
-        skin.body,
+        [i * 0.075, -0.044 + 0.02 * (1 - Math.abs(i)), .282 - Math.abs(i) * .014],
+        [.034,.035,.023],
+        skin.accent ?? skin.body,
       ]),
     ]),
   };
+  for (const g of [pieces.left,pieces.right,pieces.paw,pieces.foot]) sugarEdge(g);
   trimmings.set(skin, pieces);
   return pieces;
 }
 
-// Dark limbal rim and warm reflected light across the lower iris.
+// Six iris rings share a single convex lens. The outer rim stays ink-dark
+// while a crescent of amber catches the light below the pupil.
 function amberEyes() {
-  const shape = buildShape([[smallBall, [0, 0, 0], [0.113, 0.124, 0.05], 0x150b1e]]);
-  const positions = smallBall.getAttribute('position').data;
-  const colors = shape.getAttribute('color').data;
-  for (let i = 0; i < positions.length; i += 3) {
-    const y = positions[i + 1],
-      z = positions[i + 2];
-    const honey = Math.max(0, -y) * Math.max(0, 1 - Math.abs(z - 0.51) * 2);
-    colors[i] += honey * 0.32;
-    colors[i + 1] += honey * 0.122;
-    colors[i + 2] += honey * 0.008;
+  const positions = [0,0,.047], colors = [...rgb(0x26151a)], indices = [], slices = 20;
+  const rings = [[.48,.043,0x20141a],[.60,.038,0x24131a],[.69,.031,0x402322],
+    [.86,.022,0x46291f],[.96,.013,0x241117],[1,-.005,0x221119]];
+  for (let j=0; j<rings.length; j++) {
+    const [radius, depth, hex] = rings[j], base = rgb(hex);
+    for (let i=0; i<slices; i++) {
+      const a = (2*Math.PI) * i / slices, x=Math.cos(a), y=Math.sin(a);
+      const light = j===2||j===3 ? Math.max(0,-y)*(.65+.11*Math.sin(a*9)) : 0;
+      positions.push(.105*x*radius,.111*y*radius+.009*(1-radius),depth);
+      colors.push(base[0]+light*.27,base[1]+light*.134,base[2]+light*.034);
+      const left=1+j*slices+i, right=1+j*slices+(i+1)%slices;
+      if(j===0) indices.push(0,left,right);
+      else indices.push(left-slices,left,right,right,right-slices,left-slices);
+    }
   }
-  return shape;
+  const lens=createGeometry3D({positions,colors,indices});
+  lens.computeNormals();
+  return lens;
 }
 const iris = amberEyes();
 const lid = buildShape(
   [-1, 1].map((side) => [bead, [side * 0.042, 0, 0.019], [0.059, 0.017, 0.019], 0x201021, [0, 0, -side * 0.43]]),
 );
 const spark = buildShape([
-  [bead, [-0.019, 0.041, 0.049], [0.031, 0.03, 0.011], [1.62, 1.58, 1.5]],
-  [fleck, [0.034, -0.035, 0.049], 0.015, 0xffffff],
+  [bead, [-.024,.052,.044], [.024,.025,.008], [1.62, 1.58, 1.5]],
+  [fleck, [.013,.069,.037], .011, 0xfffcec],
 ]);
 // A four-point reflection replaces the two round catchlights during a trick.
 // Shared by the whole party, using the existing draw and material.
@@ -370,34 +411,65 @@ const star = buildShape([
   [fleck, [-.014, .026, .051], [.054, .025, .011], [1.8, 1.58, .95]],
   [fleck, [.036, -.037, .049], .017, 0xffffff],
 ]);
+// A folded leaf with a central rib. Shape and pigment follow the same
+// longitudinal coordinate so the sprout also reads from the chase camera.
+function leaf(side) {
+  const shape = buildShape([[bead,[0,0,0],1,0xffffff]]);
+  const p = shape.getAttribute('position').data, c = shape.getAttribute('color').data;
+  for(let i=0;i<p.length;i+=3){
+    const t = (p[i+1]+1)*.5, lateral = p[i], green = .28+.54*t;
+    p[i] = side * (.28*t+.033*Math.sin(t*Math.PI));
+    p[i+1] = .601 + (.14+.036*side)*t+.068*Math.sin(Math.PI*t) + side*p[i+2]*.024 - .036*Math.abs(lateral);
+    p[i+2] = .028 + p[i]*.25 + lateral*.137;
+    c[i] = .022+.28*t; c[i+1] = green; c[i+2] = .014+.03*t;
+  }
+  shape.computeNormals(); shape.invalidateBounds();
+  return shape;
+}
+const sproutLeaves=[leaf(-1),leaf(1)];
 function nose(sprout) {
-  return buildShape([
+  const parts = [
     ...[-1, 1].map((side) => [
       bead,
-      [side * 0.224, 0.219, faceZ(0.224, 0.219)],
+      [side * .207, .245, faceZ(.207, .245)],
       [0.056, 0.021, 0.022],
       0x572c1c,
-      [-0.6, side * 0.23, side * 0.09],
+      [-0.58, side * .23, -side * .135],
     ]),
     ...(sprout
       ? [
           [bead, [0, 0.563, 0.009], [0.034, 0.097, 0.034], 0x6abb0c],
-          [bead, [-0.113, 0.663, 0.018], [0.067, 0.16, 0.033], 0x9edb17, [0, 0, 1.13]],
-          [bead, [0.105, 0.694, 0.018], [0.074, 0.171, 0.036], 0x6bcd13, [0, 0, -0.79]],
+          ...sproutLeaves.map(g=>[g,[0,0,0],1,0xffffff]),
         ]
       : []),
-    [smallBall, [0, -0.125, 0.543], [0.166, 0.113, 0.064], 0xfff3dc],
-    [bead, [0, -0.076, 0.606], [0.061, 0.039, 0.029], 0x2a1028],
-    [fleck, [-0.019, -0.062, 0.63], [0.019, 0.008, 0.006], 0xfce1c6],
-  ]);
+    ...[-1,1].map(side=>[bead,[side*.047,-.098,.555],[.096,.068,.055],0xfff0d5,[0,0,-side*.14]]),
+    [bead, [0,-.060,.61],[.049,.027,.023],0x3c201c],
+    [fleck, [-.015,-.048,.631],[.014,.005,.005],0xffefd6],
+    ...[-1,1].flatMap(side=>[.372,.406].map((x,i)=>[fleck,[side*x,-.168-.014*i,faceZ(x,-.168-.014*i)+.052],i?.008:.012,0xffdfba])),
+  ];
+  const merged=buildShape(parts);
+  if(sprout) {
+    const colors=merged.getAttribute('color').data;
+    let start=0;
+    for(const [part] of parts) {
+      if(sproutLeaves.includes(part))colors.set(part.getAttribute('color').data,start);
+      start+=part.vertexCount*3;
+    }
+  }
+  return merged;
 }
 function smileGeometry() {
   const geometry = buildShape([
-    [smallBall, [0, 0, 0], [1, 1, 0.012], 0x450f23],
-    [smallBall, [0, -0.4, 0.009], [0.7, 0.48, 0.006], 0xfe6282],
+    [smallBall, [0, 0, 0], [1, 1, 0.012], 0x67271b],
+    [smallBall, [0, -.419, .014], [.687, .446, .006], 0xff8790],
   ]);
   const p = geometry.getAttribute('position').data;
-  for (let i = 0; i < p.length; i += 3) p[i + 1] += p[i] * p[i] * 0.86;
+  for (let i = 0; i < p.length; i += 3) {
+    const x=p[i], y=p[i+1];
+    p[i] *= .99 + .093*y;
+    p[i+1] += x*x*.52 - .17*Math.exp(-16*x*x)*Math.max(y,0);
+    p[i+2] -= x*x*.01;
+  }
   geometry.invalidateBounds();
   return geometry;
 }
@@ -472,7 +544,7 @@ export function createPanda(skin, jelly = true) {
         environmentIntensity: 1.2,
       })
     : createStandardMaterial3D({ color: skin.body, roughness: 0.26, environmentIntensity: 1.1 });
-  const patchMaterial = createStandardMaterial3D({ color: skin.key === 'bamboo' ? 0x399853 : skin.patch, roughness: 0.66, environmentIntensity: 0.4 });
+  const patchMaterial = createStandardMaterial3D({ color: skin.key === 'bamboo' ? 0x4b9147 : skin.patch, roughness: 0.58, vertexColors: true, environmentIntensity: 0.45 });
   if (jelly) {
     for (const material of [bodyMaterial, headMaterial]) {
       material.attenuationColor.set(tint);
@@ -518,18 +590,18 @@ export function createPanda(skin, jelly = true) {
   head.setPosition(0, 0.626, 0.028);
   pivot.addChild(head);
   glowing.push(piece(face, headMaterial, 0, 0, 0, headWidth, headHeight, headDepth, head));
-  const earL = piece(decorations.left, enamel, -earSpan - 0.095, earY + 0.012, -0.026, earSize, earSize, 1, head);
-  const earR = piece(decorations.right, enamel, earSpan + 0.095, earY + 0.012, -0.026, earSize, earSize, 1, head);
+  const earL = piece(decorations.left, enamel, -earSpan - 0.097, earY + 0.045, -0.026, earSize, earSize, 1, head);
+  const earR = piece(decorations.right, enamel, earSpan + 0.097, earY + 0.045, -0.026, earSize, earSize, 1, head);
   const ears = [earL,earR];
   const eyes = [];
   for (const side of [-1, 1]) {
     const i = side > 0 ? 1 : 0;
     piece(patches[i], patchMaterial, 0, 0, 0, 1, 1, 1, head);
     const eye = new Object3D();
-    eye.setPosition(side * 0.251, -0.016, faceZ(0.251, -0.016) + 0.022);
+    eye.setPosition(side * .215, .001, faceZ(.215, .001) + .019);
     eye.setRotation(-0.045, side * 0.242, side * eyeTilt * 0.18);
     head.addChild(eye);
-    const white = detail(smallBall, eyeWhite, 0, 0, 0, 0.129, 0.141, 0.036, eye);
+    const white = detail(smallBall, eyeWhite, 0, 0, 0, .119, .127, .035, eye);
     const pupil = detail(iris, ink, 0, 0, 0.023, 1, 1, 1, eye);
     const light = detail(spark, shine, 0, 0, 0.023, 1, 1, 1, eye);
     eyes.push({ side, eye, white, pupil, light, winks: side === wink });
@@ -649,11 +721,12 @@ export function createPanda(skin, jelly = true) {
      * Follow a simulated panda. `state` carries x, y, z, facing, speedNow,
      * grounded, rolling, slamming, charge, down, hurtFlash and iframe.
      */
-    update(dt, state, time) {
+    update(dt, state, time, preview = false) {
       // Turn toward the heading the short way round.
       let turn = state.facing - this.yaw;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-      this.yaw += turn * ease(14, dt);
+      // A frozen preview has no future animation tick to correct its heading.
+      this.yaw += turn * (preview && (!seen || dt === 0) ? 1 : ease(14, dt));
       // Teleports clear the previous movement rather than giving the rig an artificial collision.
       if (seen && Math.hypot(state.x - this.lastX, state.y - this.lastY, state.z - this.lastZ) > 2.5) {
         wobble.reset();
@@ -670,6 +743,16 @@ export function createPanda(skin, jelly = true) {
       root.setPosition(state.x, state.y, state.z);
       root.setRotation(0, this.yaw, 0);
 
+      // Posing in the title uses the same rig as play. Present both paw pads,
+      // then lean into the press. Never change the physical capsule or timer.
+      // Only the display rig moves in the menu. Use the launch clock for a
+      // short ballistic arc and the ordinary landing impulse on contact.
+      const hopDuration = .44;
+      if (preview && takeoffAge < hopDuration && takeoffAge + dt >= hopDuration) this.land(4.7);
+      const phase = preview ? Math.min(1,(takeoffAge+dt)/hopDuration) : 1;
+      const lift = 4*phase*(1-phase);
+      const present = preview ? (1 - Math.min(1, state.charge * 1.3)) : 0;
+      const wave = present * (.5 + .5 * Math.sin(time*3.3));
       const moving = state.grounded && state.speedNow > 0.8 && !state.down,
         stepping = moving && !state.rolling,
         pace = Math.min(1, state.speedNow / 6.8),
@@ -752,7 +835,7 @@ export function createPanda(skin, jelly = true) {
         sway = swing * 0.1 + (1 - gait) * Math.sin(time * 1.8) * 0.02 + turnBank - awaySide * flinch * 0.34 - knockSide * .24,
         bob = gait * (1 - footfall) * 0.028;
       pivot.setRotation(this.roll + pitch - this.lie * 1.45, spin, sway);
-      pivot.setPosition(0, 0.78 + bob + landing * 0.07 - this.lie * 0.42, 0);
+      pivot.setPosition(0, .78 + bob + landing*.07 - this.lie*.42 + lift*.28, 0);
       // The head's inertia follows the torso instead of moving as a joined
       // solid toy. It recovers fast enough to keep the face readable.
       headFollowPitch += (-pitch * 0.56 + landing * 0.5 - takeoff * 0.48 - headFollowPitch) * ease(11, dt);
@@ -760,10 +843,10 @@ export function createPanda(skin, jelly = true) {
       head.setRotation(
         -0.13 + Math.sin(time * 2.3) * 0.045 - (state.charge > 0.1 ? 0.2 : 0) + headFollowPitch - rollTuck * 0.22,
         0,
-        headFollowSway + (moving ? headTilt * 0.5 : headTilt),
+        headFollowSway + (moving ? headTilt * 0.5 : headTilt) + .117*present + .09*lift,
       );
       const charge = loading ? Math.min(1, state.charge) : 0;
-      const reach = dive ? -2.6 : state.grounded ? -0.52 - charge * 0.48 : -1.9;
+      const reach = dive ? -2.6 : state.grounded ? -.52 - charge*.48 - 1.34*present - .28*lift : -1.9;
       // Tuck the paws substantially into the rolling silhouette, then
       // release them through the spring on braking/contact.
       armL.setPosition(-0.507 + rollTuck * 0.14, 0.025 - rollTuck * 0.13, 0.118 + rollTuck * 0.22);
@@ -771,9 +854,9 @@ export function createPanda(skin, jelly = true) {
       legL.setPosition(-0.3 + rollTuck * 0.08, -0.52 + rollTuck * 0.09, 0.04 + rollTuck * 0.15);
       legR.setPosition(0.3 - rollTuck * 0.08, -0.52 + rollTuck * 0.09, 0.04 + rollTuck * 0.15);
       const airborneSplay = state.grounded ? 0 : trick ? 1.2 : 0.6;
-      armL.setRotation(swing * 0.8 + reach - rollTuck * 0.8, 0, -0.36 - airborneSplay + rollTuck * 0.55);
+      armL.setRotation(swing * 0.8 + reach - rollTuck * 0.8 + .15*wave, -.07*present, -.24 - .37*lift - airborneSplay + rollTuck * 0.55);
       const greet =
-        !state.grounded || state.down || state.hurtFlash > 0
+        preview || !state.grounded || state.down || state.hurtFlash > 0
           ? 0
           : Math.max(0, Math.cos(time * 1.72 + headTilt * 20)) ** 6 *
             (1 - gait) *
@@ -781,11 +864,11 @@ export function createPanda(skin, jelly = true) {
             (1 - charge) *
             (1 - rollTuck);
       armR.setRotation(
-        -swing * 0.8 + reach - rollTuck * 0.8 - greet * 1.54,
-        0,
-        0.36 + airborneSplay - rollTuck * 0.55 + greet * (0.68 + Math.sin(time * 14) * 0.26),
+        -swing * 0.8 + reach - rollTuck * 0.8 - greet * 1.54 - .35*wave,
+        .07*present,
+        .36 + .32*lift + airborneSplay - rollTuck * 0.55 + greet * (0.68 + Math.sin(time * 14) * 0.26),
       );
-      legL.setRotation(-swing * 0.7 - rollTuck * 0.85 - (trick ? .5 : 0), 0, trick ? -.28 : 0);
+      legL.setRotation(-swing * .7 - rollTuck * .85 - (trick ? .5 : 0) - .06*present - .48*lift, 0, trick ? -.28 : -.24*present);
       legR.setRotation(swing * 0.7 - rollTuck * 0.85 + (trick ? .33 : 0), 0, trick ? .28 : 0);
       // The wave travels from feet to ear tips. The extra delay is in
       // seconds, so at 20 Hz the second motion still gets a distinct frame.
@@ -796,7 +879,7 @@ export function createPanda(skin, jelly = true) {
       const earHeight = 1 + earSpring, earWidth = 1 / Math.sqrt(earHeight);
       for(const ear of ears){
         ear.setScale(earSize * earWidth,earSize * earHeight,earWidth);
-        ear.setPosition(ear.position[0],earY + .012 + earSpring * .28,-.026);
+        ear.setPosition(ear.position[0],earY + .045 + earSpring * .28,-.026);
       }
       const earRoll = earTilt + wobble.amount * .93 - contactWave * .65 + takeoff * .42 + charge * .16 + rollTuck * .24;
       earL.setRotation(0, -earTilt * 0.5, earRoll);
@@ -814,7 +897,7 @@ export function createPanda(skin, jelly = true) {
       for (const { side, eye, pupil, light, white, winks } of eyes) {
         const winkNow = shut || (winks && state.grounded && !moving && !loading);
         eye.setScale(1, winkNow ? 0.56 : Math.max(0.23, open), 1);
-        const focus = gaze - side * 0.011,
+        const focus = gaze - side * .009,
           lift = (state.grounded ? 0.005 : 0.018) - charge * 0.019;
         pupil.geometry = winkNow ? lid : iris;
         pupil.setPosition(focus, lift, 0.023);
@@ -823,17 +906,17 @@ export function createPanda(skin, jelly = true) {
         light.setPosition(focus, lift, 0.023);
         light.visible = white.visible = !winkNow;
       }
-      const delight = !state.grounded && !state.rolling && !dive;
-      const smileHeight = shut || dive ? 0.05 : delight ? 0.091 : (0.042 + smile * 1.54 + gait * 0.014) * (1 - charge * 0.6);
+      const delight = present > .3 || (!state.grounded && !state.rolling && !dive);
+      const smileHeight = shut || dive ? 0.05 : delight ? 0.103 : (0.062 + smile * 1.52 + gait * 0.014) * (1 - charge * 0.6);
       const cheering = trick && !shut;
-      mouth.setScale(shut || dive ? 0.047 : cheering ? .127 : 0.110 - 0.013 * charge, smileHeight, 1);
-      mouth.setPosition(0, -0.145 - smileHeight * 0.72, 0.603);
-      mouth.setRotation(0.26, 0, 0);
-      scarf.setRotation(0, swing * 0.04, -0.048 * sway);
+      mouth.setScale(shut || dive ? 0.047 : cheering ? .122 : .105 - .013 * charge, smileHeight, 1);
+      mouth.setPosition(0, -.125 - smileHeight * .73, .59);
+      mouth.setRotation(.32, 0, 0);
+      scarf.setRotation(.028 * Math.sin(time*4.2) + landing*.22, swing*.068, -.09*sway + .044*present);
       ribbon.setRotation(
         0,
-        -0.12 - gait * 0.68 - rollTuck * 0.7,
-        0.42 - gait * 0.52 + landing * 0.8 + 0.135 * Math.sin(time * 6),
+        -.07 - gait*.43 - rollTuck*.5 + .105*Math.sin(time*4)*gait,
+        .42 - gait*.17 + landing*.8 + (.135+gait*.12)*Math.sin(time*6),
       );
       // A quick bloom follows the hit without obscuring the recovery or the face.
       const flash = Math.max(0, 1 - hurtAge / 0.22);

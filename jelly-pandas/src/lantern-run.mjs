@@ -10,7 +10,7 @@ export const FESTIVAL = Object.freeze({
 export function createLanternRun() {
   return { trail: [], count: 0, chains: 0, goal: FESTIVAL.goal, streak: 0, maxStreak: 0, last: -Infinity,
     drum: null, drums: 0, perfect: 0, refresh: 0, until: 0, nextPulse: 0, bonus: 0,
-    styles: 0, styleBonus: 0, score: 0, circuit: 0, bossCleared: false };
+    leaps: 0, links: 0, styles: 0, styleBonus: 0, score: 0, circuit: 0, bossCleared: false };
 }
 
 // Alternate arcs, slaloms and straights. Steer along the shoreline before
@@ -45,6 +45,33 @@ function route(run, panda, time) {
   run.refresh = time + 8;
 }
 
+// The pickup sphere is wider than the centre that can return a slam.
+// Remember only the last nearby light from this jump. Its residual glow can
+// be stepped on for half a second, but cannot pay its pickup a second time.
+const centre2 = 1.3 ** 2;
+export function onLampLanding(game, p) {
+  const a = p.lampAnchor;
+  p.lampAnchor = null;
+  p.linkUntil = 0;
+  p.lampReady = !!(a && p.slamming && p.grounded && p.rebound > 0 && game.t <= p.emberUntil &&
+    Math.abs(a.y - p.y) < .8 && (a.x - p.x) ** 2 + (a.z - p.z) ** 2 <= centre2);
+}
+
+export function launchLampLeap(game, p, x, z) {
+  // Aim comes exclusively from the current stick/keys, even when the next
+  // lamp is behind the player. Apply one impulse to the existing capsule.
+  const length = Math.hypot(x, z);
+  if (length < .3) return;
+  x /= length;
+  z /= length;
+  p.motor.velocity[0] = x * 18;
+  p.motor.velocity[2] = z * 18;
+  p.linkUntil = game.t + .65;
+  game.lantern.leaps++;
+  game.lantern.bonus += 60;
+  game.emit('lampLeap', p.x, p.y, p.z, { panda:p.index, dx:x, dz:z, points:60 });
+}
+
 export function touchLanterns(game, panda, reach = 1.65) {
   const run = game.lantern;
   if (!run || !panda.human || panda.down || game.state !== 'play') return;
@@ -52,12 +79,26 @@ export function touchLanterns(game, panda, reach = 1.65) {
   // A gold drum can change the motion mid-loop. Score the landing that reached it.
   const style = panda.slamming ? 4 : panda.bumpT > 0 ? 2 : panda.rolling ? 1 : 0;
   const flying = panda.combo > 0 || panda.rainbow > 0;
+  const linking = panda.linkUntil > game.t && !panda.grounded && panda.springFlight && !panda.slamming;
   if (flying) reach = Math.max(reach, panda.rainbow > 0 ? 3 : 2.25);
   for (let i = run.trail.length - 1; i >= 0; i--) {
     const a = run.trail[i];
     const d2 = (panda.x - a.x) ** 2 + (panda.z - a.z) ** 2;
     if (d2 > reach * reach || Math.abs(panda.y - a.y) > (flying ? 6 : 2.9)) continue;
     run.trail.splice(i, 1);
+    if (!a.gold && ((!panda.grounded && panda.springFlight && d2 <= 2.25 ** 2) ||
+                    (panda.slamming && panda.grounded && d2 <= centre2))) {
+      panda.lampAnchor = a;
+      panda.emberUntil = game.t + .55;
+    }
+    if (linking && panda.linkUntil > 0) {
+      // One genuine in-flight pickup per leap. A new slam's shock wave is
+      // never a link, even if it catches multiple lamps at once.
+      panda.linkUntil = 0;
+      run.links++;
+      run.bonus += 120;
+      game.emit('lampLink', a.x, a.y + .8, a.z, { panda:panda.index, points:120 });
+    }
     if (a.gold) {
       run.drum = null;
       // A long-range slam may collect the light, but never launches the

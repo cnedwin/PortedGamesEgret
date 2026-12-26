@@ -746,7 +746,7 @@ export function createView(scene, options = {}) {
       foot.setScale(.64+press*.35,.50+press*.18,1);
       foot.setPosition(p.x,y+.042,p.z);
     }
-    if(!p.coach||p.misses<2||y<ISLAND.sea)return;
+    if((!p.lampReady&&(!p.coach||p.misses<2))||y<ISLAND.sea)return;
     const v=p.motor.velocity[1];
     if(!p.rebound&&!(p.springFlight&&!p.grounded&&v<0&&distance<3.8))return;
     const until=p.rebound?0:Math.min(1,distance/Math.max(1,-v*.33));
@@ -1108,7 +1108,7 @@ export function createView(scene, options = {}) {
     game.pandas.forEach((panda, index) => {
       const model=view.pandas[index];
       if(!model)return;
-      model.update(dt,panda,time);
+      model.update(dt,panda,time,previewMode);
       // The still title fixture never advances its spawn/drop physics. Seat the
       // preview rig on the floor instead of displaying the initial spawn offset.
       if(previewMode)model.node.setPosition(panda.x,groundHeight(panda.x,panda.z),panda.z);
@@ -1424,6 +1424,16 @@ export function createView(scene, options = {}) {
           ring(x,y,z,.12,.24,[1,.72,.13],.83);
           burst(stars,x,y+.17,z,7,.22);
           burst(confetti[1],x,y+.2,z,6,.23);
+          break;
+        case 'lampLeap':
+          // A short V behind the feet makes the chosen direction visible.
+          for (const side of [-1, 1]) {
+            burst(confetti[1],x-event.dx+side*event.dz*.6,y+.3,z-event.dz-side*event.dx*.6,7,.33);
+          }
+          break;
+        case 'lampLink':
+          ring(x,y,z,1.8,.36,[.3,1,.76],.36);
+          burst(stars,x,y+.4,z,12,.48);
           break;
         case 'rebound':
           parade.burst(event);
