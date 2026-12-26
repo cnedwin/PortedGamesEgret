@@ -35,6 +35,8 @@ test('a missing optional role does not reject a healthy member of the asset grou
   assert.equal(group.state, 'ready');
   const body = members[0].value;
   const { mesh, geometry, material } = body.parts[0];
+  const wrap = body.parts.find(part => part.material.name === 'winter-wrap');
+  assert.ok(wrap && wrap.geometry.drawCount / 3 <= 600);
   assert.equal(body.kind, 'hero');
   assert.equal(mesh.geometry, geometry);
   assert.equal(mesh.material, material);
@@ -45,6 +47,7 @@ test('a missing optional role does not reject a healthy member of the asset grou
   scope.dispose();
   assert.equal(group.state, 'disposed');
   assert.equal(geometry.isDisposed, true);
+  assert.ok(wrap.geometry.isDisposed && wrap.material.isDisposed);
   assert.equal(closed, opened);
 });
 

@@ -348,3 +348,15 @@ test('pause tap preserves the 12 CSS-pixel tolerance across scale changes withou
   native.activate('pause');
   assert.equal(commands.length,4,'the semantic action uses the native scripted activation path');
 });
+
+test('short Space tap between frames for a compression jump is sampled once and cleared on blur',async t=>{
+  const {input}=await setup(t,false);
+  key('keydown','Space');key('keyup','Space');
+  assert.equal(input.poll().jump,true);
+  assert.equal(input.poll().jump,false);
+  key('keydown','Space');key('keyup','Space');
+  window.dispatchEvent(new Event('blur'));
+  assert.equal(input.poll().jump,false);
+  key('keydown','Space',true);key('keyup','Space');
+  assert.equal(input.poll().jump,false);
+});

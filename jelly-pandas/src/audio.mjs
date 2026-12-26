@@ -33,7 +33,7 @@ const rules = {
   ricochet: [.16, 1], rebound: [.16, 1], jump: [.11, 1], land: [.11, 1], slam: [.18, 1], bump: [.13, 1],
   hurt: [.24, 1], charge: [.09, 1], heal: [.25, 1], shock: [.22, 1],
   telegraph: [.36, 1], click: [.045, 1], pick: [.07, 1], reroll: [.1, 1],
-  lantern: [.077, 1], lanternPulse: [.95, 0], announce: [.4, 1],
+  lampLeap: [.16, 1], lampLink: [.16, 1], lantern: [.077, 1], lanternPulse: [.95, 0], announce: [.4, 1],
   start: [.36, 2], levelup: [.45, 2], evolve: [.65, 2], chest: [.56, 2],
   down: [.75, 2], revived: [.75, 2], bossSpawn: [1, 2],
   festival: [1.2, 2], won: [2, 2], lost: [2, 2],
@@ -197,6 +197,13 @@ export function createAudio() {
       case 'ricochet':
         play('block', event.friend ? 69 : 62, .085, .1);
         play('boing', 45, .21, .14, .014, 65 + limit(event.speed ?? 5, 12), .13);
+        break;
+      case 'lampLeap':
+        play('brush', 54, .27, .18, 0, 81, .15);
+        break;
+      case 'lampLink':
+        play('glass', 85, .31, .14, .025);
+        play('drop', 73, .14, .165, 0, 85, .073);
         break;
       case 'rebound': {
         // The normal jump cue supplies the rubber transient. Answer it with a

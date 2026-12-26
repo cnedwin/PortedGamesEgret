@@ -37,6 +37,10 @@ Pick a panda and go solo or bring up to three AI companions. Changing the panda 
 
    **Style bonus.** Light lamps with a roll, a ground bump or a slam. A second distinct move in the same set gives 90 points. The third gives another 180. A single slam counts as one move even when it lights several lamps. Walking still completes sets.
 
+   **踏灯飞跃。** 跳到红灯上方按 Q 下砸，在果冻压扁的瞬间选方向、轻点空格。触屏用下砸和跳跃，手柄用 B 和 A。红灯刚被拾取的半秒内仍能踩中灯心。准确弹出加 60 分，在空中接到另一盏灯再加 120 分，每次飞跃最多奖励一次。也可以朝侧面飞出包围圈。不推方向仍是普通连弹，金鼓保留自动起跳。
+
+   **Lantern leap.** Slam the centre of a red light with Q. As the jelly compresses, aim and tap Space. On touch use Slam and Jump, on a controller B and A. A light still works for half a second after pickup. Earn 60 points for launching and another 120 for catching a light in flight, once per leap. Aim sideways to escape instead. Neutral jumps and gold drums keep their normal bounce.
+
 3. **趁狂欢清场。** 第五盏灯会回复生命、补满翻滚体力，并开启 **8 秒灯火狂欢**。熊猫向四周发出冲击波，全队吸取经验糖粒的范围扩大，玩具冷却加快。
 
    **Use the burst.** The fifth lantern restores some health, refills your roll stamina and triggers an **eight-second burst**. Shockwaves spread from your panda. The whole party attracts XP from farther away and toys recharge faster.

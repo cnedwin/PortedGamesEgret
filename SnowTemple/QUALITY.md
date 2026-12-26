@@ -1,5 +1,17 @@
 # 品质验收 · Quality — Snow at the Mountain Temple · 风雪山神庙
 
+## 衣甲、握枪和卸力 · Skinning and impact
+
+Mac 上 192 项 Node 测试通过。每档模型检查五类角色的蒙皮权重和腕口，三式普攻在 30、60、120 Hz 采样判伤段，核对双手间距、枪杆离胸距离和主手锚点。停帧期间从左右受击的回归覆盖五名角色。绛巾低档 584 个三角面，高档 1024 个，复用骨骼。首屏脚本与依赖的 gzip 合计比上一版增加 2402 字节。
+
+Edge Metal 在 Apple M4 Pro 上分别载入三档角色，每档五人均成功。逐帧查看直刺、横扫、上举和下劈，实战检查 R 格挡、横移出枪、草料场和陆谦战命中。软件渲染的低档启动测试通过。SwiftShader 首次通用核验记录三次高档模型请求中止，同一轮 Edge Metal 核验零请求失败。本轮没有手机实测。
+
+All 192 Node tests passed, including all model tiers, grip clearance during active strikes and directional recoil during hit-stop. Edge Metal loaded all five roles at each detail level. The browser checks covered the controls and sampled hits in the yard and boss encounters. The low-detail software smoke test passed. A separate SwiftShader verification aborted three high-detail requests, while Edge Metal verified without request failures. No physical phone run in this pass.
+
+独立对照核对五份高模在不同浏览器与读取方式下的 HTTP 状态、字节数和 SHA-256，480/480 一致。Chromium 153 headless 的流式读取有 63/120 次上报 ERR_ABORTED，Edge 159 两条读取路径合计 0/240。复现时陆谦模型收齐 2,788,068 字节，五人已装入场景。保留软件浏览器的失败记录，未忽略网络错误。
+
+All 480 controlled transfers matched status, size and SHA-256. Headless Chromium 153 emitted ERR_ABORTED in 63 of 120 streamed reads. Edge 159 emitted none in 240 reads. The failing verification remains recorded.
+
 ## 玩家反馈 · 移动出枪与格挡 / Strike movement and guard
 
 Mac 上 186 项 Node 测试通过，引擎静态检查零错误、零警告。Edge Metal 下，按 R 架枪，按住鼠标左键和 D 可在普攻中侧移，头顶血条跟随人物。近景复核了脸、手和衣料。标题改为提示 R，审阅新旧截图后只更新标题参考图。SwiftShader 的通用核验报告四个高模请求中止，Edge Metal 执行同一核验通过，零请求失败、零引擎警告。本轮没有手机实测。

@@ -22,13 +22,27 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
     vec2 crown = n.xy - vec2(-0.12, 0.86);
     float arc = 1.0 - smoothstep(0.001, 0.015, dot(crown*vec2(0.35,1.8),crown*vec2(0.35,1.8)));
     float rim = edge * edge;
-    float band = smoothstep(0.21, 0.72, edge);
-    vec3 bounce = vec3(0.74, 0.59, 0.19) * max(0.0, -n.y) * (rim + 0.018);
-    vec3 gel = color.rgb * (1.0 - 0.74 * band + milk * 0.22);
-    gel += vec3(0.45,0.30,0.18) * milk * smoothstep(0.18,0.52,dot(color.rgb, vec3(0.5)));
-    gel += vec3(0.82,1.0,0.94) * arc + vec3(0.13,0.09,0.04) * milk * (1.0 - band);
-    gel += glint + bounce + rim * rim * vec3(0.54, 0.84, 1.0);
-    gel += vec3(0.31,0.59,0.75) * reflection + vec3(0.26,0.07,0.02) * band * (1.0 - edge);
+    float band = smoothstep(0.15, 0.74, edge);
+    // A curved band of light through the underside, and a small bright
+    // boundary where its thickness falls away. Retain the colour of the skin.
+    float underside = max(0.0, -n.y);
+    float lightBand = band * (1.0 - band);
+    vec3 bounce = vec3(1.0, 0.82, 0.19) * underside * (0.72 * rim + lightBand);
+    vec3 gel = color.rgb * (1.04 - 0.49 * band + milk * 0.20);
+    float cream = milk * smoothstep(0.13,0.46,dot(color.rgb, vec3(0.5)));
+    gel += vec3(0.71,0.43,0.21) * cream;
+    gel += vec3(0.91,1.0,0.84) * arc + vec3(0.12,0.061,0.019) * milk * (1.0 - band);
+    gel += glint + bounce + rim * rim * vec3(0.84, 1.09, 0.88);
+    gel += vec3(0.57,0.71,0.78) * reflection + vec3(0.18,0.14,0.025) * lightBand;
+    // Dissolved sugar specks stay in UV space. Fade sub-pixel details
+    // smoothly at gameplay distance to prevent sparkling during rolls.
+    vec2 lattice = uv * vec2(98.0, 52.0);
+    vec2 cell = floor(lattice);
+    float seed = fract(dot(fract(cell * vec2(0.1031,0.1136)), cell.yx+vec2(7.3)));
+    vec2 offset = fract(lattice) - vec2(0.5);
+    float density = 1.0 - smoothstep(0.18,0.54,length(fwidth(lattice)));
+    float fleck = (1.0 - smoothstep(0.002,0.032,dot(offset,offset))) * density;
+    gel += vec3(0.68,0.64,0.52) * fleck * smoothstep(0.86,0.99,seed) * (1.0 - cream);
     return vec4(gel, color.a * (0.12 + 0.8 * band));
 }`;
 const wgsl = /* wgsl */ `
@@ -51,13 +65,27 @@ fn customFragment(color: vec4f, worldPosition: vec3f, normal: vec3f, uv: vec2f) 
     let crown = n.xy - vec2f(-0.12, 0.86);
     let arc = 1.0 - smoothstep(0.001, 0.015, dot(crown*vec2f(0.35,1.8),crown*vec2f(0.35,1.8)));
     let rim = edge * edge;
-    let band = smoothstep(0.21, 0.72, edge);
-    let bounce = vec3f(0.74, 0.59, 0.19) * max(0.0, -n.y) * (rim + 0.018);
-    var gel = color.rgb * (1.0 - 0.74 * band + milk * 0.22);
-    gel += vec3f(0.45,0.30,0.18) * milk * smoothstep(0.18,0.52,dot(color.rgb, vec3f(0.5)));
-    gel += vec3f(0.82,1.0,0.94) * arc + vec3f(0.13,0.09,0.04) * milk * (1.0 - band);
-    gel += vec3f(glint) + bounce + rim * rim * vec3f(0.54, 0.84, 1.0);
-    gel += vec3f(0.31,0.59,0.75) * reflection + vec3f(0.26,0.07,0.02) * band * (1.0 - edge);
+    let band = smoothstep(0.15, 0.74, edge);
+    // A curved band of light through the underside, and a small bright
+    // boundary where its thickness falls away. Retain the colour of the skin.
+    let underside = max(0.0, -n.y);
+    let lightBand = band * (1.0 - band);
+    let bounce = vec3f(1.0, 0.82, 0.19) * underside * (0.72 * rim + lightBand);
+    var gel = color.rgb * (1.04 - 0.49 * band + milk * 0.20);
+    let cream = milk * smoothstep(0.13,0.46,dot(color.rgb, vec3f(0.5)));
+    gel += vec3f(0.71,0.43,0.21) * cream;
+    gel += vec3f(0.91,1.0,0.84) * arc + vec3f(0.12,0.061,0.019) * milk * (1.0 - band);
+    gel += vec3f(glint) + bounce + rim * rim * vec3f(0.84, 1.09, 0.88);
+    gel += vec3f(0.57,0.71,0.78) * reflection + vec3f(0.18,0.14,0.025) * lightBand;
+    // Dissolved sugar specks stay in UV space. Fade sub-pixel details
+    // smoothly at gameplay distance to prevent sparkling during rolls.
+    let lattice = uv * vec2f(98.0, 52.0);
+    let cell = floor(lattice);
+    let seed = fract(dot(fract(cell * vec2f(0.1031,0.1136)), cell.yx+vec2f(7.3)));
+    let offset = fract(lattice) - vec2f(0.5);
+    let density = 1.0 - smoothstep(0.18,0.54,length(fwidth(lattice)));
+    let fleck = (1.0 - smoothstep(0.002,0.032,dot(offset,offset))) * density;
+    gel += vec3f(0.68,0.64,0.52) * fleck * smoothstep(0.86,0.99,seed) * (1.0 - cream);
     return vec4f(gel, color.a * (0.12 + 0.8 * band));
 }`;
 

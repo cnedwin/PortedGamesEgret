@@ -1,5 +1,13 @@
 # 品质验收 · Quality — Jelly Pandas · 果冻熊猫
 
+## 7.5.0 · 果冻造型与踏灯飞跃 / Lantern leap
+
+本机 Mac，120 项 Node 测试通过。逐套检查八款造型和压扁、回弹表现，保留单只 12,000 面上限。新造型改变镜头与抬爪姿势，核看选角候选图后仅更新该张参考图。Edge 159 Metal 重新验收，选角差异 0.37%，结算 0.44%。启动脚本 gzip 比 9535e467 增加 2,490 字节，无新增贴图下载。
+
+[定向踏灯](test/lantern-leap-browser.mjs)在键盘、触控模拟和手柄模拟下均完成一次下砸、定向飞跃和空中接灯。加速规则模拟的[追灯赛](test/lantern-browser.mjs)完成 180 秒、胜利结算并重新开始。WebGL2 和 WebGPU 入口均完成选角和移动。未测手机真机、实体手柄或持续帧率。
+
+All 120 Node tests passed. The new pose and framing were reviewed before replacing only the character selection baseline. Edge Metal passed selection, play and results. The browser checks cover a keyboard, simulated touch and gamepad, an accelerated 180-second victory and a clean restart. No physical phone, hardware controller or sustained frame-rate measurement in this pass.
+
 ## 7.5.0 · 独显复查 / Hardware follow-up
 
 合并启动模块。异步排版提交时复核同伴人数与角色选择。角色选择修复后的功能验证和下方修复前的性能采样分开。

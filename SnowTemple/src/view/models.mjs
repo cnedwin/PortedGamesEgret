@@ -46,6 +46,22 @@ export async function loadModels(assets, level = 'high', replacementBodies, sign
       normals[i] = normal[i] / 127;
       colors[i] = linearColor[colour[i]];
     }
+    // Seal the rattan under a dark lacquer. Apply the woven rings once in
+    // bind space, keeping their scale constant through a shield bash.
+    if (name === 'rattan') {
+      for (let i = 0; i < positions.length; i += 3) {
+        const x = positions[i] - .05, y = positions[i+1], r = Math.hypot(x,y);
+        if (r < .097 || r > .368 || positions[i+2] < .088) continue;
+        const angle = Math.atan2(y,x);
+        const braid = .5 + .5 * Math.sin(168*r + .95*Math.cos(24*angle));
+        const knot = .5 + .5 * Math.cos(16*angle + 6*Math.sin(23*r));
+        const edge = Math.abs(r-.318) < .021 || Math.abs(r-.142) < .014;
+        const dye = edge ? .25 : .32 + .48*braid + .18*knot;
+        colors[i] *= dye;
+        colors[i+1] *= edge ? .09 : dye*.76;
+        colors[i+2] *= edge ? .1 : dye*.72;
+      }
+    }
     // A stable place for fine pattern to be drawn from: the sculpted position seen a little from the side,
     // with what the point is made of carried in the whole part of the first number.
     if (uvs) for (let i = 0; i < n; i++) {

@@ -9,7 +9,7 @@ export function nearStation(distance) {
   return distance >= -10 && distance <= 130;
 }
 
-export function createMarkers(overlay, camera, { sceneCanvas, stations, followers, calls=[] }) {
+export function createMarkers(overlay, camera, { sceneCanvas, stations, followers, calls=[], english=false }) {
   const { game } = overlay, scope = game.engine.createScope();
   const kit = createScreenKit(game, scope);
   const layer = createOverlayScreenMarkers3D({ overlay, sceneCanvas, camera });
@@ -57,15 +57,28 @@ export function createMarkers(overlay, camera, { sceneCanvas, stations, follower
     entry.setVisible(false);
     return { ...mark, entry };
   });
-  const all = [...stops, ...crew, ...signals];
+  // A single roadside transfer flag, retargeted for each
+  // leg. Its label is only rasterised if the player takes a job.
+  const drop = badge(english?'Unload':'交货', false);
+  drop.pin.graphics.clear();
+  glyph(drop.pin.graphics, 'crate', 0, 0, SAFFRON, .74);
+  drop.entry = layer.add(drop.display, { target:[0,0,0], margin });
+  drop.entry.setVisible(false);
+  let unloading = false;
+  const all = [...stops, ...crew, ...signals, drop];
   kit.onScreenChange((screen) => {
     const f = controlScale(screen);
     for (const { display } of all) display.scaleX = display.scaleY = f;
   });
   let shown = true, active, signal;
   return {
-    update(nextIndex, s, callIndex) {
+    setDrop(point) { drop.entry.retarget(point); },
+    update(nextIndex, s, callIndex, showDrop=false) {
       if (!shown) return;
+      if (unloading !== showDrop) {
+        unloading = showDrop;
+        drop.entry.setVisible(showDrop);
+      }
       if (signals[callIndex] !== signal) {
         signal?.entry.setVisible(false);
         signal = signals[callIndex];
@@ -91,6 +104,8 @@ export function createMarkers(overlay, camera, { sceneCanvas, stations, follower
       shown = on;
       for (const { entry } of crew) entry.setVisible(on);
       if (!on) {
+        unloading = false;
+        drop.entry.setVisible(false);
         signal?.entry.setVisible(false);
         signal = undefined;
         active?.entry.setVisible(false);

@@ -1,6 +1,11 @@
 // Advance on play, not a slideshow. Keep the centre clear for combat after
 // the opening. Both control schemes use the same Slam action on the ground.
 const prompts = {
+  leap: [['空中按 Q 砸红灯 · 落地选方向轻点空格','Q on a red lamp · Aim + tap Space on landing'],
+    ['下砸红灯 · 落地推摇杆点跳跃','Slam red light · Aim + tap Jump on landing'],
+    ['空中按 B 砸红灯 · 落地推摇杆点 A','B on a red lamp · Aim + tap A on landing']],
+  launch: [['选方向 · 松开空格','Aim · Release Space'],
+    ['推摇杆 · 松开跳跃','Aim · Release Jump'],['推摇杆 · 松开 A','Aim · Release A']],
   move: [['WASD 朝灯笼走 · 玩具自动攻击','WASD to the lights · Toys fire automatically'],
     ['左摇杆追灯 · 玩具自动攻击','Left stick to lights · Toys auto-fire']],
   roll: [['移动时按住 Shift 翻滚点灯','Move + hold Shift to roll into lights'],
@@ -21,6 +26,7 @@ const prompts = {
 
 // Compact phones have just the gap between the stick and the action buttons.
 const compactTouch = {
+  leap:['砸灯再跳','Slam + jump'], launch:['选向松手','Aim + let go'],
   move:['摇杆追灯','Find lights'], roll:['按住翻滚','Hold Roll'],
   bump:['肚皮撞灯','Bump lights'], jump:['按住跳跃','Hold Jump'],
   release:['松开起跳','Release!'], slam:['空中下砸','Air slam'],
@@ -30,10 +36,19 @@ const compactTouch = {
 export function lesson(game, p, touch, pad, zh, compact=false) {
   if (game.state !== 'play' || game.t >= 30 || game.boss || p.down || !p.tricks || p.slamming) return '';
   const run = game.lantern;
-  if (run ? run.chains >= 2 || run.styles === 7 || p.combo || p.coach
-          : p.tricks.bump && p.tricks.roll && p.tricks.slam) return '';
   let key;
-  if (p.charge > .15) key = 'release';
+  if (run && p.lampReady) {
+    // The objective panel owns this short window; avoid conflicting advice.
+    if (!p.jumpHeld) return '';
+    key = 'launch';
+  } else if (run && run.chains >= 2) {
+    // The first two strings keep their existing onboarding. Use the same
+    // single ribbon later, and defer to the gold drum's timing lesson.
+    if (run.leaps || run.chains >= 5 || p.combo || p.coach || !run.trail?.length || run.trail[0].gold) return '';
+    key = 'leap';
+  } else if (run ? run.styles === 7 || p.combo || p.coach
+                 : p.tricks.bump && p.tricks.roll && p.tricks.slam) return '';
+  else if (p.charge > .15) key = 'release';
   else if (!p.grounded && p.springFlight) key = 'slam';
   else if (run) {
     if (!run.count && !run.chains) key = 'move';

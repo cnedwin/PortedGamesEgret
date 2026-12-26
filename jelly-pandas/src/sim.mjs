@@ -1,4 +1,4 @@
-import { FESTIVAL, createLanternRun, touchLanterns, advanceLanternRun, tally } from './lantern-run.mjs';
+import { FESTIVAL, createLanternRun, touchLanterns, advanceLanternRun, onLampLanding, launchLampLeap, tally } from './lantern-run.mjs';
 // The game simulation. It needs no page: pandas walk on the engine's physics
 // world, candy enemies follow a lighter model of their own on the same
 // island, and everything the screen should show or play is queued in
@@ -247,6 +247,7 @@ export function createGame(options = {}) {
       jumpHeld: false,
       jumpBuffer: 0,
       springFlight: false,
+      lampAnchor: null, emberUntil: 0, lampReady: false, linkUntil: 0,
       rebound: 0,
       combo: 0,
       bestCombo: 0,
@@ -1197,7 +1198,9 @@ export function createGame(options = {}) {
     p.jumpBuffer = p.rebound = p.combo = p.rainbow = p.springLock = p.impact = p.charge = 0;
     p.springFlight = p.jumpHeld = p.slamming = p.rolling = false;
     p.bumpT = 0;
-    p.contact = null;
+    p.contact = p.lampAnchor = null;
+    p.lampReady = false;
+    p.linkUntil = p.emberUntil = 0;
   }
 
   // A timed release spends the compression of a real landing. Further bounces
@@ -1423,6 +1426,7 @@ export function createGame(options = {}) {
     const motor = panda.motor,
       stats = panda.stats,
       v = motor.velocity;
+    if (panda.lampAnchor && game.t > panda.emberUntil) panda.lampAnchor = null;
     if (panda.iframe > 0) panda.iframe -= dt;
     if (panda.hurtFlash > 0) panda.hurtFlash -= dt;
     if (panda.bumpCd > 0) panda.bumpCd -= dt;
@@ -1435,6 +1439,7 @@ export function createGame(options = {}) {
     if (panda.rebound > 0) {
       panda.rebound = Math.max(0, panda.rebound - dt);
       if (!panda.rebound) {
+        panda.lampReady = false;
         panda.combo = 0;
         if (panda.coach) {
           // Wait for the window to close. A second tap can still save an early release.
@@ -1504,8 +1509,11 @@ export function createGame(options = {}) {
       jump = true;
       panda.jumpBuffer = 0;
       panda.springFlight = panda.human;
-      if (panda.rebound > 0) motor.jumpSpeed = rebound(panda, false);
-      else {
+      if (panda.rebound > 0) {
+        motor.jumpSpeed = rebound(panda, false);
+        if (panda.lampReady && !input.slam && panda.bumpT <= 0) launchLampLeap(game, panda, mx, mz);
+        panda.lampReady = false;
+      } else {
         panda.early = false;
         panda.lateUntil = 0;
         const k = Math.max(0, panda.charge - 0.12) / 0.63;
@@ -1593,6 +1601,7 @@ export function createGame(options = {}) {
         emit('slam', panda.x, panda.y, panda.z, { panda: panda.index, radius, fall });
         if (arcade) touchLanterns(game, panda, radius);
       } else if (fall > 1) emit('land', panda.x, panda.y, panda.z, { panda: panda.index, fall });
+      if (arcade && panda.human) onLampLanding(game, panda);
       panda.slamming = false;
     }
     if (panda.rolling) {

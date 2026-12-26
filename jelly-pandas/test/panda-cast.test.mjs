@@ -83,3 +83,48 @@ test('the two tails stay in the shoulder mesh while the panda jumps and lands', 
   assert.equal(scarf.geometry, geometry);
   assert.equal(scarf.material.shader.uniforms, panda.jelly.shader.uniforms);
 });
+
+test('the live preview opens the paws, leaves the ground and returns without advancing a match', () => {
+  const rig=createPanda(SKINS[0]), twin=createPanda(SKINS[0]);
+  const state=Object.freeze({...idle}), dt=1/60;
+  const pivot=rig.node.children[0].children[0];
+  const forelimb=pivot.children.find(m=>m.children.length===1);
+  rig.update(0,state,0,true);
+  const base=pivot.position[1], raised=[...forelimb.quaternion];
+  rig.update(0,{...state,charge:.75},0,true);
+  assert.notDeepEqual([...forelimb.quaternion],raised);
+  rig.launch(1); twin.launch(1);
+  let highest=0, compressed=false;
+  for(let i=0; i<90; i++) {
+    rig.update(dt,state,i*dt,true);
+    twin.update(dt,state,i*dt,false);
+    highest=Math.max(highest,pivot.position[1]);
+    if(i>22 && rig.node.children[0].scale[1]<.95)compressed=true;
+    assert.ok(Math.abs(twin.node.children[0].children[0].position[1]-base)<.001);
+  }
+  assert.ok(highest>base+.2 && highest<base+.5);
+  assert.ok(compressed);
+  assert.ok(Math.abs(pivot.position[1]-base)<.001);
+  assert.equal(rig.node.position[1],0);
+});
+
+test('the two amber lenses have a closed contour and face out through both eyes',()=>{
+  const panda=createPanda(SKINS[0]);
+  const eyes=panda.jelly.meshes.filter(m=>m.parent.children.length===3&&m.parent.children[1]===m);
+  assert.equal(eyes.length,2);
+  const lens=eyes[0].geometry;
+  assert.equal(lens,eyes[1].geometry);
+  const n=lens.getAttribute('normal').data;
+  for(let i=2;i<n.length;i+=3)assert.ok(n[i]>.15,'no inverted or missing lens faces');
+  const pigment=lens.getAttribute('color').data;
+  assert.ok(Math.max(...pigment)-Math.min(...pigment)>.18);
+});
+
+test('the still reduced-motion preview faces the viewer even with a frozen simulation', () => {
+  const panda = createPanda(SKINS[7]);
+  const posed = Object.freeze({ ...idle, facing: .32 });
+  panda.update(0, posed, 0, true);
+  assert.ok(Math.abs(panda.yaw - posed.facing) < .001);
+  panda.update(0, idle, 0);
+  assert.ok(Math.abs(panda.yaw - posed.facing) < .001, 'pausing play must hold the last pose');
+});

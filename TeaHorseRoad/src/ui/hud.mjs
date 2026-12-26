@@ -14,6 +14,7 @@ import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { FLAG_RED, FONT, INK, PAPER, SAFFRON, SANS, CONTROL, TURQUOISE, controlScale } from './kit.mjs';
 import { glyph, diamond } from './engraving.mjs';
 import { CALLS, relayPrompt, zoneStart } from '../play/relay.mjs';
+import { createHaulPanel } from './haul.mjs';
 import { trail } from '../play/dispatch.mjs';
 import { SPEAKERS } from '../play/story.mjs';
 
@@ -64,7 +65,7 @@ export function paintPaceLamp(g, state) {
  * `touch` adds the on-screen controls, which write into `controls` (`steer`, `throttle`, `brake`). The callbacks are
  * for the buttons.
  */
-export async function createHud(game, scope, kit, { english=false, font, fontPages, stations, length, touch, controls, semantics, onManifest, onPause, onHorn, onCamera, onRecover }) {
+export async function createHud(game, scope, kit, { english=false, font, fontPages, stations, length, touch, controls, semantics, onManifest, onChoose, onPause, onHorn, onCamera, onRecover }) {
   const root = scope.use(new DisplayObjectContainer()),
     keyboard = game.keyboard;
   root.visible = false;
@@ -430,6 +431,8 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
     recover.root.visible = false;
   }
 
+  const ticket = await createHaulPanel({ root, scope, kit, semantics, parent: HUD_SEMANTICS, english, touch, bitmap, onChoose });
+
   // The semantic nodes of what the HUD shows: the place, the tea, the speed and the subtitle.
   const status = { place: '', tea: '', speed: 0, road: '', order: '', next: '' };
   kit.own(semantics.add({ id: 'hud-status', parent: HUD_SEMANTICS, role: 'status', describe: () => ({ name: english ? `${status.place}. Tea ${status.tea}. ${status.order}. ${status.speed} km/h. ${status.road}. ${lastLine}` : `${status.place}。茶 ${status.tea}。${status.order}。时速 ${status.speed} 公里。${status.road}。${lastLine}`, bounds: semanticBoundsOf(route) }) }));
@@ -462,6 +465,7 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
         node.x = x; node.y = y; node.scaleX = sx; node.scaleY = sy;
       };
     size(routeHolder, left, top);
+    size(ticket.box, left, top);
     size(pause.root, right - CONTROL * f, top);
     const free = (right - left) / f, narrowTop = free < 598;
     relayPanel.y = narrowTop ? 34 : 91;
@@ -515,8 +519,9 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
         layout(game.screen);
       }
     },
-    update(seconds, { s, kmh, cargo, capacity, odometerKm, drive, order, pace, relay }) {
+    update(seconds, { s, kmh, cargo, capacity, odometerKm, drive, order, pace, relay, haul }) {
       showRelay(relay);
+      routeHolder.visible = !ticket.draw(haul, s, order?.timeLeft > 0);
       const indicator = drive?.gear ?? 'N';
       if (indicator !== lastGear) gear.text = lastGear = indicator;
       const road = pace ? (english ? 'Cruise ' : '定速 ') + pace : surfaceNotice(drive, english);
@@ -587,6 +592,8 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
     setDriving(on) {
       for (const control of driveControls) control.setEnabled(on);
       if (!on) {
+        ticket.draw(null);
+        routeHolder.visible = true;
         controls.steer = controls.throttle = controls.brake = 0;
         controls.holdSpeed = false;
       }
