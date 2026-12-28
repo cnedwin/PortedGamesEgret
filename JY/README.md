@@ -221,7 +221,7 @@ Hover to preview a move on PC. Click to lock a tile, then choose Go or press Ent
 - 第一次进战斗时链接着色器卡顿：在加载画面里对战场所有网格调用 `renderer.preparePrograms`；还没有网格的纸片人用替身网格预编译（`58783c3`、`e8db2ea`，ENGINE-NOTES 第 2 条）。 · The first battle stalled on shader links; every battlefield mesh is prepared under the loading screen, with a stand-in for the billboard actors (item 2).
 - 经典战斗的结算错误（`04313eb`）；手机横屏下战斗按钮和结算按钮被挤出屏幕、竖屏对白超出短屏（`7e61c85`、`6f33093`、`58783c3`）。 · Classic battle settlement; battle and settlement controls pushed off short landscape screens, and dialogue overflowing short portrait screens.
 
-## 验收边界 · Scope
+## 未完成 · Unfinished
 
 84 个内景和 140 场战斗分别经过桌面渲染检查。[剧情回归](tools/verify-story.md) 中一条按规则到结局的路线触发了 994 个脚本中的 155 个。分支探测与脚本签名独立统计，仍有隐藏条件及互斥路线待玩家逐项确认。场景 17 的第二入口沿用基线阻挡。
 
@@ -247,6 +247,10 @@ All 84 interiors and 140 encounters received desktop rendering checks. The [rule
 引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0）的官方发行模块，由 `tools/vendor-game.mjs` 按实际入口生成。浏览器服务工作线程和本地服务读取正式的 `vendor/importmap.json`，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
 The engine copy uses release packages from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `ebe0a1984fa517f1a98365ffd75a57297c5d5c45` (v7.6.0). It was generated for the actual entries by `tools/vendor-game.mjs`. The service worker and local server consume the generated `vendor/importmap.json`. See [vendor/SOURCE.md](vendor/SOURCE.md).
+
+本地开发或独立导出时，先在仓库根目录执行 `node tools/engine-files.mjs hydrate --game JY`，再使用还原完整的 `JY/`。Pages 发布包中的标题、群像和游戏内页共用站点的 `shared/egret/<提交号>/`，部署时须保留该目录与 `JY/` 的相对位置。发布工具会在合并模块后重新生成预载和离线清单。
+
+For local development or a standalone export, run `node tools/engine-files.mjs hydrate --game JY` at the repository root and use the restored `JY/` folder. In a Pages export the title, gallery and game share the site's `shared/egret/<commit>/`. Keep it alongside `JY/`. The exporter regenerates preloads and offline hashes after bundling.
 
 引擎副本、标题入口或小蝦米居渲染器的静态导入变更后，在 `JY/` 下重新生成托管版的模块预载清单。 · Regenerate the hosted title and Home scene module hints after updating the engine copy or either entry's static imports.
 

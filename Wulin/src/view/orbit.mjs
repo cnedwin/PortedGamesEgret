@@ -1,3 +1,4 @@
+import { observeDisplay } from '@egret/engine/display';
 // The camera: it circles a point on the ground. Drag turns it, the wheel or a
 // pinch zooms, and two fingers (or the right button) slide the point along the
 // ground. It also says where a point of the world falls on the page, which
@@ -159,17 +160,22 @@ export function createOrbit(canvas, { game, pointerSurface } = {}) {
       const scale = cssScale(), from = game.canvas.getBoundingClientRect(), to = canvas.getBoundingClientRect();
       orbit.onTap?.(from.left - to.left + activation.stageX * scale.x, from.top - to.top + activation.stageY * scale.y);
     });
+    function clearContacts() {
+      pointers.clear();
+      tapAllowed = false;
+      pinchStart = secondaryDrag = null;
+      alternate = false;
+    }
+    const stopWatching = observeDisplay(pointerSurface, { removedFromStage: clearContacts });
     orbit.setInputEnabled = (next) => {
       next = !!next;
       if (enabled === next) return;
       enabled = next;
       if (!enabled) {
         pointerSurface.touchEnabled = false;
-        input?.cancelAll('owner');
-        pointers.clear();
-        tapAllowed = false;
-        pinchStart = null;
-        secondaryDrag = null;
+        // Avoid cancelling unrelated contacts owned by a menu above the map.
+        for (const { session } of [...pointers.values()]) input.cancel(session, 'owner');
+        clearContacts();
       } else pointerSurface.touchEnabled = true;
     };
     // Play's wheel value is consumed/reset on its own update, alongside
@@ -182,7 +188,7 @@ export function createOrbit(canvas, { game, pointerSurface } = {}) {
       orbit.gestureVersion++;
       idle = 0;
     };
-    orbit.dispose = () => { stopObserving?.(); stopGestures(); };
+    orbit.dispose = () => { stopWatching(); clearContacts(); stopObserving?.(); stopGestures(); };
     return orbit;
   }
   orbit.setInputEnabled = () => {};
@@ -225,7 +231,7 @@ export function createOrbit(canvas, { game, pointerSurface } = {}) {
     if (!pointers.delete(event.pointerId)) return;
     pinch = 0;
     twist = null;
-    if (event.type === 'pointercancel') canTap = false;
+    if (event.type !== 'pointerup') canTap = false;
     if (event.type === 'pointerup' && canTap && moved < 8 && !pointers.size) {
       const box = canvas.getBoundingClientRect();
       orbit.onTap?.(event.clientX - box.left, event.clientY - box.top);
@@ -233,6 +239,7 @@ export function createOrbit(canvas, { game, pointerSurface } = {}) {
   };
   canvas.addEventListener('pointerup', lift);
   canvas.addEventListener('pointercancel', lift);
+  canvas.addEventListener('lostpointercapture', lift);
   canvas.addEventListener(
     'wheel',
     (event) => {

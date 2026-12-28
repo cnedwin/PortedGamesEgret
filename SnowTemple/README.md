@@ -197,6 +197,7 @@ The browser entry uses the committed `bundle/start.mjs` module. After changing g
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `setSortableChildren`, `setZIndex` (7.6) | 在菜单出现时保持加载画面和重试按钮在最上层，保留原有菜单索引。 · Loading and retry controls remain above newly opened menus without reordering the stage. | `src/ui/boot.mjs` |
 | `@egret/engine/world3d` · `createCustomShader3D` (7.4) | 细节档将金属拉丝和衣料的凹凸方向固定在模型上，枪锋翻转时高光随之转动。低画质沿用普通材质。 · Brush marks and woven relief turn with the spear and sleeves. Low detail keeps the plain material. | `src/view/figures.mjs` |
 | `@egret/engine` · `Graphics.beginRadialGradientFill` (7.5) | 格挡教学在反击时段点亮金环内芯，外圈仍按原有时长收拢。 · The tutorial lights the centre of the gold ring during the counter window. Its arc keeps the original timing. | `src/ui/combat-hud.mjs` |
 | `@egret/engine` `createEngine` | 引擎和时钟 · the engine and its clock | `src/main.mjs` |
@@ -278,8 +279,8 @@ The browser entry uses the committed `bundle/start.mjs` module. After changing g
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0), copied by the engine's `tools/vendor-game.mjs`. [Vendor source](vendor/SOURCE.md)
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `ebe0a1984fa517f1a98365ffd75a57297c5d5c45` (v7.6.0), copied by the engine's `tools/vendor-game.mjs`. [Vendor source](vendor/SOURCE.md)
 
 引擎入口的完整清单列在生成的来源文件里。 The generated source file lists the full set of engine entry points. [vendor/SOURCE.md](vendor/SOURCE.md)

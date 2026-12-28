@@ -20,6 +20,8 @@ test('the launch build matches the pinned engine and all source files',async()=>
   assert.equal(packed.byteLength,manifest.packedBytes);
   assert.deepEqual(gunzipSync(packed),data);
   assert.equal(data.byteLength,manifest.bytes);
+  assert.match(data.toString(), /from\s*['"]@egret\/engine/);
+  assert.equal(manifest.inputs.some(name=>name.startsWith('vendor/engine/')),false);
   assert.equal(createHash('sha256').update(data).digest('hex'),manifest.sha256);
   const page=String(await file('index.html'));
   for(const ext of ['gz','mjs'])assert.ok(page.includes("'./bundle/chapter."+ext+"?v="+manifest.sha256.slice(0,12)+"'"),'Stale '+ext+' cache key');

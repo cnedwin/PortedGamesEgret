@@ -1,3 +1,4 @@
+import { setSortableChildren, setZIndex } from '@egret/engine/display';
 // Keep animated townsfolk, effects and selection in the same world coordinates
 // as the painting. The engine still renders at three-quarters of viewport size.
 import { Bitmap, createSharedMaterial2D } from '@egret/engine';
@@ -51,6 +52,8 @@ export function createView(game) {
     cloudLayer = game.sprite(undefined, root),
     celebrations = game.sprite(undefined, root),
     fxLayer = game.sprite(() => {}, root);
+  const peopleLayer = game.sprite(undefined, walkLayer);
+  setSortableChildren(peopleLayer, true);
   const lanterns = createShaderMaterial2D(game.scope, { shader: nightWash });
   const random = Math.random;
   function setCamera(x, y, zoom = 1) {
@@ -103,12 +106,12 @@ export function createView(game) {
     const { role, home, variant, id } = entry;
     const { slot, size } = figure(role, variant, id);
     const scale = size / CELL.density;
-    const body = stamp(null, walkLayer);
+    const body = stamp(null, peopleLayer);
     body.anchorOffsetX = CELL.width / 2;
     body.anchorOffsetY = CELL.feet;
     body.scaleY = scale;
     const pace = role === 'guard' ? 1.16 : role === 'merchant' ? 1.24 : role === 'farmer' ? .86 : 1;
-    return { body, role, id, slot, scale, baseScale: scale, home, frame: -1, gait: random() * .54,
+    return { body, role, id, order: 0, slot, scale, baseScale: scale, home, frame: -1, gait: random() * .54,
       speed: (14 + random() * 10) * pace, wait: 0 };
   }
 
@@ -121,6 +124,12 @@ export function createView(game) {
   }
 
   function placeProps(w) {
+    // Sort by the feet, never by a bobbing umbrella or letter. Each walker
+    // keeps its three layers adjacent when crossing another villager.
+    const depth = (Math.round(w.body.y * 16) * 32 + w.order) * 3;
+    setZIndex(w.body, depth);
+    if (w.carry) setZIndex(w.carry, depth + 1);
+    if (w.badge) setZIndex(w.badge, depth + 2);
     placeProp(w, w.carry);
     placeProp(w, w.badge);
   }
@@ -131,7 +140,7 @@ export function createView(game) {
       return;
     }
     const frame = type === 'umbrella' ? PROPS.umbrella[w.slot % 3] : PROPS[type];
-    const node = w[key] ??= stamp(null, walkLayer);
+    const node = w[key] ??= stamp(null, peopleLayer);
     node.sourceRect = frame.rect;
     node.anchorOffsetX = frame.rect.width / 2;
     node.anchorOffsetY = frame.foot + (type === 'letter' && w.plan.prop === 'umbrella' ? 34 : 0);
@@ -174,9 +183,11 @@ export function createView(game) {
       if (walker.badge) game.remove(walker.badge);
       walkers.delete(key);
     }
-    for (const entry of activity) {
+    for (const [order, entry] of activity.entries()) {
       if (!walkers.has(entry.key)) walkers.set(entry.key, createWalker(entry));
-      assignRound(walkers.get(entry.key), entry.plan);
+      const walker = walkers.get(entry.key);
+      walker.order = order;
+      assignRound(walker, entry.plan);
     }
   }
 
@@ -250,7 +261,7 @@ export function createView(game) {
     const result = [];
     for (const [id, role] of NEIGHBORS.entries()) {
       const walker = walkers.get('neighbor' + id);
-      if (!walker) continue;
+      if (!walker?.body.visible) continue;
       const { x, y } = walker.body;
       // Exclude projecting sleeves and tools from the optional body hit area.
       result.push({ id, role, x, y, w: 42 * walker.scale, h: 90 * walker.scale, action: walker.plan.action,

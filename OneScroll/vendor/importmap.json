@@ -13,8 +13,8 @@
     "@egret/engine/bitmapfont": "./vendor/engine/dist/bitmapfont.js",
     "@egret/engine/input/hover": "./vendor/engine/dist/hover.js",
     "@egret/engine/web/kit": "./vendor/engine/dist/web/kit.js",
-    "robust-predicates": "./vendor/robust-predicates/index.js",
     "#egret-textured-frame-state": "./vendor/engine/dist/internal/texturedFrameState.js",
+    "robust-predicates": "./vendor/robust-predicates/index.js",
     "@egret/runtime/text": "./vendor/runtime/dist/text/index.js",
     "@egret/engine/text": "./vendor/engine/dist/text.js",
     "@egret/runtime/input": "./vendor/runtime/dist/input/index.js",
@@ -30,6 +30,8 @@
     "@egret/engine/webgl2/world3d": "./vendor/engine/dist/web/world3d/index.js",
     "@egret/engine/play": "./vendor/engine/dist/web/play.js",
     "@egret/engine/web/gestures": "./vendor/engine/dist/web/gestures.js",
-    "@egret/engine/input": "./vendor/engine/dist/input.js"
+    "@egret/engine/input": "./vendor/engine/dist/input.js",
+    "#egret-display": "./vendor/engine/dist/display.js",
+    "@egret/engine/display": "./vendor/engine/dist/web/display.js"
   }
 }

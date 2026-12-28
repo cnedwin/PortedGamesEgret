@@ -119,3 +119,15 @@ test('pooled numbers keep their entire travel inside safe bounds and read the pr
   markers.update({pandas:[]},.32,[]);
   assert.equal(glyphs.filter(shown).length,0,'maxDistance still excludes distant hits');
 });
+
+test('a new damage number stays above older hits after the ring buffer wraps without reparenting', async t=>{
+  const {getDrawOrder}=await import('@egret/engine/display');
+  const {engine,markers}=await fixture(t);
+  const pool=walk(engine.stage,'jelly-damage-marker');
+  const layer=pool[0].parent;
+  markers.setVisible(true);
+  for(let i=0;i<markers.size+1;i++)markers.consume([hit(i+4)],i*.01);
+  markers.update({pandas:[]},.41,[]);
+  assert.equal(getDrawOrder(layer).at(-1)===pool[0],true);
+  assert.equal(layer.getChildAt(0)===pool[0],true);
+});

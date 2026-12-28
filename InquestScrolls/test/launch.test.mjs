@@ -16,6 +16,14 @@ test('the release entry matches the engine, the game modules and the import map'
   assert.equal(manifest.esbuild, '0.28.2');
   assert.ok(manifest.inputs['src/main.mjs'] && manifest.inputs['src/view/review.mjs']);
   assert.equal(sha(read('bundle/main.mjs')), manifest.entry);
+  const { imports } = JSON.parse(read('vendor/importmap.json'));
+  const code = read('bundle/main.mjs').toString();
+  assert.ok(manifest.external.includes('@egret/engine/display'));
+  assert.ok(!manifest.inputs['vendor/runtime/dist/DisplayObject.js']);
+  for (const name of manifest.external) {
+    assert.ok(imports[name] && code.includes(JSON.stringify(name)), name);
+    assert.equal(sha(read(imports[name])), manifest.inputs[imports[name].slice(2)]);
+  }
   for (const [file, hash] of Object.entries(manifest.inputs)) {
     assert.match(file, /^(src\/|vendor\/|tools\/launch-bundle\/|index\.html$)/);
     assert.ok(!file.split('/').includes('..'));

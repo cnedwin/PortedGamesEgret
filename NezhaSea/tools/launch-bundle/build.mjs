@@ -1,4 +1,4 @@
-// The release entry is built from readable game sources and the official vendored engine.
+// Bundle game code and precompile the tide shader. Resolve Egret through the page import map.
 import { build, version } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -44,7 +44,7 @@ const result = await build({
   entryNames: '[name]',
   chunkNames: 'chunk-[hash]',
   legalComments: 'inline',
-  banner: { js: '// Generated from NezhaSea and vendored Egret sources. See vendor/LICENSE, vendor/NOTICE and third-party licences.' },
+  banner: { js: '// Generated from NezhaSea. Egret is external. See vendor/LICENSE, vendor/NOTICE and third-party licences.' },
   metafile: true,
   write: false,
   plugins: [{
@@ -57,7 +57,7 @@ const result = await build({
       builder.onResolve({ filter: /^(?:@egret\/|#egret-|robust-predicates$)/ }, args => {
         const target = imports[args.path];
         if (!target) return { errors: [{ text: 'Not in vendored import map: ' + args.path }] };
-        return { path: join(root, target) };
+        return { path: args.path, external: true };
       });
     }
   }]
@@ -70,12 +70,8 @@ const outputs = Object.fromEntries(entries.map(([name, bytes]) => [name, hash(Bu
 // backend and its optional features to the browser's runtime selection.
 const modules = Object.values(result.metafile.outputs);
 const dependencies = entry => new Set(modules.find(m => m.entryPoint === entry)?.imports
-  .filter(edge => edge.kind === 'import-statement').map(edge => basename(edge.path)) ?? []);
+  .filter(edge => !edge.external && edge.kind === 'import-statement').map(edge => basename(edge.path)) ?? []);
 const eager = dependencies('src/main.mjs');
-const gpu = dependencies('vendor/engine/dist/web/webgpu.js');
-for (const file of dependencies('vendor/engine/dist/web/webgl2.js')) {
-  if (gpu.has(file)) eager.add(file);
-}
 const preloads = entries.filter(([name, bytes]) => eager.has(name) && bytes.length >= 16 * 1024)
   .map(([name]) => '  <link rel="modulepreload" href="./bundle/' + name + '">');
 const index = read('index.html').toString('utf8').replace(/\r\n/g, '\n');

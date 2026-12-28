@@ -6,14 +6,18 @@ import { test } from 'node:test';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
+const vendor = '../../SandScroll/vendor';
+const map = JSON.parse(await read('../' + vendor + '/importmap.json'));
+for (const [key, path] of Object.entries(map.imports)) map.imports[key] = path.replace('./vendor/', vendor + '/');
+
 test("the page's import map is the one the engine copy came with", async () => {
   const page = await read('../index.html'),
     pasted = JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(page)[1]);
-  assert.deepEqual(pasted, JSON.parse(await read('../vendor/importmap.json')));
+  assert.deepEqual(pasted, map);
 });
 
 test('every engine entry the game imports is in the copy', async () => {
-  const { imports } = JSON.parse(await read('../vendor/importmap.json')),
+  const { imports } = map,
     asked = new Set();
   for (const folder of ['../src/', '../src/ui/', '../src/sim/', '../src/audio/'])
     for (const name of await readdir(new URL(folder, import.meta.url)))

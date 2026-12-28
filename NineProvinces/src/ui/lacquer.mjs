@@ -1,3 +1,4 @@
+import { setSortableChildren, setZIndex } from '@egret/engine/display';
 // Inlaid strokes share the native button's transform, clipping, and lifetime.
 // The painter owns focus, press, accessibility and hit testing.
 const dressed=new WeakMap();
@@ -48,7 +49,10 @@ export function inlay(game,view,patterns){
     if(saved)game.remove(saved.sprite);
     const sprite=game.sprite(g=>tablet(g,rect.width,rect.height,style),node);
     sprite.touchEnabled=sprite.touchChildren=false;
-    node.setChildIndex(sprite,0);
+    // Keep the native view's child indices stable through relayout. New
+    // content (including a late label) must always draw above the inlay.
+    setSortableChildren(node,true);
+    setZIndex(sprite,-1);
     dressed.set(node,{sprite,key});
   }
 }

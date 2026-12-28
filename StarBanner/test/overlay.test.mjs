@@ -35,3 +35,21 @@ test('injuries are visible below half strength and hidden by fog of war', () => 
   assert.deepEqual([100, 50, 25, 0, undefined].map(hp => portraitInjury(hp)), [0, 0, .5, 1, 0]);
   assert.equal(portraitInjury(0, true), 0);
 });
+
+test('a recycled combat number stays above newly created badges without moving logical slots', async t => {
+  const { Sprite } = await import('@egret/engine');
+  const { getDrawOrder } = await import('@egret/engine/display');
+  const { showBattleNumber } = await import('../src/hud.mjs');
+  const layer = new Sprite();
+  t.after(() => layer.dispose());
+  const first = layer.addChild(new Sprite()), next = layer.addChild(new Sprite());
+  showBattleNumber(first, 1);
+  showBattleNumber(next, 2);
+  const badge = layer.addChild(new Sprite());
+  assert.deepEqual(getDrawOrder(layer), [badge, first, next]);
+  first.visible = false;
+  showBattleNumber(first, 3);
+  assert.deepEqual(getDrawOrder(layer), [badge, next, first]);
+  assert.equal(layer.getChildAt(0), first);
+  assert.equal(first.visible, true);
+});

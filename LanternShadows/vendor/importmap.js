@@ -4,8 +4,8 @@ const imports = {
   "@egret/runtime": "./runtime/dist/index.js",
   "@egret/contracts/resources": "./contracts/dist/resources/index.js",
   "@egret/engine": "./engine/dist/index.js",
-  "robust-predicates": "./robust-predicates/index.js",
   "#egret-textured-frame-state": "./engine/dist/internal/texturedFrameState.js",
+  "robust-predicates": "./robust-predicates/index.js",
   "@egret/runtime/text": "./runtime/dist/text/index.js",
   "@egret/engine/text": "./engine/dist/text.js",
   "@egret/runtime/input": "./runtime/dist/input/index.js",
@@ -34,7 +34,9 @@ const imports = {
   "@egret/engine/web/semantics": "./engine/dist/web/semantics.js",
   "@egret/engine/web/paragraph": "./engine/dist/web/paragraph.js",
   "@egret/engine/web/gestures": "./engine/dist/web/gestures.js",
-  "@egret/engine/shader2d": "./engine/dist/web/shader2d.js"
+  "@egret/engine/shader2d": "./engine/dist/web/shader2d.js",
+  "#egret-display": "./engine/dist/display.js",
+  "@egret/engine/display": "./engine/dist/web/display.js"
 };
 const base = document.currentScript.src;
 for (const name of Object.keys(imports)) imports[name] = new URL(imports[name], base).href;

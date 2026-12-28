@@ -6,6 +6,7 @@
 // 4) endScreen:   星章战术评级与伤害统计结算界面；
 // 5) settingsScreen: 音效、战歌、减弱特效开关与帧同步协议状态面板。
 
+import { watchAim } from './ui/aim-interruption.mjs';
 import { turnTrack } from './ui/turn-track.mjs';
 import { mountCrest, shieldBadge } from './ui/emblems.mjs';
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
@@ -989,16 +990,15 @@ export async function playScreen(app, matchOptions = {}, resume) {
   const cancelAim = () => {
     chargingKey = chargingButton = false;
     chargePower = releasedPower = 0;
-    dragAim = heldKey = null;
-    paintFireButton();
+    dragAim = heldKey = heldMod = null;
+    if (!fireFace.isDisposed) paintFireButton();
   };
-  window.addEventListener('blur', cancelAim);
+  kit.own(watchAim(aimSurface, fireFace, app.worldCanvas, app.overlay.canvas, cancelAim));
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   app.worldCanvas.addEventListener('wheel', onWheel, { passive: false });
   kit.own({
     dispose: () => {
-      window.removeEventListener('blur', cancelAim);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       app.worldCanvas.removeEventListener('wheel', onWheel);

@@ -1,18 +1,29 @@
-# Shared Egret files
+# 共用白鹭引擎 · Shared Egret runtime
 
-Each directory is named after the upstream Egret Rebuild commit and contains the merged set of vendored files requested by the games pinned to that commit. Each game's `vendor/SOURCE.md` records the upstream source and licenses. Its `engine-files.json` lists exactly which files to restore into `vendor/`.
+29 款游戏共用一份 [Egret 7.6.0](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.6.0) 快照。目录名为完整上游提交号。各游戏的 `vendor/SOURCE.md` 记录来源和许可，`engine-files.json` 列出所需文件。游戏包以外部导入引用白鹭，由页面 import map 解析。
 
-Run `node tools/engine-files.mjs hydrate` from the repository root before serving the games locally or exporting a game directory. See the [game standard](../../docs/GAME-STANDARD.md#4-引擎副本--the-engine-copy) for engine updates.
+All 29 games use the snapshot named after the upstream commit. Each game records its inputs and licences separately. Published game bundles import Egret through the page import map.
+
+## 在本地使用 · Local development
+
+开发单款时只需还原所需游戏，例如 `node tools/engine-files.mjs hydrate --game CanalWatch`。全库测试前运行 `node tools/engine-files.mjs hydrate`。生成的各游戏 `vendor/` 引擎文件供独立导出、离线开发和测试，Git 不保存这些临时副本。两套项目模板的预览也使用相同快照。
+
+Use the per-game hydrate command for standalone development, or hydrate the whole gallery before testing. Restored files stay outside Git. Never hand-edit a game’s restored engine files or add them to a game bundle. See the [game standard](../../docs/GAME-STANDARD.md#4-引擎副本--the-engine-copy).
 
 ## Pages 发布包 · Pages releases
 
-工作流先在临时目录还原各游戏的完整副本，核对启动包、源码指纹和预加载清单，再运行 `node tools/pages-engine.mjs "$SITE_DIR"`。只有核验过的快照参与共享。工具只改发布包内游戏首页 import map 的引擎 URL，让浏览器直接加载 `shared/egret/<commit>/` 下的原始模块。旧的 `vendor/` 模块地址仍可用，转发到同一实例。JY 的预加载继续使用本地运行时。TeaHorseRoad 的主页面参与共享，地形、云层和音乐 Worker 通过构建生成的入口加载。发布包省去已核验的 Node 开发指南和命令工具，保留许可证。本地开发和独立导出仍用上面的还原命令。
+1. [发布流程](../../.github/workflows/pages.yml) 在隔离目录核对清单、依赖、启动包和预加载文件。`pages-engine.mjs` 校验快照，生成共享路径，已有的游戏内模块 URL 仅保留转发代码。
+2. `pages-modules.mjs` 在 `shared/egret/<commit>/` 内原位构建共享 ESM 模块，保留可延迟加载的渲染后端。模板直接引用共享入口。完整展示库有任一游戏未共享，构建失败。
+3. 《断流行动》和《茶马古道》的 Worker 无法读取页面 import map，使用同一 World3D 入口的相对路径。页面和 Worker 按各自执行环境实例化模块。独立导出所需的 Worker 辅助脚本在发布包中改为转发，并同步校验值。
+4. 《江湖侠客梦》的标题和内景预加载、渲染器指纹、离线文件清单均从最终模块依赖生成。玩家主动下载的离线缓存独立保留。引擎以外的 Spine、龙骨等游戏专用资源仍按需加载。
 
-The workflow checks the original bundle inputs, game copies and preloads before sharing reviewed engine modules in a temporary Pages directory. Only the inline import map URLs change in game HTML. Existing module URLs re-export the same bindings. JY preloads keep their local runtime. TeaHorseRoad shares the page runtime and uses generated entry points for its terrain, cloud and music workers. The package omits reviewed Node development tools and guides and retains the licenses. Use the local restore command above for standalone exports.
+The Pages workflow verifies the restored inputs, forwards legacy paths and builds a single shared ESM graph. Workers load that same code by relative URL in their own realm. The Wuxia client derives its preloads and offline manifest from the published graph. Game-specific libraries and opt-in offline storage remain independent.
 
-升级引擎后，以下命令以 CanalWatch 为例检查快照文件并生成版本与内容指纹。核对相对依赖、动态导入、默认导出、Worker 和模块相对资源后，将输出的条目加入 [发布工具](../../tools/pages-engine.mjs) 的 `reviewed`。在临时发布包中复测默认入口和适用的 `?source=1`、`?raw=1`、`?dev`。未核验的版本或内容变动会保留游戏本地副本，原因见 Actions 日志。
+## 更新与复查 · Updating the snapshot
 
-Run this check with the updated game folder in place of CanalWatch to generate the review entry. Review relative and dynamic imports, default exports, workers and module-relative assets before adding the entry to `reviewed`. Test the staged default and applicable source-mode URLs. An unknown revision or changed snapshot keeps its local files and reports the reason in Actions.
+升级时用正式版构建产物更新各游戏，逐款登记所用文件，再生成候选快照的指纹。核对入口、相对路径、动态导入、默认导出、Worker 和资源 URL。更新 [pagesEngine](../../tools/pages-engine.mjs) 和相应测试后，复测正式入口、适用的源码入口及离线加载。确认所有清单已切换后再移除不再使用的快照。
+
+Review the snapshot and its dependencies before changing the allowlist. Test the staged default and supported source entries, workers and offline reload. Remove the prior snapshot only after all inventories have moved.
 
 ```sh
 node tools/pages-engine.mjs review "$(node -p "require('./CanalWatch/engine-files.json').revision")"

@@ -55,3 +55,14 @@ test('follows re-exports, cycles and literal dynamic imports inside the engine',
   await put('vendor/late.js', 'export {};');
   assert.equal(await checkCopy(dir), revision);
 });
+
+test('inspect split chunks even when the game has the right import map and pin', async t => {
+  const { dir, put } = await fixture(t);
+  await mkdir(join(dir, 'bundle/play'), { recursive: true });
+  await put('bundle/manifest.json', JSON.stringify({ engine: revision }));
+  await put('bundle/play/main.mjs', "import '@egret/engine';");
+  await put('bundle/play/chunk.js', "console.log('ENGINE_START_FAILED');");
+  assert.equal(await checkCopy(dir), revision);
+  await put('bundle/play/chunk.js', "throw new E('ENGINE_START_FAILED',{cause:e,cleanupErrors:r})");
+  await assert.rejects(checkCopy(dir), /Bundled Egret runtime/);
+});

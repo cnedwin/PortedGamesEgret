@@ -3,18 +3,19 @@
 //   node tools/create-game.mjs <目录名> --title "中文名 · English name" [--engine <引擎仓库>]
 //   npm run create -- <目录名> --title "中文名 · English name"
 // 给了 --engine（或仓库旁边有 ../Egret_rebuild 且已构建）时，用那里的 tools/vendor-game.mjs 按模板的入口重新复制引擎，
-// 并把新的 import map 贴进 index.html；否则沿用模板自带的引擎副本。截图基线不复制：新游戏第一次跑
+// 并把新的 import map 贴进 index.html；否则从仓库里的共享快照还原独立副本。截图基线不复制：新游戏第一次跑
 // `node test/accept.mjs --update` 写下自己的基线。
 //
 // Make a game from the standard or management template. Replace its title, save key and the paths that
 // depend on folder depth, then make the engine copy. With --engine (or a built ../Egret_rebuild beside this repository)
 // the engine's tools/vendor-game.mjs copies the template's entries again and the new import map is pasted into
-// index.html; otherwise the template's copy is kept. Screenshot baselines are not copied: the new game's first
+// index.html. Otherwise restore the preview's engine from the shared snapshot. Screenshot baselines are not copied: the new game's first
 // `node test/accept.mjs --update` writes its own.
 import { execFileSync } from 'node:child_process';
 import { cp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
+import { ENGINE_PACKAGES, hydrateEngineFiles, recordEngineFiles } from './engine-files.mjs';
 import { ROOT, TEMPLATE, MANAGEMENT_TEMPLATE, vendorFolder } from './check-standard.mjs';
 
 const args = process.argv.slice(2);
@@ -45,7 +46,8 @@ const management = preset === 'management';
 const templatePath = management ? MANAGEMENT_TEMPLATE : TEMPLATE;
 const template = join(ROOT, templatePath), target = join(ROOT, folder);
 // The preview and generated copies use the same documented engine sources.
-const fallbackVendor = resolve(template, vendorFolder(templatePath));
+const previewVendor = vendorFolder(templatePath);
+const fallbackVendor = resolve(template, previewVendor);
 const oldZh = management ? '河湾筑家' : '提灯人', oldEn = management ? 'Riverside Homestead' : 'The Lantern Bearer';
 if (existsSync(target)) fail(`${folder} 已存在 · already exists.`);
 
@@ -74,8 +76,12 @@ await edit('src/i18n.mjs', (s) =>
     .replace("stage: { zh: '提灯人 · 游戏模板', en: 'The Lantern Bearer · game template' }", () => `stage: { zh: '${js(zh)}', en: '${js(en)}' }`)
 );
 // AGENTS.md (with CLAUDE.md and the Claude Code skill beside it) names the game and points at the standard one folder up.
-if (!management)
-  await edit('AGENTS.md', (s) => s.replaceAll(oldZh, () => zh).replaceAll(oldEn, () => en).replaceAll('../../docs/', '../docs/'));
+if (!management) {
+  await edit('AGENTS.md', s => s.replaceAll(oldZh, () => zh).replaceAll(oldEn, () => en)
+    .replaceAll('../../docs/', '../docs/').replaceAll(previewVendor, 'vendor'));
+  await edit('test/saves.test.mjs', s => s.replace(previewVendor + '/', 'vendor/'));
+  await edit('test/vendor.test.mjs', s => s.replace(previewVendor, './vendor'));
+}
 if (management) {
   await edit('AGENTS.md', s => s.replace('../../docs/en/management-first-playable.md', 'AUTHORING.md').replace('../../docs/Cns/management-first-playable.md', 'AUTHORING.zh-CN.md'));
   await cp(join(ROOT, 'docs/Cns/management-first-playable.md'), join(target, 'AUTHORING.zh-CN.md'));
@@ -92,7 +98,9 @@ await edit('README.md', (s) => {
     .join('\n')
     .replaceAll(oldZh, () => zh)
     .replaceAll(oldEn, () => en)
-    .replaceAll(templatePath + '/', `${folder}/`);
+    .replaceAll(templatePath + '/', `${folder}/`)
+    .replaceAll('../../CAPABILITIES.md', '../CAPABILITIES.md')
+    .replaceAll(previewVendor + '/', 'vendor/');
 });
 for (const name of ['ENGINE-NOTES.md', 'QUALITY.md'])
   await edit(name, (s) =>
@@ -100,32 +108,41 @@ for (const name of ['ENGINE-NOTES.md', 'QUALITY.md'])
       .replaceAll(oldZh, () => zh)
       .replaceAll(oldEn, () => en)
       .replaceAll(templatePath, folder)
+      .replaceAll('../../docs/', '../docs/')
       // An engine note's id is the game's folder and its number.
       .replace(/("id": ")[A-Za-z0-9_-]+(#\d+")/g, (_, a, b) => a + folder + b)
   );
 
 // 引擎副本 · The engine copy.
-let vendored = 'kept';
+let vendored = 'snapshot';
 if (rebuild) {
   const source = await readFile(join(fallbackVendor, 'SOURCE.md'), 'utf8');
   const entries = [...(/Entries: (.*)\. Only/.exec(source)?.[1] ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1]);
   execFileSync(process.execPath, ['tools/vendor-game.mjs', target, ...entries], { cwd: engine, stdio: 'inherit' });
   vendored = engine;
 } else {
-  await cp(fallbackVendor, join(target, 'vendor'), { recursive: true });
+  // The preview may not be hydrated on a fresh clone. Copy the generated
+  // metadata, then restore the exact inventory directly into the new game.
+  await cp(fallbackVendor, join(target, 'vendor'), {
+    recursive: true, filter: path => !ENGINE_PACKAGES.includes(basename(path))
+  });
+  await cp(join(dirname(fallbackVendor), 'engine-files.json'), join(target, 'engine-files.json'));
+  await hydrateEngineFiles({ game: folder });
+  await recordEngineFiles({ game: folder });
 }
 const map = await readFile(join(target, 'vendor', 'importmap.json'), 'utf8');
 await edit('index.html', (s) => s.replace(/(<script type="importmap">)[\s\S]*?(<\/script>)/, (_, a, b) => `${a}\n${map.trim()}\n  ${b}`));
 
 const commit = /commit `([0-9a-f]{7,40})`/.exec(await readFile(join(target, 'vendor', 'SOURCE.md'), 'utf8'))?.[1] ?? '?';
-await edit('README.md', (s) => s.replace(/`[0-9a-f]{40}`/g, `\`${commit}\``));
+await edit('README.md', s => s.replace(/(## 引擎副本 · Engine copy)[\s\S]*$/, (_, heading) =>
+  heading + '\n\n[引擎来源 · Engine source](vendor/SOURCE.md) · `' + commit + '`\n'));
 
 const count = async (dir) => {
   let n = 0;
   for (const entry of await readdir(dir, { withFileTypes: true })) n += entry.isDirectory() ? await count(join(dir, entry.name)) : 1;
   return n;
 };
-console.log(`已建 · Made ${folder}/ (${await count(target)} files), save key '${saveKey}', engine ${vendored === 'kept' ? `copy kept from the template (${commit.slice(0, 7)})` : `copied from ${vendored} (${commit.slice(0, 7)})`}.`);
+console.log(`已建 · Made ${folder}/ (${await count(target)} files), save key '${saveKey}', engine ${vendored === 'snapshot' ? `restored from the shared snapshot (${commit.slice(0, 7)})` : `copied from ${vendored} (${commit.slice(0, 7)})`}.`);
 const kit = existsSync(join(target, 'vendor', 'egret.mjs'));
 console.log(`接下来 · Next:
   cd ${folder}

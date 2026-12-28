@@ -1,5 +1,15 @@
 # 品质验收 · Quality — 山海·夺天 · Shanhai — The Stolen Heavens
 
+## 7.6.0 · 2026-12-28 · 技能取消与读档 / Cancelling skills and restoring progress
+
+Mac 上 367 项 Node 测试通过。技能触点被系统取消后，下一帧不再补放，左手仍可持续移动。Edge 159 Metal 模拟触屏完成首章，从海岸进入实战、缩放、地图、背包，到击败夔和重新读档。标题与原参考图差异 2.42%，低于 4.5% 阈值。首次隔离测试目录遗漏自动战斗脚本，补齐原脚本后整条流程通过。本轮未测手机。
+
+All 367 Node tests passed on Mac. A cancelled skill contact no longer casts on the next tick while the left thumb keeps moving. Edge 159 Metal with emulated touch covered combat, zoom, map, inventory, the first boss and reloading. The title differed by 2.42% against a 4.5% limit. The isolated test directory initially lacked the battle helper. With the original helper in place the whole chapter passed. No phone run.
+
+首章验收后，通用检查在 Chromium 上报告一次 chapter.gz 中止。使用同一份文件对比两种读取方式，Chromium 153 各下载 50 次，文件大小与 SHA-256 全部相同。流式读取仍报告 11 次中止，改用原生 XHR Blob 后为 0 次。Edge 159 上复测正常启动和模拟 HTTP 503，两次均进入标题，后者回退到 chapter.mjs。本轮修复后只复测了下载与启动流程。
+
+After the chapter run, generic verification reported an aborted chapter.gz request. Chromium 153 read the same file 50 times per method. All sizes and SHA-256 digests matched. The stream reader logged 11 aborts and the native XHR Blob reader logged none. Edge 159 reached the title both normally and with an injected HTTP 503 that triggered fallback to chapter.mjs. The follow-up covered transport and startup only.
+
 ## 玩家反馈 · 敌人出招与铭纹选择 / Attack timing and inscription choices
 
 Mac 上 361 项 Node 测试及引擎静态检查通过。首章平衡模拟 1,248 场，十章战役模拟 5,760 场，其中 480 场常规反制路线按时闪避，均可过关。Edge Metal 触屏模拟完成首章、读档、铭纹选择、锻造、转职与武卒四条二转路线试战。另用四名角色的实际骨骼检查跑动落脚和翻滚。通用核验在 SwiftShader 报一次 chapter.gz 请求中止，Edge Metal 复跑通过，零请求失败、零引擎警告。本轮没有手机实测。

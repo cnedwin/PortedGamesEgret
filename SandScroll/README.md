@@ -155,7 +155,7 @@ Your first clear sets the palette of Spring Hills. Azurite shades the far peaks,
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0，见 `vendor/SOURCE.md`）。 · Engine commit `cb6e72e1` (see `vendor/SOURCE.md`).
+- 引擎提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0，见 `vendor/SOURCE.md`）。 · Engine commit `ebe0a198` (see `vendor/SOURCE.md`).
 - 生成命令（在引擎仓库里）· Made with, in the engine repository:
 
 ```sh

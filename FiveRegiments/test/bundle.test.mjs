@@ -33,14 +33,14 @@ test('the release has one current ESM bundle from the exact source graph and pin
   assert.ok(!html.includes('rel="modulepreload"'));
   assert.deepEqual(JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(html)[1]), JSON.parse(read('vendor/importmap.json')));
   assert.ok(manifest.inputs.includes('src/main.mjs') && manifest.inputs.includes('src/view/stage.mjs'));
-  assert.ok(manifest.inputs.includes('vendor/engine/dist/web/world3d/WebGL2Renderer3D.js'));
+  assert.ok(!manifest.inputs.includes('vendor/engine/dist/web/world3d/WebGL2Renderer3D.js'));
   assert.ok(!manifest.inputs.includes('src/view/sky-worker.mjs'));
   const meta = JSON.parse(read('package.json')), lock = JSON.parse(read('package-lock.json'));
   assert.equal(meta.devDependencies.esbuild, manifest.esbuild);
   assert.equal(lock.packages['node_modules/esbuild'].version, manifest.esbuild);
   // Parse the actual generated ESM; the regular verification does not require installing esbuild.
   execFileSync(process.execPath, ['--experimental-vm-modules', '--input-type=module', '-e',
-    "import vm from 'node:vm';import fs from 'node:fs';const m=new vm.SourceTextModule(fs.readFileSync('assets/five-regiments.mjs','utf8'));if((m.moduleRequests??m.dependencySpecifiers).length) throw Error('external static import in browser entry');"
+    "import vm from 'node:vm';import fs from 'node:fs';const m=new vm.SourceTextModule(fs.readFileSync('assets/five-regiments.mjs','utf8'));const map=JSON.parse(fs.readFileSync('vendor/importmap.json')).imports;const names=(m.moduleRequests??m.dependencySpecifiers).map(r=>r.specifier??r);if(!names.includes('@egret/engine')||names.some(k=>!map[k])) throw Error('unexpected engine imports: '+names);"
   ], { cwd, stdio: 'pipe' });
 });
 

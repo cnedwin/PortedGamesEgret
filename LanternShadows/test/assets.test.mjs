@@ -182,7 +182,7 @@ test('the page can find every module it asks for', () => {
 });
 
 test('the packed game includes every dependency and stays within budget on either renderer', async () => {
-  const { inputsHash, preloadBlock, preloadLines, preloads, startupAssets } = await import('../tools/bundle.mjs');
+  const { importMap, inputsHash, preloadBlock, preloadLines, preloads, startupAssets } = await import('../tools/bundle.mjs');
   const made = JSON.parse(read('build/lantern.json')),
     packed = read('build/lantern.js').toString(),
     html = read('index.html').toString();
@@ -196,23 +196,23 @@ test('the packed game includes every dependency and stays within budget on eithe
     assert.equal(createHash('sha256').update(data).digest('hex'), file.sha256, name);
     assert.ok(js.startsWith('/*! Lantern Shadows') && js.includes('vendor/NOTICE'), name);
     const imports = [...js.matchAll(/(?:\}\s*from|\bimport\s*\(?)\s*["']([^"']+)["']/g)].map(m => m[1]);
-    assert.deepEqual([...new Set(imports)].sort(), file.imports.map(p => './' + p), name);
+    assert.deepEqual([...new Set(imports)].sort(), [...file.imports.map(p => './' + p), ...file.external].sort(), name);
+    for (const module of file.external) {
+      assert.match(module, /^@egret\//);
+      assert.ok(fs.existsSync(path.join(ROOT, importMap()[module])), module);
+    }
     for (const link of file.imports) assert.ok(Object.hasOwn(made.files, link), name + ' → ' + link);
   }
-  // Count all static and deferred modules (even those never requested) except the other renderer.
-  const reached = new Set();
-  for (const other of ['webgl2', 'webgpu']) {
-    const exclude = names.filter(n => n.startsWith('lantern-' + other + '-'));
-    assert.equal(exclude.length, 1);
-    assert.ok(packed.includes('import("./' + exclude[0] + '")'), other + ' is deferred');
-    const route = new Set(['lantern.js']);
-    let bytes = 0;
-    for (const id of route) {
-      reached.add(id);
-      bytes += made.files[id].bytes;
-      for (const link of made.files[id].imports) if (link !== exclude[0]) route.add(link);
-    }
-    assert.ok(bytes < 1.35e6, 'route excluding ' + other + ' has grown to ' + bytes + ' bytes');
+  // Both renderer budgets still include the engine, measured in memory by
+  // the same bundler with the opposite, deferred renderer excluded.
+  assert.ok(made.files['lantern.js'].external.includes('@egret/engine/play'));
+  const reached = new Set(['lantern.js']);
+  for (const name of reached) for (const link of made.files[name].imports) reached.add(link);
+  for (const renderer of ['webgl2', 'webgpu']) {
+    const { bytes, modules } = made.paths[renderer];
+    assert.ok(modules > names.length && bytes > made.bytes, renderer + ' route includes the engine');
+    assert.ok(bytes < 1.35e6, renderer + ' route has grown to ' + bytes + ' bytes');
+    assert.ok(!names.some(n => n.startsWith('lantern-' + renderer + '-')), 'no local duplicate ' + renderer);
   }
   assert.deepEqual([...reached].sort(), names.sort());
   assert.ok(made.bytes < 1.35e6, `it has grown to ${made.bytes} bytes`);

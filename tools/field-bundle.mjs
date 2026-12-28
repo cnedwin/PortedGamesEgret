@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const titles = ['Rally', 'jelly-pandas', 'OneScroll', 'LubanBridge'];
@@ -57,13 +57,13 @@ async function build(title) {
     plugins: [{ name: 'field-imports', setup(api) {
       api.onResolve({ filter: /^(?:@egret\/|#|robust-predicates)/ }, ({ path }) => {
         assert(Object.hasOwn(imports, path), path);
-        return { path: resolve(dir, imports[path]) };
+        return { path, external: true };
       });
     }}]
   });
   assert.equal(result.outputFiles.length, 1);
   const bytes = result.outputFiles[0].contents;
-  const inputs = Object.fromEntries([mapping, ...Object.keys(result.metafile.inputs)].sort()
+  const inputs = Object.fromEntries([mapping, 'vendor/SOURCE.md', ...Object.keys(result.metafile.inputs)].sort()
     .map(name => [name, digest(read(name))]));
   const outputs = { 'bundle/start.mjs': digest(bytes) };
   let html = read(index).toString().replace(/^\s*<link rel="modulepreload"[^>]+>\s*$/gm, '');

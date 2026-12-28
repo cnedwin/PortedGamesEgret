@@ -21,7 +21,7 @@ export const MANAGEMENT_TEMPLATE = 'templates/management-game';
 const templates = [TEMPLATE, MANAGEMENT_TEMPLATE];
 
 // The gallery preview shares an engine copy. Scaffolds always carry their own.
-export const vendorFolder = folder => folder === MANAGEMENT_TEMPLATE ? '../../PeachCreek/vendor' : './vendor';
+export const vendorFolder = folder => folder === TEMPLATE ? '../../SandScroll/vendor' : folder === MANAGEMENT_TEMPLATE ? '../../PeachCreek/vendor' : './vendor';
 
 /** The nine sections, in order: the heading the standard gives, and what an existing heading's English part may say. */
 export const SECTIONS = [

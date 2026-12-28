@@ -19,16 +19,17 @@ const options = {
   plugins:[{ name:'restored-engine', setup(build){
     build.onResolve({filter:/^(@egret\/|#egret-|robust-predicates$)/},({path})=>{
       if(!Object.hasOwn(imports,path)) throw Error('Missing engine entry '+path);
-      return {path:resolve(imports[path])};
+      return build.initialOptions.external && path.startsWith('@egret/')
+        ? {path, external:true} : {path:resolve(imports[path])};
     });
   }}]
 };
 const score=await esbuild.build({...options, entryPoints:{score:'src/sound.mjs'}, define:{document:'undefined'}});
 const worker=basename(score.outputFiles[0].path);
-const game=await esbuild.build({...options, splitting:true, entryPoints:{game:'src/main.mjs'},
+const game=await esbuild.build({...options, external:['@egret/*'], splitting:true, entryPoints:{game:'src/main.mjs'},
   define:{SCORE_WORKER:JSON.stringify('./'+worker)}});
 const inputs={},outputs={},assets={};
-const sources=new Set(['tools/bundle.mjs','vendor/importmap.json','engine-files.json','style.css',
+const sources=new Set(['tools/bundle.mjs','vendor/importmap.json','vendor/SOURCE.md','engine-files.json','style.css',
   ...Object.keys(score.metafile.inputs),...Object.keys(game.metafile.inputs)]);
 for(const file of [...sources].sort())inputs[file]=sha(await text(file));
 for(const file of (await readdir('assets',{recursive:true})).sort()){

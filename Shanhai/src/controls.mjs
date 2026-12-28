@@ -117,6 +117,7 @@ export function controls(game,ui,dispatch,zoom,playing,vista,aim){
       }
       if(kind==='end'&&(f.key==='dodge'||f.key==='attack'&&one.attack))pointAt(f);
       if(kind==='cancel'){
+        if(['skill','ultimate','potion','interact'].includes(f.key))delete one[f.key];
         if(f.key==='dodge'){delete one.dodge;delete one.dodgeX;delete one.dodgeZ}
         if(f.key==='attack'||f.key==='aim'){delete one.attack;delete one.aimX;delete one.aimZ}
       }

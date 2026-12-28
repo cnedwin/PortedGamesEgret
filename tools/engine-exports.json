@@ -1,12 +1,11 @@
 {
-  "commit": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
+  "commit": "ebe0a1984fa517f1a98365ffd75a57297c5d5c45",
   "releases": {
-    "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8": "7.3.1",
-    "cb6e72e1a232a1fc286035f053b1d065e3c8ed68": "7.5.0",
     "ebe0a1984fa517f1a98365ffd75a57297c5d5c45": "7.6.0"
   },
   "entries": [
     "@egret/engine",
+    "@egret/engine/display",
     "@egret/engine/webgpu",
     "@egret/engine/text",
     "@egret/engine/layout",

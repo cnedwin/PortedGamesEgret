@@ -56,3 +56,22 @@ test('menu presses use native release handling and reject controls clipped durin
   assert.equal(actions,1,'a partly exposed row cannot activate as its containing list changes');
   assert.equal(clipped.control.pressed,false);
 });
+
+test('the snow cover keeps priority over late menus without reindexing the stage',async t=>{
+  const {createSnowBoot}=await import('../src/ui/boot.mjs');
+  const {getDrawOrder}=await import('@egret/engine/display');
+  const engine=await createEngine({host:{surface:{},start(){},stop(){},async close(){},setTimeout(){return()=>{};}}});
+  t.after(()=>engine.dispose());
+  const scope=engine.createScope(),stage=engine.stage;
+  let tick;
+  const boot=createSnowBoot({scope,stage,registerLayout:()=>()=>{},registerUpdate:fn=>{tick=fn;return()=>{};},requestPublish(){}},{covered:true});
+  const cover=stage.getChildAt(0),menu=stage.addChild(scope.use(new Sprite()));
+  assert.deepEqual(getDrawOrder(stage),[menu,cover]);
+  tick(.1);
+  assert.equal(stage.getChildIndex(menu),1);
+  boot.finish();
+  assert.equal(cover.visible,false);
+  assert.equal(cover.touchChildren,false);
+  boot.dispose();
+  assert.deepEqual(getDrawOrder(stage),[menu]);
+});

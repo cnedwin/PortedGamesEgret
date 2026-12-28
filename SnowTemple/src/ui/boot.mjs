@@ -1,11 +1,16 @@
 // Scene-independent native loading screen; keep the existing snow-road painting and all progress stages.
 import { Bitmap, DisplayObjectContainer } from '@egret/engine';
+import { setSortableChildren, setZIndex } from '@egret/engine/display';
 import { createSnowKit, INK, rect, clamp, fontScript } from './kit.mjs';
 
 const ART='assets/boot-snow-road.webp';
 export function createSnowBoot(host,{locale,covered=false}={}){
   const t=(zh,en)=>locale?.t(zh,en)??zh;
-  const layer=host.scope.use(new DisplayObjectContainer());host.stage.addChild(layer);host.loading=true;
+  // Keep retry controls above menus added during startup, even before the next frame.
+  const layer=host.scope.use(new DisplayObjectContainer());
+  setSortableChildren(host.stage,true);
+  setZIndex(layer,1);
+  host.stage.addChild(layer);host.loading=true;
   let lease,frame,ended=false,fading=0,closed=false,value=.08,note='扫雪',error,handlers,retryId,retiring=null;
   function focusRetry(){
     if(!error||!retryId||closed||retiring)return;
@@ -14,10 +19,6 @@ export function createSnowBoot(host,{locale,covered=false}={}){
     try{host.keyboard?.focus(retryId,{visible:true});host.focus();host.requestPublish();}
     catch(cause){console.warn('Retry keyboard focus unavailable',cause);}
   }
-  const setTop=()=>{
-    if(layer.parent===host.stage&&host.stage.getChildAt(host.stage.numChildren-1)!==layer)
-      host.stage.setChildIndex(layer,host.stage.numChildren-1);
-  };
   function draw(){
     if(closed||ended||(covered&&!error))return;
     frame?.dispose();frame=host.game.engine.createScope();
@@ -53,10 +54,10 @@ export function createSnowBoot(host,{locale,covered=false}={}){
       kit.panel(rect(bx,by,bw*clamp(value,0,1),4),{fill:INK.gold,alpha:1,border:null,radius:0});
       kit.label(t(note),rect(cx-width/2,by+14,width,38),{size:22,min:15,family:fontScript,color:INK.snow,align:'center',strokeWidth:.7,role:'status'});
     }
-    setTop();host.requestPublish();
+    host.requestPublish();
   }
   const stopLayout=host.registerLayout(draw),stopUpdate=host.registerUpdate(dt=>{
-    if(ended||closed)return;setTop();
+    if(ended||closed)return;
     if(fading>0){fading=Math.max(.0001,fading-dt);layer.alpha=clamp(fading/.9,0,1);
       if(fading<=.0001){ended=true;layer.visible=false;frame?.dispose();frame=null;host.requestPublish();}}
   });

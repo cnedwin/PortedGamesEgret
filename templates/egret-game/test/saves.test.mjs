@@ -3,7 +3,7 @@
 // new started again, an older save given the fields added since, and a storage that refuses writes without an error.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import '../vendor/node-register.mjs';
+import '../../../SandScroll/vendor/node-register.mjs';
 
 const { SAVE_KEY, freshSave, openSave, recordRound, saveShape } = await import('../src/saves.mjs');
 

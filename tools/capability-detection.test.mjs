@@ -112,8 +112,10 @@ test('source traversal excludes bundled output, vendor, test and asset scripts',
     writeFileSync(join(root,'index.html'),'<html>');
     writeFileSync(join(root,'src','view.test.mjs'),'game.show({});');
     writeFileSync(join(root,'src','view.spec.ts'),'game.show({});');
+    writeFileSync(join(root,'src','main 2.mjs'),'game.show({});');
     assert.deepEqual(sourceScripts(root).map(file=>relative(root,file).replaceAll('\\','/')), ['index.html','src/main.mjs']);
   } finally {
+    unlinkSync(join(root,'src','main 2.mjs'));
     unlinkSync(join(root,'src','view.test.mjs'));
     unlinkSync(join(root,'src','view.spec.ts'));
     for (const folder of directories) {

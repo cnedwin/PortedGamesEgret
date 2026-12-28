@@ -44,6 +44,14 @@ function metadata(load){
   return {revision,files:new Set(files),owned:owned.files,imports,html};
 }
 
+function engineInputs(external,meta){
+  assert.ok(external.includes('@egret/engine')&&external.includes('@egret/engine/webgl2/world3d'));
+  return external.map(name=>{
+    assert.ok(name.startsWith('@egret/')&&Object.hasOwn(meta.imports,name),'Unmapped external '+name);
+    return meta.imports[name].slice(2);
+  });
+}
+
 function fingerprints(modules,meta,load){
   const inputs={};
   for(const file of [...modules,...records].sort()){
@@ -70,7 +78,9 @@ export function check(load=read){
   assert.equal(receipt.engine,meta.revision,'Bundle engine revision');
   assert.equal(receipt.esbuild,version);
   const modules=Object.keys(receipt.inputs).filter(file=>!records.includes(file));
-  assert.ok(modules.includes(entry)&&modules.includes(meta.imports['@egret/engine'].slice(2)));
+  assert.ok(modules.includes(entry));
+  assert.deepEqual(modules.filter(name=>name.startsWith('vendor/')).sort(),engineInputs(receipt.external,meta).sort());
+  for(const name of receipt.external)assert.ok(load(output).includes(JSON.stringify(name)),'Missing import '+name);
   const inputs=fingerprints(modules,meta,load);
   assert.deepEqual(receipt.inputs,inputs,'Stale bundle inputs');
   const bytes=load(output);
@@ -98,8 +108,8 @@ export async function build(write=(file,bytes)=>writeFileSync(join(root,file),by
           else if(path.startsWith('./')||path.startsWith('../')){
             file=relative(root,resolve(resolveDir,path)).split(sep).join('/');
           }else{
-            assert.ok(Object.hasOwn(meta.imports,path),'Missing import map entry '+path);
-            file=meta.imports[path].slice(2);
+            assert.ok(path.startsWith('@egret/')&&Object.hasOwn(meta.imports,path),'Missing import map entry '+path);
+            return {path,external:true};
           }
           return {path:moduleFile(file)};
         });
@@ -108,11 +118,16 @@ export async function build(write=(file,bytes)=>writeFileSync(join(root,file),by
   });
   assert.equal(result.outputFiles.length,1);
   assert.equal(result.outputFiles[0].path,join(root,output));
-  assert.deepEqual(result.metafile.outputs[output].imports,[],'Bundle must be self-contained');
-  const inputs=fingerprints(Object.keys(result.metafile.inputs),meta,read);
+  const external=[...new Set(result.metafile.outputs[output].imports.map(item=>{
+    assert.ok(item.external,'Unexpected split module '+item.path);
+    return item.path;
+  }))].sort();
+  const modules=Object.keys(result.metafile.inputs);
+  assert.ok(modules.every(name=>name.startsWith('src/')),'Unexpected bundled engine code');
+  const inputs=fingerprints([...modules,...engineInputs(external,meta)],meta,read);
   const bytes=Buffer.concat([Buffer.from(banner(meta,inputs,read)),result.outputFiles[0].contents]);
   const bundle=digest(bytes);
-  const receipt={engine:meta.revision,esbuild:version,bundle,bytes:bytes.length,inputs};
+  const receipt={engine:meta.revision,esbuild:version,bundle,bytes:bytes.length,external,inputs};
   mkdirSync(join(root,'bundle'),{recursive:true});
   write(output,bytes);
   write(manifest,JSON.stringify(receipt,null,2)+'\n');

@@ -1,3 +1,4 @@
+import { setSortableChildren, setZIndex } from '@egret/engine/display';
 // 桌邊資料與聽牌提示是引擎節點；桌面座標只用來對齊中框和牌張，座位資料由安全區定位。
 // The table HUD is drawn by the engine. Board coordinates align the centre and the tiles; safe pins place the seats.
 import { Bitmap } from '@egret/engine';
@@ -53,6 +54,10 @@ export function createHud(game, lease, { nameOf, sealOf, signed, semantics }) {
   game.ui.setChildIndex(layer, 1);
   const centre = game.sprite(undefined, layer);
   const hintNode = game.sprite(undefined, layer);
+  // Narrow layouts can overlap the seats. Keep the ready hand readable above
+  // the speaker, and lift the speaker above the other portraits only.
+  setSortableChildren(layer, true);
+  setZIndex(hintNode, 2);
   const measure = document.createElement('canvas').getContext('2d');
   let board = null, visible = false, speaker = null, centreLabel = '', hintLabel = '', hintBounds = null, hintData = null;
   let hintKey = '', hintWidth = 0, hintHeight = 0;
@@ -120,6 +125,7 @@ export function createHud(game, lease, { nameOf, sealOf, signed, semantics }) {
 
   // The portrait art is optional; the familiar character seals remain a readable fallback if it cannot load.
   void portraitAtlas(game).then(texture => {
+    if (layer.isDisposed) return;
     const image = texture.value, part = Math.floor(image.width / 3);
     for (const plate of plates.slice(1)) {
       const bitmap = new Bitmap(texture);
@@ -302,8 +308,12 @@ export function createHud(game, lease, { nameOf, sealOf, signed, semantics }) {
   function speakerChanged(seat) {
     if (speaker === seat) return;
     const before = speaker; speaker = seat;
-    if (before !== null && plates[before]) drawPlate(plates[before]);
+    if (before !== null && plates[before]) {
+      setZIndex(plates[before].root, 0);
+      drawPlate(plates[before]);
+    }
     if (seat !== null && plates[seat]) {
+      setZIndex(plates[seat].root, 1);
       lift(plates[seat]);
       drawPlate(plates[seat]);
     }

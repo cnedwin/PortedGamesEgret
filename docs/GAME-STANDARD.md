@@ -1,8 +1,8 @@
 # 游戏工程标准 · Game project standard
 
-这个仓库里的每个游戏都是一个独立目录，带着自己的引擎副本，能单独打开、单独测试。本标准规定每个游戏目录必须有什么、每个文件怎么写，让任何人或 AI 都能按同一套骨架、同一张验收表做出品质一致的白鹭游戏，并且知道每项引擎能力去哪个游戏里找完整例子（见 [CAPABILITIES.md](../CAPABILITIES.md)）。
+这个仓库里的每个游戏都是一个独立目录，使用同一份引擎快照，按清单还原后可独立运行和测试。本标准规定每个游戏目录必须有什么、每个文件怎么写，让任何人或 AI 都能按同一套骨架、同一张验收表做出品质一致的白鹭游戏，并且知道每项引擎能力去哪个游戏里找完整例子（见 [CAPABILITIES.md](../CAPABILITIES.md)）。
 
-Every game in this repository is one folder with its own copy of the engine, opened and tested on its own. This
+Every game in this repository is a standalone folder. All games use one shared engine snapshot and can be run and tested independently after hydration. This
 standard says what each game folder must hold and how each file is written, so that anyone, person or AI, builds an
 Egret game of even quality on the same skeleton and the same acceptance sheet, and knows which game shows each engine
 capability in full (see [CAPABILITIES.md](../CAPABILITIES.md)).
@@ -109,9 +109,9 @@ The line under each heading is one header for programs, which a rendered page do
 node tools/vendor-game.mjs ../PortedGamesEgret/<目录 · folder> @egret/engine @egret/engine/ui ...
 ```
 
-生成后把 `vendor/importmap.json` 贴进 `index.html` 的 import map。回到案例仓库根目录运行 `node tools/engine-files.mjs record <目录>`，登记该游戏需要的引擎文件。提交更新后的 `engine-files.json`、共享快照和游戏入口。其他游戏继续使用各自清单里的引擎提交。引擎的问题写进 ENGINE-NOTES。
+生成后把 `vendor/importmap.json` 贴进 `index.html` 的 import map。回到案例仓库根目录运行 `node tools/engine-files.mjs record <目录>`，登记该游戏需要的引擎文件。提交更新后的 `engine-files.json`、共享快照和游戏入口。所有游戏必须引用同一个已核验的引擎提交。游戏启动包通过 import map 引用引擎，禁止再次打入运行时。引擎的问题写进 ENGINE-NOTES。
 
-Update the page's import map from `vendor/importmap.json`. Then run `node tools/engine-files.mjs record <folder>` at the gallery repository root to record the files the game uses. Commit the updated `engine-files.json`, shared snapshot and game entry. Each game keeps the upstream revision named in its own manifest. Report engine issues in ENGINE-NOTES.
+Update the page's import map from `vendor/importmap.json`. Then run `node tools/engine-files.mjs record <folder>` at the gallery repository root to record the files the game uses. Commit the updated `engine-files.json`, shared snapshot and game entry. Pin every game to the same reviewed commit. Keep Egret external to game bundles and resolve it via the import map. Report engine issues in ENGINE-NOTES.
 
 引擎副本带着 `vendor/egret.mjs`：在游戏目录里，`node vendor/egret.mjs guide <问题>` 查引擎指南，`list genre` 列出各类游戏的配方，`check` 查引擎名字和常见误用，`verify` 在无头浏览器里运行游戏并列出引擎告警，`notes` 说明引擎修好了哪些笔记。
 
@@ -133,11 +133,11 @@ npm run create -- MyGame --title "我的游戏 · My Game"
 node tools/create-game.mjs MyGame --title "我的游戏 · My Game" [--engine ../Egret_rebuild]
 ```
 
-它复制 [`templates/egret-game/`](../templates/egret-game/)，换掉名字、存档键和标题，然后生成引擎副本：给了 `--engine`（或旁边有 `../Egret_rebuild`）时用那里的 `tools/vendor-game.mjs` 按模板的入口重新复制，否则沿用模板自带的副本。之后在新目录里跑：
+它复制 [`templates/egret-game/`](../templates/egret-game/)，换掉名字、存档键和标题，然后生成引擎副本：给了 `--engine`（或旁边有 `../Egret_rebuild`）时用那里的 `tools/vendor-game.mjs` 按模板的入口重新复制，否则从共享快照还原模板预览所用的引擎文件。之后在新目录里跑：
 
 It copies [`templates/egret-game/`](../templates/egret-game/), renames the game, its save key and its title, then makes
 the engine copy: with `--engine` (or `../Egret_rebuild` beside this repository) it copies again with that engine's
-`tools/vendor-game.mjs` for the template's entries; otherwise it keeps the template's copy. Then, in the new folder:
+`tools/vendor-game.mjs` for the template's entries; otherwise it restores the preview's engine files from the shared snapshot. Then, in the new folder:
 
 ```sh
 node --test test/*.test.mjs

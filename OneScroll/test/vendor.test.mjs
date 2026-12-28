@@ -4,11 +4,11 @@ import { test } from 'node:test';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
-test('the production entry uses the exact vendored 7.5.0 import map', async () => {
+test('the production entry uses the exact vendored 7.6.0 import map', async () => {
   const page = await read('../index.html');
   const pasted = JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(page)[1]);
   assert.deepEqual(pasted, JSON.parse(await read('../vendor/importmap.json')));
-  assert.match(await read('../vendor/SOURCE.md'), /cb6e72e1a232a1fc286035f053b1d065e3c8ed68/);
+  assert.match(await read('../vendor/SOURCE.md'), /ebe0a1984fa517f1a98365ffd75a57297c5d5c45/);
   for (const name of await readdir(new URL('../src/', import.meta.url))) {
     if (!name.endsWith('.mjs')) continue;
     for (const [, entry] of (await read('../src/' + name)).matchAll(/from '(@egret\/[^']+)'/g)) {

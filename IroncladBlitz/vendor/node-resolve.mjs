@@ -9,8 +9,8 @@ export const MAP = {
   "@egret/runtime/ui": "./runtime/dist/ui/index.js",
   "@egret/runtime/paragraph": "./runtime/dist/paragraph/index.js",
   "@egret/engine/ui": "./engine/dist/ui/index.js",
-  "robust-predicates": "./robust-predicates/index.js",
   "#egret-textured-frame-state": "./engine/dist/internal/texturedFrameState.js",
+  "robust-predicates": "./robust-predicates/index.js",
   "@egret/runtime/text": "./runtime/dist/text/index.js",
   "@egret/engine/text": "./engine/dist/text.js",
   "@egret/runtime/input": "./runtime/dist/input/index.js",
@@ -33,7 +33,9 @@ export const MAP = {
   "@egret/engine/web/gestures": "./engine/dist/web/gestures.js",
   "@egret/engine/web/hover": "./engine/dist/web/hover.js",
   "@egret/engine/web/gamepad": "./engine/dist/web/gamepad.js",
-  "@egret/engine/web/text": "./engine/dist/web/text.js"
+  "@egret/engine/web/text": "./engine/dist/web/text.js",
+  "#egret-display": "./engine/dist/display.js",
+  "@egret/engine/display": "./engine/dist/web/display.js"
 };
 export function resolve(specifier, context, next) {
   const file = MAP[specifier];

@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《山海·夺天》是基于[新白鹭引擎 7.5.0](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68)的单人 3D 动作角色扮演游戏。选一位执印者，从流波雷渊走到钟山永夜。十章各有 21 个区域、三名守卫和一位首领。你可以引雷反击夔，把穷奇引向骨桩，也可以从九宫落星中找出生门。
+《山海·夺天》是基于[新白鹭引擎 7.6.0](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45)的单人 3D 动作角色扮演游戏。选一位执印者，从流波雷渊走到钟山永夜。十章各有 21 个区域、三名守卫和一位首领。你可以引雷反击夔，把穷奇引向骨桩，也可以从九宫落星中找出生门。
 
-*Shanhai — The Stolen Heavens* is a single-player 3D action RPG built with [Egret Rebuild 7.5.0](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68). Choose one of four heroes and travel from Tidal Thunder to Endless Night. Each of the ten chapters has 21 areas, three guardians and a boss. Turn Kui’s lightning against it, lure Qiongqi into a bone pillar and find a safe square as stars fall on the Nine Gates.
+*Shanhai — The Stolen Heavens* is a single-player 3D action RPG built with [Egret Rebuild 7.6.0](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45). Choose one of four heroes and travel from Tidal Thunder to Endless Night. Each of the ten chapters has 21 areas, three guardians and a boss. Turn Kui’s lightning against it, lure Qiongqi into a bone pillar and find a safe square as stars fall on the Nine Gates.
 
 [GitHub Pages 试玩入口 · Play on GitHub Pages](https://cnedwin.github.io/PortedGamesEgret/Shanhai/)
 
@@ -503,9 +503,9 @@ The previous build passed all 330 Node tests. On an iPhone 15 Pro Max in Edge, b
 
 ## 引擎副本 · Engine copy
 
-本版采用白鹭引擎 7.5.0 正式版。This build uses the Egret 7.5.0 release.
+本版采用白鹭引擎 7.6.0 正式版。This build uses the Egret 7.6.0 release.
 
-副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68) `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
+副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45) `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
 
 See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance and licences. Run the following in the engine checkout with the game directory as the destination.
 

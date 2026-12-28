@@ -1,3 +1,4 @@
+import { observeDisplay } from '@egret/engine/display';
 // 一局的画面：上面是正在着色的手卷，中间是紫檀框的沙盘，下面（横屏时在右边）是放三块积木的托盘。手指按住托盘里的
 // 一块拖到沙盘上方，沙盘里会出现它的影子和一道往下照的光，标出它会落到哪里；松手就落下。轻点一块是把它转九十度。
 // 键盘：1/2/3 选一块，左右移，上转，空格或下放。消掉的沙化成光点飞向手卷，手卷的颜色跟着往右染。
@@ -545,6 +546,12 @@ export async function createPlayView(app, scope, root, kit, game, hooks) {
 
   // Keys: a chosen slot and a column, moved with the arrows.
   const keys = { slot: 0, column: (BOARD.cols - 40) / 2, active: false };
+  // A removed tray cannot own a pending drop. A same-stage reparent leaves
+  // the drag intact, and a late release must not rotate the next piece.
+  kit.own({ dispose: observeDisplay(dish, { removedFromStage() {
+    clearHold();
+    keys.active = false;
+  } }) });
   const controls = {
     choose(slot) {
       if (paused || slot < 0 || slot > 2) return;

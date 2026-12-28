@@ -152,7 +152,7 @@ export function stageRecovery(directory) {
     const file = join(item.parentPath, item.name);
     const name = relative(root, file).split(sep).join('/');
     const [folder] = name.split('/');
-    if (!folders.has(folder) && !name.startsWith('shared/modules/')) continue;
+    if (!folders.has(folder) && !name.startsWith('shared/egret/')) continue;
     if (!/^[A-Za-z0-9._/-]+$/.test(name) || /\/(test|tools|vendor|doc|docs)\//.test(name)) continue;
     // Manifest fonts verify both their bytes and the final response URL.
     // The browser retains the original URL only across a worker response.
@@ -161,6 +161,8 @@ export function stageRecovery(directory) {
       name === 'InquestScrolls/assets/fonts/song-chars.txt' ? 'text/plain;charset=utf-8' : mime[name.split('.').at(-1)];
     if (typeof type !== 'string') continue;
     const data = readFileSync(file);
+    // Private compatibility aliases and their bridge aren't on the launch path.
+    if (folder === 'shared' && (name.endsWith('/compat.js') || /from ['"](?:\.\.\/)+compat\.js['"]/.test(data.toString()))) continue;
     // A failed 200-byte re-export stops the entire module graph too.
     if ((!data.length || data.length < 8192 && type !== 'text/javascript') ||
         data.length > (name === 'InquestScrolls/runtime/canvaskit/canvaskit.wasm' ? 9 : 5) * 1024 * 1024) continue;
@@ -177,7 +179,7 @@ export function stageRecovery(directory) {
     const [tag, attrs] = indexes[0];
     const src = attrs.match(/^ src="([a-zA-Z0-9._/?=-]+)"( onerror="window.showCampusRetry\(\)")?$/);
     if (attrs && !src) continue;
-    const table = { ...assets.get(folder), ...(html.includes('../shared/modules/') ? assets.get('shared') : {}) };
+    const table = { ...assets.get(folder), ...(html.includes('../shared/egret/') ? assets.get('shared') : {}) };
     const worker = '(' + protectStatic + ')(self,' + JSON.stringify(table) + ');\n';
     const version = digest(worker).replace(/[^a-zA-Z0-9]/g, '').slice(0, 20);
     // Speculative preloads can retain a failed response even after a worker
@@ -193,8 +195,7 @@ export function stageRecovery(directory) {
     // Both conditional bundle lists create links in the head before boot.
     // An early failed preload poisons that URL in the document's module map.
     const staged = ['NineProvinces', 'StarBanner'].includes(folder)
-      ? html.replace("link.rel = 'modulepreload'; link.href = './bundle/' + file;",
-        "link.dataset.demoHint = 'modulepreload'; link.href = './bundle/' + file;")
+      ? html.replace(/link\.rel\s*=\s*'modulepreload';/g, "link.dataset.demoHint = 'modulepreload';")
       : html;
     const next = staged.replace(/(<link\b[^>]*?\s)rel="((?:module)?preload)"/gi, '$1data-demo-hint="$2"')
       .replace('</head>', () => wait + '\n</head>').replace(tag, () => '<script type="module">' + barrier + open);

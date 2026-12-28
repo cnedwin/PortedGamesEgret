@@ -26,13 +26,14 @@ const buildOptions={format:'esm',platform:'browser',target:'es2022',splitting:tr
 const result=await build({
   absWorkingDir:root,entryPoints:['src/main.mjs'],outdir:out,bundle:true,...buildOptions,
   outExtension:{'.js':'.mjs'},entryNames:'[name]-[hash]',chunkNames:'chunk-[hash]',legalComments:'inline',
-  banner:{js:'// Generated from StarBanner and vendored Egret sources. See vendor/LICENSE, vendor/NOTICE and third-party licences.'},
+  banner:{js:'// StarBanner game modules. Egret is loaded from the page import map. See vendor/LICENSE, vendor/NOTICE and third-party licences.'},
   metafile:true,write:false,
   plugins:[{name:'vendor-importmap',setup(builder){
     builder.onResolve({filter:/^(?:@egret\/|#egret-|robust-predicates$)/},args=>{
       const target=imports[args.path];
       if(!target||!safePath(target))return {errors:[{text:'Not in vendored import map: '+args.path}]};
-      return {path:resolve(root,target)};
+      if(!args.path.startsWith('@egret/'))throw Error('Unexpected game import: '+args.path);
+      return {path:args.path,external:true};
     });
   }}]
 });
@@ -43,7 +44,10 @@ const outputs=Object.fromEntries(generated.map(([name,bytes])=>[name,hash(Buffer
 const graph=Object.fromEntries(Object.entries(result.metafile.outputs).map(([file,meta])=>{
   const name=relative(out,resolve(root,file)).replaceAll('\\','/');
   const targets=meta.imports.map(i=>{
-    if(i.external)throw Error('External ESM identity in '+file+': '+i.path);
+    if(i.external){
+      if(!i.path.startsWith('@egret/')||!Object.hasOwn(imports,i.path))throw Error('External ESM identity in '+file+': '+i.path);
+      return {path:i.path,kind:i.kind,external:true};
+    }
     const target=relative(out,resolve(root,i.path)).replaceAll('\\','/');
     if(!safeOutput(target)||!Object.hasOwn(outputs,target))throw Error('Unknown chunk: '+i.path);
     return {path:target,kind:i.kind};
@@ -56,25 +60,30 @@ const entryOf=source=>{
   return entries[0][0];
 };
 const entry=entryOf('src/main.mjs');
-// The default 3D app and its 2D overlay need WebGL2; text raster is needed even for the loading label.
-// Modulepreload fetches their shared chunks before JS evaluation, but it never runs or attaches a renderer.
-const critical=new Set(),visit=(set,name)=>{
-  if(set.has(name))return;
-  set.add(name);
-  for(const i of graph[name].imports)if(i.kind==='import-statement')visit(set,i.path);
-};
-for(const name of [entry,entryOf('vendor/engine/dist/web/world3d/WebGL2Renderer3D.js'),
-  entryOf('vendor/engine/dist/web/webgl2.js'),entryOf('vendor/engine/dist/web/text.js')])visit(critical,name);
+// Resolve preloads against the live map. A published page can relocate the
+// same engine graph to a shared, revisioned directory.
+const critical=new Set();
+function visit(name){
+  if(critical.has(name))return;
+  critical.add(name);
+  for(const i of graph[name].imports)if(!i.external&&i.kind==='import-statement')visit(i.path);
+}
+visit(entry);
 const startupPreloads=[entry,...[...critical].filter(n=>n!==entry).sort()];
-const optional=new Set();
-visit(optional,entryOf('vendor/engine/dist/web/world3d/WebGPURenderer3D.js'));
-const webgpuPreloads=[...optional].filter(n=>!critical.has(n)).sort();
+const world='@egret/engine/webgl2/world3d';
+const enginePreloads=['./WebGL2Renderer3D.js','../webgl2.js','../text.js'];
+const webgpuPreloads=['./WebGPURenderer3D.js'];
+const preloadSources=[...enginePreloads,...webgpuPreloads].map(name=>rel(resolve(root,dirname(imports[world]),name)));
 const preloadMarkup=startupPreloads.map(name=>'  <link rel="modulepreload" href="./bundle/'+name+'">').join('\n')+
   '\n  <script>\n'+
-  "    if (new URLSearchParams(location.search).get('backend') === 'webgpu') {\n"+
-  '      for (const file of '+JSON.stringify(webgpuPreloads)+') {\n'+
+  "    {\n"+
+  "      const map = JSON.parse(document.querySelector('script[type=importmap]').textContent).imports;\n"+
+  "      const world = new URL(map['"+world+"'], document.baseURI);\n"+
+  '      const files = '+JSON.stringify(enginePreloads)+';\n'+
+  "      if (new URLSearchParams(location.search).get('backend') === 'webgpu') files.push(..."+JSON.stringify(webgpuPreloads)+");\n"+
+  '      for (const file of files) {\n'+
   "        const link = document.createElement('link');\n"+
-  "        link.rel = 'modulepreload'; link.href = './bundle/' + file; document.head.append(link);\n"+
+  "        link.rel = 'modulepreload'; link.href = new URL(file, world).href; document.head.append(link);\n"+
   '      }\n    }\n  </script>';
 const entryMarkup=[
   '  <script type="module">',
@@ -105,8 +114,9 @@ for(const name of Object.keys(previous.outputs)){
   if(!safeOutput(name))throw Error('Unsafe prior bundle file: '+name);
   if(!(name in outputs)&&existsSync(join(out,name)))unlinkSync(join(out,name));
 }
+const engineSources=Object.values(graph).flatMap(meta=>meta.imports.filter(i=>i.external).map(i=>imports[i.path].slice(2)));
 const tracked=[...new Set([...Object.keys(result.metafile.inputs).map(name=>rel(resolve(root,name))),
-  'vendor/importmap.json','vendor/SOURCE.md','index.html','tools/launch-bundle/build.mjs','tools/launch-bundle/package.json','tools/launch-bundle/package-lock.json'])].sort();
+  ...engineSources,...preloadSources,'vendor/egret-copy.json','vendor/importmap.json','vendor/SOURCE.md','index.html','tools/launch-bundle/build.mjs','tools/launch-bundle/package.json','tools/launch-bundle/package-lock.json'])].sort();
 const inputs=Object.fromEntries(tracked.map(name=>[name,hash(read(name))]));
-writeFileSync(manifestFile,JSON.stringify({schema:1,engine,esbuild:version,buildOptions,entry,startupPreloads,webgpuPreloads,inputs,outputs,graph},null,2)+'\n');
+writeFileSync(manifestFile,JSON.stringify({schema:2,engine,esbuild:version,buildOptions,entry,startupPreloads,enginePreloads,webgpuPreloads,inputs,outputs,graph},null,2)+'\n');
 console.log(`Launch bundle: ${generated.length} files, ${generated.reduce((n,[,bytes])=>n+bytes.length,0)} bytes; ${startupPreloads.length} default startup preloads; engine ${engine}`);

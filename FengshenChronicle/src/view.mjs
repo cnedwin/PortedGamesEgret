@@ -1,3 +1,4 @@
+import { setSortableChildren, setZIndex } from '@egret/engine/display';
 // Native Egret 2D: shared painted atlas, foot-sorted actors and bounded effects.
 // Event clocks animate presentation only. Simulation owns every hit and move.
 import { Bitmap, Mesh2D, DisplayObjectContainer, Sprite, createSharedGeometry2D, createSharedMaterial2D } from '@egret/engine';
@@ -77,14 +78,11 @@ const JADE_LIGHT = createSharedMaterial2D({ light: [.68, 1, .85, 1], blend: 'scr
 const TEAL_LIGHT = createSharedMaterial2D({ light: [.12, .86, 1, 1], dark: [.01, .18, .3], blend: 'screen' });
 const FX_LIMIT = 76;
 
-// Keep non-depth decorations ahead of the sorted sprites. Working from the
-// back preserves the settled suffix, so a stable order writes no tree edges.
+// The existing y + id comparison breaks ties between roofs, actors and gear.
+// Publish ranks, not moving coordinates: no new sort until two objects cross.
 export function commitDepthOrder(lane, depth) {
-  const first = lane.numChildren - depth.length;
-  for (let i = depth.length - 1; i >= 0; i--) {
-    const index = first + i, node = depth[i].node;
-    if (lane.getChildAt(index) !== node) lane.setChildIndex(node, index);
-  }
+  setSortableChildren(lane, true);
+  for (let i = 0; i < depth.length; i++) setZIndex(depth[i].node, i + 1);
 }
 
 const FX_FALLBACKS = {

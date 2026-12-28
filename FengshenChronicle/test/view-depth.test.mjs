@@ -81,22 +81,21 @@ test('cinnabar brackets follow the earliest live strike and respect the safe rin
 
 const { DisplayObjectContainer, Sprite } = await import('@egret/engine');
 
-test('depth ordering only moves actors when their stage order changes', async () => {
+test('crossing the player changes draw order without moving stage children or disturbing equal-depth ties', async () => {
   const { commitDepthOrder } = await import('../src/view.mjs');
-  assert.equal(typeof commitDepthOrder, 'function');
+  const { getDrawOrder, getDrawOrderStatus } = await import('@egret/engine/display');
   const lane = new DisplayObjectContainer();
   const [a, hidden, b, c] = Array.from({ length: 4 }, () => lane.addChild(new Sprite()));
   hidden.visible = false;
-  let moves = 0;
-  const reorder = lane.setChildIndex.bind(lane);
-  lane.setChildIndex = (child, index) => { moves++; reorder(child, index); };
-  const order = () => Array.from({ length: lane.numChildren }, (_, index) => lane.getChildAt(index));
-  commitDepthOrder(lane, [{ node: b }, { node: a }, { node: c }]);
-  assert.deepEqual(order(), [hidden, b, a, c]);
-  assert.ok(moves > 0);
-  moves = 0;
-  commitDepthOrder(lane, [{ node: b }, { node: a }, { node: c }]);
-  assert.equal(moves, 0);
-  commitDepthOrder(lane, [{ node: c }, { node: b }, { node: a }]);
-  assert.deepEqual(order(), [hidden, c, b, a]);
+  const draw = (...actors) => {
+    commitDepthOrder(lane, actors.map(node => ({ node })));
+    const order = getDrawOrder(lane);
+    [hidden, ...actors].forEach((node, i) => assert.ok(order[i] === node));
+    [a, hidden, b, c].forEach((node, i) => assert.ok(lane.getChildAt(i) === node));
+  };
+  draw(b, a, c);
+  const before = getDrawOrderStatus(lane).sorts;
+  draw(b, a, c);
+  assert.equal(getDrawOrderStatus(lane).sorts, before);
+  draw(c, b, a);
 });

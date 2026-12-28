@@ -109,9 +109,9 @@ Simulation and data are separate from the 2D view, art preparation, interface an
 
 ## 引擎副本 · Engine copy
 
-本作使用 Egret 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0）。来源、入口和许可证见 `vendor/SOURCE.md`、`vendor/LICENSE` 和 `vendor/NOTICE`。副本由引擎的 `tools/vendor-game.mjs` 生成。
+本作使用 Egret 提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0）。来源、入口和许可证见 `vendor/SOURCE.md`、`vendor/LICENSE` 和 `vendor/NOTICE`。副本由引擎的 `tools/vendor-game.mjs` 生成。
 
-The game vendors the Egret 7.5.0 release at the commit above. `tools/vendor-game.mjs` retains the imported 2D engine, Play UI and redistribution notices. Gameplay and its three modal panels both use native Egret rendering. Keyed rows retain the list and surviving controls on compatible membership changes. Image sources and paragraph raster density use native bindings and styles. · 装备图片冷加载由原生声明式视图排队；同结构的物品列表通过键控集合更新，保留滚动、焦点和仍存在的行。原生段落密度替代整个 UI 坐标树的缩放；物理背板预算不变。首屏按实际资源准备项显示进度并可重试，保留逻辑坐标、规则和存档。
+The game vendors the Egret 7.6.0 release at the commit above. `tools/vendor-game.mjs` retains the imported 2D engine, Play UI and redistribution notices. Gameplay and its three modal panels both use native Egret rendering. Keyed rows retain the list and surviving controls on compatible membership changes. Image sources and paragraph raster density use native bindings and styles. · 装备图片冷加载由原生声明式视图排队；同结构的物品列表通过键控集合更新，保留滚动、焦点和仍存在的行。原生段落密度替代整个 UI 坐标树的缩放；物理背板预算不变。首屏按实际资源准备项显示进度并可重试，保留逻辑坐标、规则和存档。
 
 在仓库根目录通过静态 HTTP 预览打开 `/FengshenChronicle/`。游戏无需业务后端。ES modules 与 import maps 需要 HTTP 或 HTTPS 页面。
 

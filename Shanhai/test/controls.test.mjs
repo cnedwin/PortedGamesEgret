@@ -125,3 +125,16 @@ test('a stream wait keeps only a live stick, never a buffered attack or a releas
  f.setPlaying(true);assert.equal(f.input.read().z,-1);
  f.input.reset();a('move',110,310);assert.equal(f.input.read().z,0);
 });
+
+test('cancelled skill never fires on the first tick back and leaves a held stick intact',()=>{
+ const {input,hand}=fixture();
+ const walk=hand(-4),cast=hand(-3);
+ walk('begin',80,500);walk('move',140,500);
+ cast('begin',750,400);cast('cancel',750,400);
+ const after=input.read();
+ assert.equal(after.x,1);
+ assert.ok(!after.skill);
+ cast('begin',750,400);cast('end',750,400);
+ assert.equal(input.read().skill,true);
+ assert.ok(!input.read().skill);
+});

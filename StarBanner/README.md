@@ -69,6 +69,7 @@ Select a knight to reveal gold hoofprints for critical hits against visible enem
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `setSortableChildren`, `setZIndex` (7.6) | 伤害与治疗数字复用后仍浮在军徽上方，新数字优先。 · Reused damage and healing labels stay above unit badges, with the newest number in front. | `src/hud.mjs` |
 | `sdfSweep` · `createSdfGeometry3D` (7.4) | 一个渐细笔触转出战棋光标四角 · Four rotations of one tapered stroke frame the cursor tile. | `src/view/overlay.mjs` |
 | `@egret/engine/shader2d` · `setShaderParameter` (7.5) | 生命低于一半时头像逐渐褪色并显出红边，隐藏的敌军不显示伤情 · Portraits lose colour and gain a red edge below half health. Hidden units reveal no injury cues. | `src/hud.mjs` |
 | `@egret/engine/webgpu/world3d` · `createWorld3DApp` | 3D 程序、画质档位、帧循环；默认 WebGL2，`?backend=webgpu` 走 WebGPU · the 3D app, quality presets and frame loop; WebGL2 by default, WebGPU with `?backend=webgpu` | [src/view/stage.mjs](src/view/stage.mjs) |
@@ -170,7 +171,7 @@ Select a knight to reveal gold hoofprints for critical hits against visible enem
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 · Engine commit：`cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0，见 · see [vendor/SOURCE.md](vendor/SOURCE.md)；引擎 #528 merge `0e7b29321a07ec956f66efb293c79798270512bd`）。
+- 引擎提交 · Engine commit：`ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0，见 · see [vendor/SOURCE.md](vendor/SOURCE.md)；引擎 #528 merge `0e7b29321a07ec956f66efb293c79798270512bd`）。
 - 生成命令 · Made with：`node tools/vendor-game.mjs ../PortedGamesEgret/StarBanner @egret/engine @egret/engine/shader2d @egret/engine/world3d @egret/engine/webgpu/world3d @egret/engine/webgl2/world3d @egret/engine/kit @egret/engine/web/kit @egret/engine/audio @egret/engine/web/audio @egret/engine/input/gamepad @egret/engine/web/gamepad @egret/engine/input/hover @egret/engine/web/hover @egret/engine/ui/semantics @egret/engine/web/semantics @egret/engine/animation @egret/engine/ui @egret/engine/ui/testing`
 - 用到的入口 · Entries used：`@egret/engine/world3d`、`@egret/engine/webgpu/world3d`、`@egret/engine/webgl2/world3d`、`@egret/engine/kit`、`@egret/engine/web/kit`、`@egret/engine/web/audio`、`@egret/engine/input/gamepad`、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/web/semantics`、`@egret/engine/ui/testing`。
 - 生产交付 / Production delivery：固定开发期 esbuild 0.28.2，`npm ci --prefix tools/launch-bundle --ignore-scripts`，`node tools/launch-bundle/build.mjs`；更新引擎或修改游戏源码后重新生成 `bundle/`、入口 HTML 的 preload 和 manifest。普通用户直接打开网页，不需要 Node 或开发服务器。原 vendor/ 与可读 src/ 保留。 · Rebuild the content-hashed ESM outputs, HTML preloads and provenance manifest after source/vendor updates. The public player needs no Node or server; raw source and vendor remain available.

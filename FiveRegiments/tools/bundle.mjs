@@ -24,24 +24,12 @@ if (JSON.stringify(importMap) !== JSON.stringify(vendorMap)) throw Error('Page a
 // This game has two meta-URL callers. The stage's one bare import.meta.resolve uses the unchanged
 // global page import map to tell the separately loaded sky worker the actual engine URL.
 export function relocateMeta(file, code) {
-  // Local browser compatibility for the pinned snapshot only. Never patch shared
-  // vendor files or weaken the core router's validation. Refuse to carry this
-  // across an engine change until the upstream event clock has been reviewed.
+  // 7.6 handles out-of-order contact clocks itself. Check the approved adapter
+  // without rewriting any engine code or shipping a second pointer dispatcher.
   if (file === 'vendor/engine/dist/web/input/BrowserPointerInput.js') {
-    const digest = sha(Buffer.from(code));
-    // Both adapters clamp timestamps across contacts and keep listening
-    // after a refused sample. The 7.5.0 adapter also maps a rotated stage.
-    // Leave those native paths intact (ENGINE-NOTES item 11).
-    if (digest === '1bac67bbd26ebc5faec022bf280c0e914b368e190ede579706d8fdfc4a39ffa5' || // 7.5.0
-        digest === 'ae2a0e442bcfe403ca8370fca87080f995024cd82afb6ad4de1be65337a94e03') return code; // 7.3.0
-    if (digest !== '5fce7649452d052468d09c4126ab8b0bec62eb1049a046782afb8f427bea46e4')
+    if (sha(Buffer.from(code)) !== '1bac67bbd26ebc5faec022bf280c0e914b368e190ede579706d8fdfc4a39ffa5')
       throw Error('Recheck FiveRegiments touch-time against the new browser pointer adapter.');
-    const adapter = slash(path.relative(path.dirname(file), 'src/pointer-timeline.mjs'));
-    return `import { createPointerTimeline } from '${adapter}';\n` + code
-      .replace('const bridge = bindPointerSurface(input);', '$& const timeline = createPointerTimeline(input, bridge);')
-      .replace('bridge.begin(', 'timeline.begin(')
-      .replace('input.move(session,', 'timeline.move(session,')
-      .replace('input.end(session,', 'timeline.end(session,');
+    return code;
   }
   if (!/\bimport\.meta\b/.test(code)) return code;
   if (!['src/main.mjs', 'src/view/stage.mjs'].includes(file))
@@ -100,7 +88,8 @@ async function build() {
       build.onResolve({ filter: /^[^./]/ }, args => {
         if (args.kind === 'entry-point') return;
         const mapped = importMap.imports[args.path];
-        return mapped ? { path: path.resolve(root, mapped), ...(scoreOnly ? {sideEffects:false} : {}) } : { errors: [{ text: 'Unmapped startup import ' + args.path }] };
+        if (mapped && !scoreOnly) return { path: args.path, external: true };
+        return mapped ? { path: path.resolve(root, mapped), sideEffects:false } : { errors: [{ text: 'Unmapped startup import ' + args.path }] };
       });
       build.onLoad({ filter: /\.(mjs|js)$/ }, args => ({
         contents: relocateMeta(sourceName(args.path), readFileSync(args.path, 'utf8')), loader: 'js', resolveDir: path.dirname(args.path)
@@ -117,7 +106,9 @@ async function build() {
   });
   if (result.outputFiles.length !== 1) throw Error('Expected exactly one browser module.');
   const bytes = canonicalText(Buffer.from(result.outputFiles[0].contents));
-  const inputs = Object.keys({...score.metafile.inputs, ...result.metafile.inputs}).map(name => slash(name)).sort();
+  const pointer = 'vendor/engine/dist/web/input/BrowserPointerInput.js';
+  relocateMeta(pointer, read(pointer).toString());
+  const inputs = [...new Set([pointer, 'vendor/SOURCE.md', ...Object.keys(score.metafile.inputs), ...Object.keys(result.metafile.inputs)].map(slash))].sort();
   if (inputs.some(name => name.startsWith('../') || path.isAbsolute(name))) throw Error('Bundle input outside the game.');
   const manifest = { esbuild: version, inputs, sourceSha256: digest(inputs), outputSha256: sha(bytes), bytes: bytes.length };
   mkdirSync(path.dirname(path.join(root, output)), { recursive: true });

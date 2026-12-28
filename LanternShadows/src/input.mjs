@@ -3,6 +3,13 @@
 import { createBrowserGamepadInput } from '@egret/engine/web/gamepad';
 import { createStick } from './joystick.mjs';
 
+// Keep the usual WebGL2 route. For an automatic choice let Egret probe
+// actual device limits before it binds the canvas.
+export function stageBackend(requested) {
+  if (requested === 'auto') return 'auto';
+  return requested === 'webgpu' && navigator.gpu ? 'webgpu' : 'webgl2';
+}
+
 const KEYS = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], jump: ['Space'],
   attack: ['KeyJ', 'KeyZ'], dash: ['KeyL', 'ShiftLeft', 'ShiftRight', 'KeyX'], special: ['KeyI', 'KeyC']

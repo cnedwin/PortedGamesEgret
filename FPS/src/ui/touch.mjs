@@ -1,3 +1,4 @@
+import { observeDisplay } from '@egret/engine/display';
 import { createStationCaption } from './station-captions.mjs';
 import { createActionControl } from '@egret/engine/ui';
 import { BOXES } from '../level.mjs';
@@ -25,6 +26,17 @@ export function layoutTouchControls(safe,scale){
  result.reload={x:right-size,y:safe.y+((wide?108:235)*density+4)*unit,w:size,h:size};
  tools.forEach((name,i)=>{result[name]={x:right-offset-(2-i)*pitch+gap,y:safe.y+edge,w:size,h:size}});return result;
 }
+// A normal lift keeps the pulse of a quick tap. A retired control must
+// cancel even a tap that has yet to be sampled by the first world tick.
+export function watchTouchHold(item,input){
+ return observeDisplay(item.node,{removedFromStage(){
+  input.hold(item.name,item.name,false,true);
+  if(item.available&&!item.node.isDisposed){
+   item.control.setEnabled(false);
+   item.control.setEnabled(true);
+  }
+ }});
+}
 export function createTouchControls(play,input,semantics,settings){
  const port=play.browser.pointer,scope=play.scope,nodes=new Map();let visible=false,closing=false,stick,stickScale=0,boxes={},lang=settings.lang,layoutSignature='';
  const scale=()=>play.browser.screen.scale||1;
@@ -44,6 +56,7 @@ export function createTouchControls(play,input,semantics,settings){
   const hold=['fire','reload','jump','heal','grenade','interact'].includes(name);
   item.control=createActionControl({input:port,target:node,onPressChange(pressed){item.pressed=pressed;if(hold)input.hold(name,name,pressed);if(!closing)draw(item,pressed);},onActivate(){if(!hold&&!closing)input.action(name);}});
   item.control.setEnabled(false);draw(item,false);
+  if(hold)scope.use({dispose:watchTouchHold(item,input)});
   item.semantic=semantics.add({id:'fps-touch-'+name,role:name==='aim'||name==='crouch'?'switch':'button',describe:()=>{return{name:descriptor(name),bounds:item.bounds,hidden:!item.available,disabled:!item.available,...((name==='aim'||name==='crouch')?{checked:name==='aim'?input.aim:input.crouch}:{})};},onActivate:()=>input.action(name)});
  }
  // These circular controls do not overlap. Draw all faces first, then the

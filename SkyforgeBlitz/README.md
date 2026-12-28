@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《天穹轰炸：奥术铁砧》是基于[白鹭引擎 7.5.0](https://github.com/cnedwin/Egret_rebuild)开发的立体弹道对战游戏。观察风向，带四位炮手越过飞艇船坞和熔炉塔。可以直接瞄准敌人，也能用一枚炮弹挖掉他脚下的浮岛。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/)
+《天穹轰炸：奥术铁砧》是基于[白鹭引擎 7.6.0](https://github.com/cnedwin/Egret_rebuild)开发的立体弹道对战游戏。观察风向，带四位炮手越过飞艇船坞和熔炉塔。可以直接瞄准敌人，也能用一枚炮弹挖掉他脚下的浮岛。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/)
 
-Skyforge Blitz is a turn-based artillery game built on [Egret Engine 7.5.0](https://github.com/cnedwin/Egret_rebuild). Read the wind and aim across the airship docks or the furnace tower. Land a direct hit or carve out the ground beneath an opponent. [Play online](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/)
+Skyforge Blitz is a turn-based artillery game built on [Egret Engine 7.6.0](https://github.com/cnedwin/Egret_rebuild). Read the wind and aim across the airship docks or the furnace tower. Land a direct hit or carve out the ground beneath an opponent. [Play online](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/)
 
 ## 玩法与操作 · How to play
 
@@ -59,6 +59,7 @@ Complete the feat and win to earn the badge for the selected captain. Four capta
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `observeDisplay` (7.6) | 瞄准区或开火键离开舞台时取消蓄力，防止恢复后松手误射。 · Taking the aiming surface or fire button off stage cancels a charge so a late release cannot fire it. | `src/ui/aim-interruption.mjs` |
 | 7.4 · `createCustomShader3D({objectSpace:true})` | 相位盾的上升折纹随炮手移动，减弱动效时停住，护盾失效后消失。开战预热沿用同一球面和材质。 · The shield’s chevrons travel with the pilot, freeze with reduced motion and disappear when protection ends. Match warm-up reuses the same sphere and material. | `src/view/pilot3d.mjs`, `src/view/world-view.mjs` |
 | 7.5 · `Graphics.beginRadialGradientFill`, `smoothing` | 血条旁的盾徽复用道具图案，重复色标分开暗底与亮边。 · The badge beside the health bar repeats the support icon. A pair of stops at the same radius separates the dark inset from its cyan rim. | `src/screens.mjs`, `src/ui/emblems.mjs` |
 | `@egret/engine/webgl2/world3d` (`createWebGL2Renderer3D`, `isSoftwareRendered3D`) | 默认 WebGL2 ACES 色调映射 3D 渲染器、级联平行光阴影与软件渲染自适应降级 | `src/main.mjs` |
@@ -128,7 +129,7 @@ Complete the feat and win to earn the badge for the selected captain. Four capta
   - `ballistics.mjs` — 固定步长风偏重力积分、双螺旋集束分裂、跃迁瞬移、奇点黑洞与坠渊秒杀；
   - `tactical-ai.mjs` — 三档逆向弹道积分求解战术 AI 与机械巨龙多阶段预告决策；
   - `match.mjs` — CT 延迟回合状态机与快照导出。
-- `src/view/` — 白鹭 7.5.0 `World3D` 立体表现与着色器层：
+- `src/view/` — 白鹭 7.6.0 `World3D` 立体表现与着色器层：
   - `terrain-mesh3d.mjs` — 厚岩层挤出、坡面装饰与熔岩焦痕 · Layered rock, surface details and molten scars.
   - `atelier3d.mjs`, `pilot3d.mjs`, `podium3d.mjs`, `heroes3d.mjs` — 分件网格、四名炮手、展台与机械巨龙 · Meshes, gunners, podium and Mecha-Drake.
   - `scenery3d.mjs` — 天空、环形观星台、高架桥、飞艇与水面 · Sky, ring observatories, viaducts, airships and water.
@@ -141,7 +142,7 @@ Complete the feat and win to earn the badge for the selected captain. Four capta
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交号 · Engine commit：`cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（与 `vendor/SOURCE.md` 一致）。
+- 引擎提交号 · Engine commit：`ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（与 `vendor/SOURCE.md` 一致）。
 - 生成命令 · Command：
   ```sh
   node tools/vendor-game.mjs ../PortedGamesEgret/SkyforgeBlitz @egret/engine @egret/engine/world3d @egret/engine/webgl2/world3d @egret/engine/webgpu/world3d @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/kit @egret/engine/web/kit @egret/engine/web/game @egret/engine/audio @egret/engine/web/audio @egret/engine/bitmapfont @egret/engine/web/gestures @egret/engine/web/hover @egret/engine/text @egret/engine/web/text

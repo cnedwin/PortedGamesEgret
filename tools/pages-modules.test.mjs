@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { bundlePagesModules } from './pages-modules.mjs';
 
-const revision = 'cb6e72e1a232a1fc286035f053b1d065e3c8ed68';
+const revision = 'ebe0a1984fa517f1a98365ffd75a57297c5d5c45';
 const original = 'shared/egret/' + revision + '/';
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const read = path => readFileSync(path, 'utf8');
@@ -53,7 +53,7 @@ test('share the reviewed ESM graph, retain dynamic imports, import aliases and o
   assert.equal(read(first), read(second));
   assert.deepEqual(untouched.map(read), before);
   assert.match(read(first), /src="\.\/src\/main\.mjs"/);
-  assert.equal(read(join(root, original, 'engine/dist/index.js')), read(join(repository, original, 'engine/dist/index.js')));
+  assert.notEqual(read(join(root, original, 'engine/dist/index.js')), read(join(repository, original, 'engine/dist/index.js')));
   const map = JSON.parse(read(first).match(/importmap">([^<]+)</)[1]).imports;
   assert.equal(map['robust-predicates'], '../' + original + 'robust-predicates/index.js');
   const entry = key => new URL(map[key], pathToFileURL(first));
@@ -61,7 +61,13 @@ test('share the reviewed ESM graph, retain dynamic imports, import aliases and o
   const runtime = await import(entry('@egret/runtime'));
   assert.equal(typeof engine.Bitmap, 'function');
   assert.equal(engine.Bitmap, runtime.Bitmap);
-  assert.match(read(entry('@egret/engine/shader2d')), /import\("\.\//);
+  // The compiler stays lazy even if the import moves into a shared chunk.
+  const chunks = join(root, original, 'chunks');
+  const sources = readdirSync(chunks).map(path => read(join(chunks, path)));
+  assert.ok(sources.some(text => /import\(["']\.\.\/engine\/dist\/web\/shader2d\/shaderCompiler.js/.test(text)));
+  const legacy = await import(pathToFileURL(join(root, original, 'runtime/dist/Bitmap.js')));
+  assert.equal(legacy.Bitmap, engine.Bitmap);
+  assert.ok(!existsSync(join(root, 'shared/modules')));
   await assert.rejects(bundlePagesModules(root), /unstamped/);
 });
 
@@ -90,4 +96,50 @@ test('reject checkouts, stamped releases and a changed shared entry before rewri
   await assert.rejects(bundlePagesModules(root), /Unreviewed module/);
   assert.equal(read(file), html);
   assert.ok(!existsSync(join(root, 'shared/modules')));
+});
+
+test('workers use the shared projection entry only after their hashes have been verified', async t => {
+  const { createHash } = await import('node:crypto');
+  const root = stage(t);
+  cpSync(join(repository, original), join(root, original), { recursive: true });
+  const helper = 'worker-world3d.mjs';
+  const content = 'export const projection = true;';
+  const digest = createHash('sha256').update(content).digest('hex');
+  for (const game of ['FPS', 'TeaHorseRoad']) {
+    page(root, game);
+    put(join(root, game, 'bundle', helper), content);
+    put(join(root, game, 'bundle/manifest.json'), JSON.stringify({ engine: revision, outputs: { [helper]: digest } }));
+  }
+  for (const name of ['egret-game', 'management-game']) {
+    const file = 'templates/' + name + '/index.html';
+    put(join(root, file), read(join(repository, file)));
+  }
+  const first = join(root, 'FPS/bundle', helper);
+  const second = join(root, 'TeaHorseRoad/bundle', helper);
+  put(second, content + ' ');
+  await assert.rejects(bundlePagesModules(root), /Unreviewed worker helper in TeaHorseRoad/);
+  assert.equal(read(first), content);
+  put(second, content);
+  await bundlePagesModules(root);
+  assert.equal(read(first), read(second));
+  for (const file of [first, second]) {
+    const manifest = JSON.parse(read(join(dirname(file), 'manifest.json')));
+    assert.equal(manifest.outputs[helper], createHash('sha256').update(read(file)).digest('hex'));
+  }
+  for (const name of ['egret-game', 'management-game']) {
+    const html = read(join(root, 'templates', name, 'index.html'));
+    const { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+    assert(Object.values(imports).every(url => url.startsWith('../../' + original)));
+  }
+  const entry = JSON.parse(read(join(repository, 'FPS/vendor/importmap.json'))).imports['@egret/engine/world3d'];
+  assert.equal(read(first), "export * from '../../" + original + entry.slice('./vendor/'.length) + "';\n");
+});
+
+test('a complete gallery fails closed on a missing or stale engine inventory', async t => {
+  const { GAMES } = await import('../showcase/games.js');
+  const root = stage(t);
+  for (const { folder } of GAMES) page(root, folder);
+  rmSync(join(root, 'LubanBridge/engine-files.json'));
+  page(root, 'FivePhases', 'a'.repeat(40));
+  await assert.rejects(bundlePagesModules(root), /Unshared game: .*FivePhases.*LubanBridge/);
 });

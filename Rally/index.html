@@ -134,8 +134,8 @@
         "@egret/runtime/ui": "./vendor/runtime/dist/ui/index.js",
         "@egret/runtime/paragraph": "./vendor/runtime/dist/paragraph/index.js",
         "@egret/engine/ui": "./vendor/engine/dist/ui/index.js",
-        "robust-predicates": "./vendor/robust-predicates/index.js",
         "#egret-textured-frame-state": "./vendor/engine/dist/internal/texturedFrameState.js",
+        "robust-predicates": "./vendor/robust-predicates/index.js",
         "@egret/runtime/text": "./vendor/runtime/dist/text/index.js",
         "@egret/engine/text": "./vendor/engine/dist/text.js",
         "@egret/runtime/input": "./vendor/runtime/dist/input/index.js",
@@ -154,7 +154,9 @@
         "@egret/engine/web/semantics": "./vendor/engine/dist/web/semantics.js",
         "@egret/engine/input": "./vendor/engine/dist/input.js",
         "@egret/engine/ui/testing": "./vendor/engine/dist/ui/testing.js",
-        "@egret/engine/web/hover": "./vendor/engine/dist/web/hover.js"
+        "@egret/engine/web/hover": "./vendor/engine/dist/web/hover.js",
+        "#egret-display": "./vendor/engine/dist/display.js",
+        "@egret/engine/display": "./vendor/engine/dist/web/display.js"
       }
     }
   </script>
@@ -165,6 +167,6 @@
   <canvas id="stage" tabindex="0" aria-label="锦绣飞车：3D 赛车游戏。W 或上箭头加速，S 或下箭头刹车，A D 或左右箭头转向，空格漂移，E 使用道具。 / Jinxiu Rally: a 3D kart racing game. W or Up to accelerate, S or Down to brake, A D or Left Right to steer, Space to drift, E to use an item."></canvas>
 
   <div id="error" role="alert" hidden></div>
-  <script type="module">await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=900ec733ba2d92bd');</script>
+  <script type="module">await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=8ba7f523209c9cbb');</script>
 </body>
 </html>

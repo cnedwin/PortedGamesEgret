@@ -1,7 +1,7 @@
 // Build only the browser launch module from the game's pinned Egret import map.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,11 +50,12 @@ async function pinnedEngine() {
   const source = canonical(await read('vendor/SOURCE.md'));
   const engine = source.match(/commit .([0-9a-f]{40})/i)?.[1];
   assert(engine, 'The generated vendor copy must declare its engine commit');
+  assert.deepEqual(JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(canonical(await read('index.html')))[1]), { imports });
   return { imports, engine };
 }
 
 async function sourcesHash(inputs) {
-  const records = [...new Set([...inputs, 'tools/bundle-start.mjs', 'vendor/importmap.json', 'vendor/SOURCE.md'])].sort();
+  const records = [...new Set([...inputs, 'tools/bundle-start.mjs', 'vendor/egret-copy.json', 'vendor/importmap.json', 'vendor/SOURCE.md'])].sort();
   const hash = createHash('sha256');
   for (const name of records) {
     assert.equal(gamePath(resolve(game, name)), name, 'Invalid bundle manifest input');
@@ -65,12 +66,19 @@ async function sourcesHash(inputs) {
 }
 
 export async function checkBundle() {
-  const { engine } = await pinnedEngine();
+  const { imports, engine } = await pinnedEngine();
   const record = JSON.parse(await read(manifest));
-  assert.equal(record.schema, 2, 'Unknown SnowTemple launch manifest');
+  assert.equal(record.schema, 3, 'Unknown SnowTemple launch manifest');
   assert.equal(record.engine, engine, 'Rebuild the launch module for the pinned engine');
   assert.equal(record.esbuild, bundlerVersion);
   assert(record.inputs.includes(entry), 'SnowTemple browser entry missing from bundle inputs');
+  assert(record.external.includes('@egret/engine/display'));
+  for (const name of record.external) {
+    assert(name.startsWith('@egret/') && Object.hasOwn(imports, name));
+    assert(record.inputs.includes(imports[name].slice(2)));
+  }
+  assert.deepEqual((await readdir(resolve(game, 'bundle'))).sort(),
+    ['manifest.json', 'start.mjs', ...record.parts.map(p => p.path.slice(7))].sort());
   assert.equal(await sourcesHash(record.inputs), record.sources, 'Rebuild the SnowTemple launch module: sources changed');
   const bytes = Buffer.from(canonical(await read(bundle)));
   assert.equal(sha256(bytes), record.sha256, 'SnowTemple launch module bytes changed');
@@ -100,35 +108,30 @@ async function build() {
       build.onResolve({ filter: /^[^./]/ }, args => {
         if (args.kind === 'entry-point') return;
         if (!Object.hasOwn(imports, args.path)) throw Error('Missing vendored import: ' + args.path);
-        const path = resolve(game, imports[args.path]);
-        gamePath(path);
-        return { path };
+        assert(args.path.startsWith('@egret/'));
+        gamePath(resolve(game, imports[args.path]));
+        return { path: args.path, external: true };
       });
       build.onLoad({ filter: /\.[cm]?js$/ }, async args => {
         const name = gamePath(args.path);
-        let contents = originalModuleBase(name, canonical(await read(name)));
-        // Keep the engine's optional browser helpers in the same request
-        // as the host. Only split the game's own deferred entry points.
-        if (name.startsWith('vendor/') && /\bimport\(['"]/.test(contents)) {
-          const output = await esbuild.transform(contents, {
-            format: 'esm', target: 'es2022', supported: { 'dynamic-import': false }
-          });
-          contents = output.code;
-        }
+        const contents = originalModuleBase(name, canonical(await read(name)));
         return { contents, loader: 'js' };
       });
     } }]
   });
   // Follow only static links when preloading. The postscript scenery
   // and optional walkthrough drivers must stay off the opening route.
-  const outputs = result.metafile.outputs, startup = new Set();
+  const outputs = result.metafile.outputs, startup = new Set(), mapped = new Set();
   for (const item of Object.values(outputs)) for (const link of item.imports) {
-    assert(!link.external && Object.hasOwn(outputs, link.path), 'Unexpected bundle dependency');
+    if (link.external) {
+      assert(link.path.startsWith('@egret/') && Object.hasOwn(imports, link.path));
+      mapped.add(link.path);
+    } else assert(Object.hasOwn(outputs, link.path), 'Unexpected bundle dependency');
   }
   function visit(name) {
     if (startup.has(name)) return;
     startup.add(name);
-    for (const link of outputs[name].imports) if (link.kind !== 'dynamic-import') visit(link.path);
+    for (const link of outputs[name].imports) if (!link.external && link.kind !== 'dynamic-import') visit(link.path);
   }
   visit(bundle);
   const files = new Map(result.outputFiles.map(file => [gamePath(file.path), Buffer.from(file.contents)]));
@@ -140,13 +143,24 @@ async function build() {
     parts.push({ path, startup: startup.has(path), entry: outputs[path].entryPoint, bytes: data.length,
       gzipBytes: gzipSync(data).length, sha256: sha256(data) });
   }
-  const inputs = Object.keys(result.metafile.inputs).map(name => gamePath(resolve(game, name))).sort();
+  const external = [...mapped].sort();
+  const inputs = Object.keys(result.metafile.inputs).map(name => gamePath(resolve(game, name)));
+  assert(inputs.every(name => !name.startsWith('vendor/')), 'Bundled engine implementation');
+  inputs.push(...external.map(name => imports[name].slice(2)));
+  inputs.sort();
   const record = {
-    schema: 2, parts, engine, esbuild: esbuild.version, bytes: bytes.length, gzipBytes: gzipSync(bytes).length,
+    schema: 3, parts, external, engine, esbuild: esbuild.version, bytes: bytes.length, gzipBytes: gzipSync(bytes).length,
     sha256: sha, sources: await sourcesHash(inputs), inputs
   };
   const html = launchSource(canonical(await read('index.html')), sha, parts);
   await mkdir(resolve(game, 'bundle'), { recursive: true });
+  const prior = await read(manifest).then(bytes => JSON.parse(bytes), e => { if (e.code !== 'ENOENT') throw e; });
+  for (const part of prior?.parts ?? []) {
+    assert.match(part.path, partName);
+    if (files.has(part.path)) continue;
+    assert.equal(sha256(canonical(await read(part.path))), part.sha256, 'Unexpected local change to ' + part.path);
+    await unlink(resolve(game, part.path));
+  }
   for (const [path, data] of files) await writeFile(resolve(game, path), data);
   await writeFile(resolve(game, manifest), JSON.stringify(record, null, 2) + '\n');
   await writeFile(resolve(game, 'index.html'), html);

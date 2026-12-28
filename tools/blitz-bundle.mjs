@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
@@ -48,7 +48,7 @@ async function build(game) {
       setup(builder) {
         builder.onResolve({ filter: /^(@egret\/|#|robust-predicates)/ }, ({ path }) => {
           assert.ok(Object.hasOwn(imports, path), path);
-          return { path: resolve(dir, imports[path]) };
+          return { path, external: true };
         });
       }
     }]
@@ -57,7 +57,7 @@ async function build(game) {
   const emitted = path => result.outputFiles.find(file => file.path === join(dir, path)).contents;
   const audio = emitted(worker);
   const bytes = emitted(output);
-  const inputs = Object.fromEntries([...Object.keys(result.metafile.inputs), map].sort().map(path => [path, digest(read(path))]));
+  const inputs = Object.fromEntries([...Object.keys(result.metafile.inputs), map, 'vendor/SOURCE.md'].sort().map(path => [path, digest(read(path))]));
   const bundle = digest(bytes);
   const html = read('index.html').toString().replace(/\.\/bundle\/game\.mjs\?v=[\da-f]+/, './' + output + '?v=' + revision(bundle, digest(audio)));
   mkdirSync(join(dir, 'bundle'), { recursive: true });

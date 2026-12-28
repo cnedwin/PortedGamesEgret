@@ -6,8 +6,8 @@
     "@egret/engine": "./vendor/engine/dist/index.js",
     "@egret/engine/kit": "./vendor/engine/dist/kit.js",
     "@egret/engine/input/gamepad": "./vendor/engine/dist/gamepad.js",
-    "robust-predicates": "./vendor/robust-predicates/index.js",
     "#egret-textured-frame-state": "./vendor/engine/dist/internal/texturedFrameState.js",
+    "robust-predicates": "./vendor/robust-predicates/index.js",
     "@egret/runtime/text": "./vendor/runtime/dist/text/index.js",
     "@egret/engine/text": "./vendor/engine/dist/text.js",
     "@egret/runtime/input": "./vendor/runtime/dist/input/index.js",
@@ -27,6 +27,8 @@
     "@egret/engine/web/semantics": "./vendor/engine/dist/web/semantics.js",
     "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js",
     "@egret/engine/world3d": "./vendor/engine/dist/rendering/world3d/index.js",
-    "@egret/engine/webgl2/world3d": "./vendor/engine/dist/web/world3d/index.js"
+    "@egret/engine/webgl2/world3d": "./vendor/engine/dist/web/world3d/index.js",
+    "#egret-display": "./vendor/engine/dist/display.js",
+    "@egret/engine/display": "./vendor/engine/dist/web/display.js"
   }
 }

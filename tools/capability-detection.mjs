@@ -53,10 +53,16 @@ const SKIP = new Set(['vendor', 'node_modules', '.git', 'media', 'test', 'tests'
 const SCRIPT = /\.(?:[cm]?js|[cm]?ts|html)$/;
 const TEST_SCRIPT = /\.(?:test|spec)\.[cm]?[jt]s$/;
 
-/** Source only: generated bundles contain engine implementation and would inflate usage. */
+/** Count authored sources only. Generated bundles repeat the game code. */
 export function sourceScripts(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const names = new Set(entries.filter(entry => entry.isFile()).map(entry => entry.name));
+  for (const entry of entries) {
     if (entry.name.startsWith('.')) continue;
+    // A sync conflict such as "view 2.mjs" must not replace "view.mjs" in
+    // evidence links. Keep numbered titles when there is no original sibling.
+    const original = entry.name.replace(/ \d+(?=\.[^.]+$)/, '');
+    if (original !== entry.name && names.has(original)) continue;
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
       if (!SKIP.has(entry.name)) sourceScripts(path, out);

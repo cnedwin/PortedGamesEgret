@@ -34,3 +34,10 @@ node JY/test/hosted-import-browser.mjs /local/approved/jy-original.7z /local/app
 ```
 
 浏览器用例只创建隔离的回环站点和临时 Playwright 上下文。第一个用例从 Git 读取上述基线的存档模块写入测试档。第二个用例要求真正的 Pages 压缩传输，阻止直接请求 GLB。第三个用例使用提供的合法本机资料验证两种导入与失败恢复。
+
+检查实际 Pages 产物时，向前两个浏览器用例传入已完成引擎合并和场景打包的站点根目录。第二个用例挂载到本机的 `/Demo/`，核验预载、共享模块身份、同一页面内的重复请求、离线清单与三个渲染入口的 SHA-256，并断网打开河洛客栈和群像。
+
+```sh
+node JY/test/hosted-offline-browser.mjs /path/to/evidence/pages-resume /path/to/packed-site
+node JY/test/hosted-client-browser.mjs /path/to/evidence/pages-offline /path/to/packed-site
+```

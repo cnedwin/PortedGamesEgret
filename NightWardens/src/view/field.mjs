@@ -19,6 +19,7 @@
 // - The thunder chain, the thunder talisman, the bagua mirror's beam and the ink line are one vector drawing redrawn as
 //   events come.
 import { Bitmap, DisplayObjectContainer, SequencePlayer, Sprite, createSharedMaterial2D } from '@egret/engine';
+import { setSortableChildren, setZIndex } from '@egret/engine/display';
 import { createSequenceController } from '@egret/engine/animation';
 import { createParticleEmitter } from '@egret/engine/particles';
 import { bowCharge } from './crossbow.mjs';
@@ -35,6 +36,14 @@ function centre(bitmap, width, height, scale = 1 / RES) {
   bitmap.anchorOffsetY = height / 2;
   bitmap.scaleX = bitmap.scaleY = scale;
   return bitmap;
+}
+
+// A newly spawned wave can reuse older atlas slots. Keep the summoner
+// and the warden's stomp visible regardless of when those slots were made.
+export function mountHaunt(layer, body, kind) {
+  setSortableChildren(layer, true);
+  setZIndex(body, HAUNTS[kind].boss ? 2 : HAUNTS[kind].elite || kind === 'lantern' ? 1 : 0);
+  return layer.addChild(body);
 }
 
 /** The material tints a haunt can wear. */
@@ -153,7 +162,7 @@ export function createField(app, scope, world, art, { reducedMotion = false } = 
       return entry;
     }
     // Shadows are painted into the frames themselves: one bitmap a haunt.
-    const body = bodyLayer.addChild(use(new Bitmap(art.common.lease))),
+    const body = mountHaunt(bodyLayer, use(new Bitmap(art.common.lease)), kind),
       player = use(new SequencePlayer(body, art.common.clips[kind], 'loop'));
     const [w, h] = HAUNT_ART[kind].size;
     player.applyAt(0);
@@ -207,8 +216,8 @@ export function createField(app, scope, world, art, { reducedMotion = false } = 
   let warden = null;
   function makeWarden(kind) {
     const atlas = art.warden,
-      body = bodyLayer.addChild(use(new Bitmap(atlas.lease))),
-      stomp = bodyLayer.addChild(use(new Bitmap(atlas.lease)));
+      body = mountHaunt(bodyLayer, use(new Bitmap(atlas.lease)), kind),
+      stomp = mountHaunt(bodyLayer, use(new Bitmap(atlas.lease)), kind);
     const [w, h] = atlas.size;
     for (const b of [body, stomp]) centre(b, w * RES, h * RES);
     use(new SequencePlayer(stomp, atlas.stomp, 'once')).applyAt(0);

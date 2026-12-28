@@ -1,3 +1,4 @@
+import { observeDisplay } from '@egret/engine/display';
 // 工地：搭桥和试通都在这一屏。网格上按住拖动搭杆件（键盘和手柄用光标），点「试通」后桥身和车队由 src/sim/run.mjs
 // 一帧一帧地算，这里只把结果画出来：杆件挪到节点的位置、按受力染色，车按轮子的位置摆，断下来的木石跟着物理落水。
 // The site: building and test crossings are both on this screen. Press and drag on the grid to lay a member (keys and
@@ -618,6 +619,8 @@ export async function buildScreen(app, layer, levelId, resume) {
   }
   const scope = game.engine.createScope();
   const warning = strainInk(scope);
+  // An interrupted span or pinch must not carry over on return to the workbench.
+  scope.use({ dispose: observeDisplay(pad, { removedFromStage: suspend }) });
   if (game.browser?.pointer)
     scope.use(
       createGestures({

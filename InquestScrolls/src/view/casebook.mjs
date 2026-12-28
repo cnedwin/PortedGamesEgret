@@ -5,6 +5,7 @@
 // the dossier is where pages are checked, and when every page is sealed the case closes (the last case asks for the
 // verdict first). In the first case Old Qin, the coroner's aide, teaches each step.
 import { Sprite } from '@egret/engine';
+import { getZIndex, setSortableChildren, setZIndex } from '@egret/engine/display';
 import { createBrowserHoverInput } from '@egret/engine/web/hover';
 import { planLinearLayout } from '@egret/engine/layout';
 import { linkedSpot } from '../sim/inquiry.mjs';
@@ -205,6 +206,7 @@ export async function caseScreen(app, layer, caseId) {
     if (hit) openSpot(hit.id);
   });
 
+  setSortableChildren(layer, true);
   const qin = new Sprite();
   layer.addChild(qin);
   // ---- overlays ----
@@ -225,9 +227,9 @@ export async function caseScreen(app, layer, caseId) {
       if (disposed) return;
       scene.root.visible = true;
       // A lesson given over the dossier goes with it.
-      if (layer.getChildIndex(qin) > layer.getChildIndex(overlayLayer)) {
-        qin.visible = false;
-        layer.setChildIndex(qin, layer.getChildIndex(overlayLayer));
+      if (getZIndex(qin) > 0) {
+        dismissLesson(); // Invalidate a paragraph or portrait still loading over the closed dossier.
+        setZIndex(qin, 0);
       }
       app.setFocus(screenFocus());
       drawPouch();
@@ -419,8 +421,7 @@ export async function caseScreen(app, layer, caseId) {
     qin.graphics.clear();
     // A short lesson in the centre keeps tabs and the seal button reachable.
     const onDossier = overlay?.kind === 'dossier';
-    const below = layer.getChildIndex(overlayLayer) - (layer.getChildIndex(qin) < layer.getChildIndex(overlayLayer) ? 1 : 0);
-    layer.setChildIndex(qin, onDossier ? layer.numChildren - 1 : below);
+    setZIndex(qin, onDossier ? 1 : 0);
     const box = onDossier && overlay.lessonArea;
     const w = Math.min(box ? box.w : game.screen.width - 48, 790);
     const words = type.paragraph(hintScope, { text: c.teach[step][lang], width: w - 170, size: portrait ? 26 : 21, locale: lang });

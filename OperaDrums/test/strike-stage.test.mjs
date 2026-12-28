@@ -119,3 +119,25 @@ test('a ten-hit flourish only fires once and reduced motion keeps both sticks st
     } finally { stage.dispose(); }
   }
 });
+
+test('moving a drum pad preserves a held stroke, leaving the stage ends its double window', async t => {
+  const { watchPad } = await import('../src/ui/pad-contact.mjs');
+  const { createEngine } = await import('@egret/engine');
+  const engine = await createEngine({ host: { surface: {}, start(){}, stop(){}, async close(){}, setTimeout(){ return () => {}; } } });
+  t.after(() => engine.dispose());
+  const first = engine.stage.addChild(new Sprite()), next = engine.stage.addChild(new Sprite());
+  const pad = first.addChild(new Sprite()), held = new Set();
+  const app = { run: {}, hud: { padsDown: { f: 0, j: 1 } } };
+  watchPad(pad, held, app, 'f');
+  held.add(42);
+  app.hud.padsDown.f = 1;
+  app.run.lastBig = { hand: 'f' };
+  next.addChild(pad);
+  assert.equal(held.size, 1);
+  assert.ok(app.run.lastBig);
+  engine.stage.removeChild(next);
+  assert.equal(held.size, 0);
+  assert.equal(app.run.lastBig, null);
+  assert.deepEqual(app.hud.padsDown, { f: 0, j: 1 });
+  next.dispose();
+});

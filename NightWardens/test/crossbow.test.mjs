@@ -16,3 +16,23 @@ test('the next chain shot uses the hasted interval and keeps a static cue in red
   assert.deepEqual(bowCharge(world, false), [1, 0]);
   assert.equal((await createShader2D(chargeShader).ready).state, 'ready');
 });
+
+test('summons never cover a warden or its stomp, and pooled movement needs no re-sort', async t => {
+  const { Sprite } = await import('@egret/engine');
+  const { getDrawOrder, getDrawOrderStatus } = await import('@egret/engine/display');
+  const { mountHaunt } = await import('../src/view/field.mjs');
+  const bodies = new Sprite();
+  t.after(() => bodies.dispose());
+  const [boss, stomp, bride, paper, lantern, wisp] = ['general', 'general', 'bride', 'paper', 'lantern', 'wisp']
+    .map(kind => mountHaunt(bodies, new Sprite(), kind));
+  const expected = [paper, wisp, bride, lantern, boss, stomp];
+  assert.deepEqual(getDrawOrder(bodies), expected);
+  const before = getDrawOrderStatus(bodies).sorts;
+  paper.visible = false;
+  paper.y += 100;
+  paper.visible = true;
+  boss.visible = false;
+  assert.deepEqual(getDrawOrder(bodies), expected);
+  assert.equal(getDrawOrderStatus(bodies).sorts, before);
+  assert.equal(bodies.getChildIndex(boss), 0);
+});

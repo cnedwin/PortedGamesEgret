@@ -1,3 +1,4 @@
+import { observeDisplay } from '@egret/engine/display';
 // Keep ownership of physical touches until the browser actually releases them.
 // Browser toolbar scrolls can cancel an Egret pointer session mid-press. Use
 // the same stage hit test and action controls for touch, without a second tap
@@ -12,17 +13,27 @@ export function bindButtonTouches(app, currentKit) {
       (event.clientX - rect.left) * app.stage.width / rect.width,
       (event.clientY - rect.top) * app.stage.height / rect.height
     );
-    return currentKit()?.buttons.get(face);
+    const action = currentKit()?.buttons.get(face);
+    if (action) return { face, action };
   }
 
   function down(event) {
     if (event.pointerType !== 'touch' || event.target !== app.overlayCanvas) return;
-    const action = pick(event);
-    if (!action) return;
+    const target = pick(event);
+    if (!target) return;
+    const { face, action } = target;
     event.preventDefault();
     event.stopPropagation();
     if (!action.enabled || action.pressed || contacts.has(event.pointerId)) return;
-    contacts.set(event.pointerId, { action, x: event.clientX, y: event.clientY });
+    // A screen can retire while the finger is still stationary. Disarm the
+    // old button before the toolbar-tolerant release path sees that lift.
+    const id = event.pointerId;
+    const stop = observeDisplay(face, { removedFromStage() {
+      contacts.delete(id);
+      stop();
+      cancel(action);
+    } });
+    contacts.set(id, { action, stop, x: event.clientX, y: event.clientY });
     action.press?.();
   }
 
@@ -37,15 +48,16 @@ export function bindButtonTouches(app, currentKit) {
     const contact = contacts.get(event.pointerId);
     if (!contact) return;
     contacts.delete(event.pointerId);
+    contact.stop();
     const { action, x, y } = contact;
     // The toolbar can shift a stationary finger off its original button.
     const stationary = Math.hypot(event.clientX - x, event.clientY - y) <= 12;
-    if (event.type === 'pointerup' && (stationary || pick(event) === action)) action.release();
+    if (event.type === 'pointerup' && (stationary || pick(event)?.action === action)) action.release();
     else cancel(action);
   }
 
   function clear() {
-    for (const { action } of contacts.values()) cancel(action);
+    for (const { action, stop } of contacts.values()) { stop(); cancel(action); }
     contacts.clear();
   }
   const hide = () => { if (document.hidden) clear(); };

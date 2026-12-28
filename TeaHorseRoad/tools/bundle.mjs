@@ -21,7 +21,8 @@ const options = {
     build.onResolve({ filter: /\/bundle\/workers\.mjs$/ }, () => ({ path: './workers.mjs', external: true }));
     build.onResolve({ filter: /^(@egret\/|#egret-|robust-predicates$)/ }, ({ path }) => {
       if (!Object.hasOwn(imports, path)) throw Error('Missing engine entry ' + path);
-      return { path: resolve(imports[path]) };
+      return build.initialOptions.external && path.startsWith('@egret/')
+        ? { path, external: true } : { path: resolve(imports[path]) };
     });
   } }]
 };
@@ -31,27 +32,35 @@ for (const name of (await readdir('assets/models')).filter(x => x.endsWith('.glb
 const terrain = {};
 for (const name of (await readdir('assets/terrain')).filter(x => /\.(webp|bin)$/.test(x)).sort())
   terrain[name] = sha(await readFile('assets/terrain/' + name));
-const result = await esbuild.build({ ...options, splitting: true, entryPoints: {
-  game: 'src/main.mjs', terrain: 'src/world/tileWorker.mjs', clouds: 'src/world/skyWorker.mjs', music: 'src/audio/musicWorker.mjs'
-}, define: {
+// Keep the engine out of both the document chunks and the worker bodies.
+// The separately hashed worker module can also run in a local static copy.
+const world = await esbuild.build({ ...options, entryNames: '[name]', entryPoints: { 'worker-world3d': 'tools/worker-world3d.mjs' } });
+const workerImports = [{ name: 'worker-world3d', setup(build) {
+  build.onResolve({ filter: /^@egret\/engine\/world3d$/ }, () => ({ path: './worker-world3d.mjs', external: true }));
+} }];
+const workers = await esbuild.build({ ...options, plugins: workerImports, splitting: true, entryPoints: {
+  terrain: 'src/world/tileWorker.mjs', clouds: 'src/world/skyWorker.mjs', music: 'src/audio/musicWorker.mjs'
+} });
+const result = await esbuild.build({ ...options, external: ['@egret/*'], splitting: true,
+  entryPoints: { game: 'src/main.mjs' }, define: {
     TERRAIN_REV: JSON.stringify(sha(JSON.stringify(terrain)).slice(0,12)),
     ROAD_MODEL_REV: JSON.stringify(sha(JSON.stringify(models)).slice(0,12)) }
 });
 const names = {};
-for (const file of result.outputFiles) {
+for (const file of workers.outputFiles) {
   const name = basename(file.path);
   if (/^(terrain|clouds|music)-/.test(name)) names[name.split('-')[0]] = name;
 }
 const table = Object.entries(names).map(([key,name]) =>
   `export const ${key}WorkerURL = new URL('./${name}', import.meta.url);\n`).join('');
 const inputs = {}, outputs = {};
-for (const key of [...new Set(['vendor/importmap.json', 'tools/bundle.mjs',
-    ...Object.keys(result.metafile.inputs)])].sort())
+for (const key of [...new Set(['vendor/importmap.json','vendor/SOURCE.md', 'tools/bundle.mjs',
+    ...Object.keys(world.metafile.inputs), ...Object.keys(workers.metafile.inputs), ...Object.keys(result.metafile.inputs)])].sort())
   inputs[key] = sha(await text(key));
 await mkdir('bundle', { recursive: true });
 await writeFile('bundle/workers.mjs', table);
 outputs['workers.mjs'] = sha(table);
-for (const { path, contents } of result.outputFiles) {
+for (const { path, contents } of [...world.outputFiles, ...workers.outputFiles, ...result.outputFiles]) {
   outputs[basename(path)] = sha(contents);
   await writeFile(path, contents);
 }

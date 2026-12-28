@@ -155,9 +155,9 @@ Drawing needs Playwright with Chromium (set `PLAYWRIGHT` to its module path if i
 
 ## 加载 · Loading
 
-`index.html` 优先预加载压缩入口 `build/lantern.js`。原生戏单出现后，游戏并行读取三幕地图、布景、皮偶和 HUD 装饰，开锣前预绘一次场景。配乐在进场时按需加载。`tools/bundle.mjs` 以 esbuild 把游戏与引擎打包为本地模块。WebGL2 和 WebGPU 按需加载各自的渲染器。每条路径计入其全部依赖后都须小于 1,350,000 字节。输入指纹、模块数和各文件的大小、依赖、SHA-256 记录在 [build/lantern.json](build/lantern.json)。
+`index.html` 优先预加载压缩入口 `build/lantern.js`。原生戏单出现后，游戏并行读取三幕地图、布景、皮偶和 HUD 装饰，开锣前预绘一次场景。配乐在进场时按需加载。`tools/bundle.mjs` 用 esbuild 打包游戏和龙骨播放器，页面通过 import map 加载白鹭引擎。构建时另在内存中测量 WebGL2 和 WebGPU 路径，每条路径连同全部依赖须小于 1,350,000 字节。输入指纹、模块数和各文件的大小、依赖、SHA-256 记录在 [build/lantern.json](build/lantern.json)。
 
-The page preloads the minified game module first. With the native playbill on screen, it loads all three maps, scenery, puppets and HUD art in parallel, then renders the stage behind the playbill before enabling Begin. Music loads on entry to an act. The local bundle loads just the selected renderer. Each route, including all its dependencies, must stay below 1,350,000 bytes. The esbuild step records the input hash, module count and each file’s size, imports and SHA-256 in `build/lantern.json`.
+The page preloads the minified game module first. With the native playbill on screen, it loads all three maps, scenery, puppets and HUD art in parallel, then renders the stage behind the playbill before enabling Begin. Music loads on entry to an act. The page resolves Egret through its import map. The local bundle contains the game and Bones player. An in-memory build measures each renderer route with its dependencies against a limit of 1,350,000 bytes. The esbuild step records the input hash, module count and each file’s size, imports and SHA-256 in `build/lantern.json`.
 
 ```
 node tools/bundle.mjs                改过 src/、vendor/ 或 assets/ 之后重新打包 · packs again after a change under src/, vendor/ or assets/
@@ -203,6 +203,7 @@ The game code, generated art and Egret Bones player use Apache-2.0. See [vendor/
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `play` · `backend` (7.6) | 默认 WebGL2。带 `?backend=auto` 时由引擎检查 WebGPU 设备上限。绘图上下文丢失时暂停演出并放开摇杆。 · WebGL2 is the default. With `?backend=auto`, Egret checks WebGPU device limits. Losing the WebGL context pauses the act and releases the stick. | `src/main.mjs`, `src/input.mjs` |
 | `@egret/engine/shader2d` · `setShaderParameter` | 第三折的火口按各自点火时间由中间烧亮。暂停时热度停住，没有材质时仍有双尖提示 · Each Act III grate heats from the centre on its own ignition schedule. Pausing holds the heat and two chevrons still warn without a shader | `src/vent-light.mjs`, `src/main.mjs` |
 | 白鹭龙骨 7 · Egret Bones (`egret.bones/1`) | 13 具皮偶合计 220 根骨骼、209 个槽、97 段动画（含独立轨）。其中悟空 25 根骨骼、24 片皮、14 段动画，哪吒 21 根骨骼、21 片皮、17 段动画。 · The 13 authored rigs contain 220 bones, 209 slots and 97 clips, including overlay tracks. Wukong has 25 bones and 14 clips. Nezha has 21 bones and 17 clips. | [src/puppets.mjs](src/puppets.mjs) |
 | 逐骨绘制 · Live poses | 同种皮偶共享骨架和贴图，各自维护播放时间、混合与事件。实时姿态按皮片顺序合并到每个角色的 `Mesh2D`。 · Actors share the rig and texture and keep independent clocks, transitions and events. Each live actor draws its ordered pieces in one `Mesh2D`. | [src/bones-runtime/](src/bones-runtime/), [src/puppets.mjs](src/puppets.mjs) |
@@ -313,7 +314,7 @@ test/                   规则与资源的检查 · checks of the rules and the 
 
 All playable screens use native Egret Play views, with a semantic tree for keyboard focus, accessibility names and browser acceptance. Expanded screen layout keeps the portrait HUD and controls outside the shadow cloth. All three acts use this layout. Horizontal analog input and held jumping use native engine pointer sessions. Only the pre-engine recoverable boot notice remains in HTML.
 
-引擎和龙骨播放器均取自 [Egret_rebuild 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68)。引擎仓库的 `tools/vendor-game.mjs` 生成 [vendor/SOURCE.md](vendor/SOURCE.md) 所列模块。Wing 的播放器单独保存在 `src/bones-runtime/`，游戏仓库已包含这三份文件。
+引擎和龙骨播放器均取自 [Egret_rebuild 提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45)。引擎仓库的 `tools/vendor-game.mjs` 生成 [vendor/SOURCE.md](vendor/SOURCE.md) 所列模块。Wing 的播放器单独保存在 `src/bones-runtime/`，游戏仓库已包含这三份文件。
 
 The engine modules and Bones player come from the same commit. The engine vendor tool supplies the modules listed in `vendor/SOURCE.md`. The game also checks in three Wing runtime modules under `src/bones-runtime/`.
 

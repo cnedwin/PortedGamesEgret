@@ -1786,7 +1786,7 @@ async function boot() {
   game.reducedMotion = preferences.data.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   app.game = game;
   game.browser.onContextChange(change => {
-    if (change === 'lost') inspectDevice();
+    if (change === 'lost') { endDrag({ type: 'contextlost' }); inspectDevice(); }
   });
   reframe(game);
   app.view = createView(game);

@@ -180,3 +180,30 @@ test('read-only status counters retain their raster while publishing new values 
     assert.equal(bind[name].retainLastText,undefined,name);
   }
 });
+
+test('flat chart paints the nearer boat over the farther one as the river doubles back', async () => {
+  const { Sprite } = await import('@egret/engine');
+  const { getDrawOrder } = await import('@egret/engine/display');
+  const { createView } = await import('../src/view.mjs');
+  const parent = new Sprite();
+  const game = {
+    world: parent, reducedMotion: true,
+    sprite(paint, layer) {
+      const node = layer.addChild(new Sprite());
+      paint?.(node.graphics);
+      return node;
+    },
+    rect(x,y,w,h,color,layer) { return layer.addChild(new Sprite()); }
+  };
+  const view = createView(game, { sound() {} });
+  const world = createWorld(13, 'normal');
+  world.raiders = [200, 180].map((y, id) => ({ id, y, x: 180, kind: 'skiff', way: 'water', angle: 0, s: 10, hp: 92, max: 92 }));
+  view.show(world, []);
+  const boats = parent.getChildAt(5);
+  const first = boats.getChildAt(0);
+  assert.ok(getDrawOrder(boats).at(-1) === first);
+  world.raiders[0].y = 176;
+  view.show(world, []);
+  assert.ok(getDrawOrder(boats)[0] === first);
+  assert.ok(boats.getChildAt(0) === first);
+});

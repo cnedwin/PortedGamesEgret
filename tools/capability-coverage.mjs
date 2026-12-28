@@ -18,8 +18,8 @@ export const COVERAGE_REVIEW = [
     id: '@egret/engine/webgl2',
     note: text('《灯影·闹天宫》默认选择 2D WebGL2，皮影、半透明效果和百身术通过共享 2D 宿主绘制。',
       'Lantern Shadows selects 2D WebGL2 by default. Puppets, translucency and the clone sequence draw through the shared 2D host.'),
-    examples: [use('LanternShadows/src/main.mjs', 'play → 2D WebGL2',
-      "from '@egret/engine/play'", 'await enginePlay({', "'webgpu':'webgl2'")],
+    examples: [use('LanternShadows/src/main.mjs', 'play → stageBackend → 2D WebGL2',
+      "from '@egret/engine/play'", 'await enginePlay({', "backend:stageBackend(query.get('backend'))")],
   },
   {
     id: '@egret/engine/text',

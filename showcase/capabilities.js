@@ -1,37 +1,37 @@
 // 由 tools/capability-matrix.mjs 生成，不要手改 · Made by tools/capability-matrix.mjs; do not edit by hand.
 export const MATRIX = {
- "commit": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
- "version": "7.5.0",
+ "commit": "ebe0a1984fa517f1a98365ffd75a57297c5d5c45",
+ "version": "7.6.0",
  "versions": {
-  "CanalWatch": "7.5.0",
-  "FengshenChronicle": "7.5.0",
-  "FivePhases": "7.5.0",
-  "FiveRegiments": "7.5.0",
-  "FPS": "7.5.0",
-  "InquestScrolls": "7.5.0",
-  "IroncladBlitz": "7.5.0",
-  "jelly-pandas": "7.5.0",
+  "CanalWatch": "7.6.0",
+  "FengshenChronicle": "7.6.0",
+  "FivePhases": "7.6.0",
+  "FiveRegiments": "7.6.0",
+  "FPS": "7.6.0",
+  "InquestScrolls": "7.6.0",
+  "IroncladBlitz": "7.6.0",
+  "jelly-pandas": "7.6.0",
   "JY": "7.6.0",
-  "LanternShadows": "7.5.0",
-  "LoveElective": "7.5.0",
-  "LubanBridge": "7.5.0",
-  "MechanismCity": "7.5.0",
-  "NezhaSea": "7.5.0",
-  "NightWardens": "7.5.0",
-  "NineProvinces": "7.5.0",
-  "OneScroll": "7.5.0",
-  "OperaDrums": "7.5.0",
-  "PeachCreek": "7.5.0",
-  "Rally": "7.5.0",
-  "SandScroll": "7.5.0",
-  "Shanhai": "7.5.0",
-  "SkyboundPress": "7.5.0",
-  "SkyforgeBlitz": "7.5.0",
-  "SnowTemple": "7.5.0",
-  "StarBanner": "7.5.0",
-  "TaiwanMahjong": "7.5.0",
-  "TeaHorseRoad": "7.5.0",
-  "Wulin": "7.5.0"
+  "LanternShadows": "7.6.0",
+  "LoveElective": "7.6.0",
+  "LubanBridge": "7.6.0",
+  "MechanismCity": "7.6.0",
+  "NezhaSea": "7.6.0",
+  "NightWardens": "7.6.0",
+  "NineProvinces": "7.6.0",
+  "OneScroll": "7.6.0",
+  "OperaDrums": "7.6.0",
+  "PeachCreek": "7.6.0",
+  "Rally": "7.6.0",
+  "SandScroll": "7.6.0",
+  "Shanhai": "7.6.0",
+  "SkyboundPress": "7.6.0",
+  "SkyforgeBlitz": "7.6.0",
+  "SnowTemple": "7.6.0",
+  "StarBanner": "7.6.0",
+  "TaiwanMahjong": "7.6.0",
+  "TeaHorseRoad": "7.6.0",
+  "Wulin": "7.6.0"
  },
  "games": [
   "CanalWatch",
@@ -189,6 +189,121 @@ export const MATRIX = {
    ]
   },
   {
+   "id": "@egret/engine/display",
+   "kind": "entry",
+   "label": "@egret/engine/display",
+   "games": [
+    {
+     "game": "CanalWatch",
+     "file": "CanalWatch/src/view.mjs"
+    },
+    {
+     "game": "FengshenChronicle",
+     "file": "FengshenChronicle/src/view.mjs"
+    },
+    {
+     "game": "FivePhases",
+     "file": "FivePhases/src/main.mjs"
+    },
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/view/menu-art.mjs"
+    },
+    {
+     "game": "FPS",
+     "file": "FPS/src/ui/touch.mjs"
+    },
+    {
+     "game": "InquestScrolls",
+     "file": "InquestScrolls/src/view/casebook.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/ui/button-touches.mjs"
+    },
+    {
+     "game": "jelly-pandas",
+     "file": "jelly-pandas/src/ui/markers.mjs"
+    },
+    {
+     "game": "JY",
+     "file": "JY/web/jyx2/ui/native/birth-view.mjs"
+    },
+    {
+     "game": "LoveElective",
+     "file": "LoveElective/src/engine/stage.mjs"
+    },
+    {
+     "game": "LubanBridge",
+     "file": "LubanBridge/src/view/build.mjs"
+    },
+    {
+     "game": "MechanismCity",
+     "file": "MechanismCity/src/screens.mjs"
+    },
+    {
+     "game": "NezhaSea",
+     "file": "NezhaSea/src/ui-screens.mjs"
+    },
+    {
+     "game": "NightWardens",
+     "file": "NightWardens/src/view/field.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/ui/lacquer.mjs"
+    },
+    {
+     "game": "OneScroll",
+     "file": "OneScroll/src/walk-input.mjs"
+    },
+    {
+     "game": "OperaDrums",
+     "file": "OperaDrums/src/ui/pad-contact.mjs"
+    },
+    {
+     "game": "PeachCreek",
+     "file": "PeachCreek/src/view.mjs"
+    },
+    {
+     "game": "Rally",
+     "file": "Rally/src/ui/race-touch.mjs"
+    },
+    {
+     "game": "SandScroll",
+     "file": "SandScroll/src/view/play.mjs"
+    },
+    {
+     "game": "Shanhai",
+     "file": "Shanhai/src/main.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/ui/aim-interruption.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/ui/boot.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/hud.mjs"
+    },
+    {
+     "game": "TaiwanMahjong",
+     "file": "TaiwanMahjong/src/hud.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/ui/hud.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/view/orbit.mjs"
+    }
+   ]
+  },
+  {
    "id": "@egret/engine/webgpu",
    "kind": "entry",
    "label": "@egret/engine/webgpu",
@@ -269,7 +384,7 @@ export const MATRIX = {
     {
      "game": "LanternShadows",
      "file": "LanternShadows/src/main.mjs",
-     "via": "play → 2D WebGL2"
+     "via": "play → stageBackend → 2D WebGL2"
     }
    ]
   },
@@ -1863,17 +1978,6 @@ export const MATRIX = {
    ]
   },
   {
-   "id": "@egret/engine/display",
-   "kind": "other",
-   "label": "@egret/engine/display",
-   "games": [
-    {
-     "game": "JY",
-     "file": "JY/web/jyx2/ui/native/birth-view.mjs"
-    }
-   ]
-  },
-  {
    "id": "@egret/runtime",
    "kind": "other",
    "label": "@egret/runtime",
@@ -3154,7 +3258,7 @@ export const MATRIX = {
     },
     {
      "game": "MechanismCity",
-     "file": "MechanismCity/src/screens.mjs"
+     "file": "MechanismCity/src/main.mjs"
     },
     {
      "game": "NineProvinces",
