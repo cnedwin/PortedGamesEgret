@@ -1,0 +1,1323 @@
+import { windGauge, legs, legNumber } from './sim/regatta.mjs';
+import { paintFolio } from './ports-ui.mjs';
+import { pirateRisk } from './sim/world.mjs';
+import { speedReport, cargoWeights } from './sim/sailing.mjs';
+import { underwriting } from './sim/traffic.mjs';
+import { describeFind } from './sim/discoveries.mjs';
+import { makePassage, bearings } from './sim/passage.mjs';
+import { canCommand, finalOpen, legacyLine, finalLetter, islandReward, seals, shipOrders } from './sim/legacy.mjs';
+import { paintShore } from './shore-ui.mjs';
+import { talentText, surveyRadius, surveySail } from './sim/talents.mjs';
+import { nextGoal, eligibleAway, sendAway, promoteTalent } from './sim/training.mjs';
+import { storyLine, storyProgress, letter, errand, reopenStory } from './sim/tales.mjs';
+import { gold, ivory, mist, jade, red } from './ink.mjs';
+import {
+  tonnage,
+  capacity,
+  occupied,
+  quote,
+  exchange,
+  buildable,
+  build,
+  promote,
+  drydock,
+  invest,
+  hire,
+  assign,
+  refit,
+  price,
+  berth,
+  requirements,
+  favour,
+  station,
+  home,
+  power,
+  hulls,
+} from './sim/career.mjs';
+import { aim, hullStats } from './sim/naval.mjs';
+import { words } from './i18n.mjs';
+export function paint(ui, a, screen) {
+  ui.begin();
+  const { text: T, block: B, button: K, portrait: P } = ui;
+  const c = a.c,
+    s = screen.safe ?? screen,
+    W = s.width,
+    H = s.height,
+    X = s.x || 0,
+    Y = s.y || 0;
+  const zh = c.lang === 'zh',
+    w = words(c.lang),
+    L = (cn, en) => (zh ? cn : en);
+  const climate = {
+    fair: L('晴', 'Fair'),
+    rain: L('暴雨', 'Rain'),
+    spout: L('水龙卷', 'Spout'),
+    typhoon: L('台风', 'Typhoon'),
+  };
+  const page = a.page,
+    wide = W >= 660 && W >= H * 1.12,
+    port = c.port,
+    dest = a.dest,
+    f = c.line[0],
+    ship = c.fleet[f];
+  const to = (k) => () => a.go(k),
+    mut = (ok, message) => a.save(ok ? message : L('条件不足，或货舱已满', 'Check funds, cargo or requirements'));
+  const arrow = (id, value, n, fn) => [() => fn((value + n - 1) % n), () => fn((value + 1) % n)];
+  function card(x, y, width, height) {
+    B(x, y, width, height);
+    B(x + 16, y + 1, Math.min(76, width * 0.5), 2, gold, 1);
+  }
+  const center = (v, x, y, width, height, size = 16, col = ivory, b = false) => T(v, x, y, width, height, size, col, 0.5, b);
+  const notice = () => {
+    if (a.notice) {
+      const m = Math.min(W - 12, 420);
+      const base =
+        Y +
+        (page === 'sea' && a.spotted >= 0 ? (wide ? 175 : 274) : page === 'sea' || page === 'duel' ? (wide ? 121 : 213) : 5);
+      B(X + (W - m) / 2, base, m, 38);
+      center(a.notice, X + (W - m) / 2 + 6, base + 1, m - 12, 36, 14, jade, true);
+    }
+  };
+  function harbor() {
+    const initial = page === 'home',
+      width = wide ? Math.min(424, W * 0.405) : Math.min(W - 18, 460);
+    const height = initial ? (wide ? 476 : 346) : 490;
+    const x = wide ? X + 18 : X + (W - width) / 2,
+      y = wide ? Y + (H - height) / 2 : Y + H - height - 10;
+    const u = x + 18,
+      len = width - 36,
+      half = (len - 10) / 2;
+    const btn = (k, t, dy, fn, style = 0, left = 0, bw = len, h = 42, size = 16) =>
+      K(k, t, u + left, y + dy, bw, h, fn, style, '', size);
+    const pair = (id, l, r, dy, fl, fr, style = 0) => {
+      btn(id + 'L', l, dy, fl, 0, 0, half);
+      btn(id + 'R', r, dy, fr, style, half + 10, half);
+    };
+    const line = (v, dy, size = 15, col = ivory, h = 25, b = false) => T(v, u, y + dy, len, h, size, col, 0, b);
+    const pick = (key, title, value, count, set, yy) => {
+      const [l, r] = arrow(key, value, count, set);
+      btn(key + 'Prev', '‹', yy, l, 0, 0, 45, 44, 24);
+      btn(key + 'Next', '›', yy, r, 0, len - 45, 45, 44, 24);
+      center(title, u + 48, y + yy, len - 96, 44, 19, ivory, true);
+    };
+    const go = to('home');
+    const l = c.legacy,
+      language = zh ? 0 : 1;
+    if (['captains', 'training', 'crew'].includes(page)) {
+      if (a.person === 0) ui.prepareFaces();
+      else ui.prepareCompanions();
+    }
+    if (initial) {
+      if (wide) B(0, 0, screen.width * 0.49, screen.height, 'wash', 0);
+      else B(0, y - 56, screen.width, screen.height - y + 56, 'fade', 0);
+      const j = wide ? 88 : 0;
+      T(zh ? 'H O U S E   O F   S A I L S' : '航  海  世  家', u, y + 3, len, 24, 14, gold, 0, true);
+      T(L('航海世家', 'House of Sails'), u - 2, y + 26, len, wide ? 81 : 56, wide ? 62 : 44, ivory, 0, true);
+      if (wide) {
+        B(u, y + 123, 54, 2, gold, 1);
+        T(
+          c.tales.ending
+            ? L('卷二   /   四海归帆', 'BOOK II    /    The homecoming')
+            : L('卷一   /   双灯疑云', 'BOOK I    /    The twin lights'),
+          u,
+          y + 135,
+          len,
+          30,
+          18,
+          gold,
+          0,
+          true,
+        );
+      }
+      line(storyLine(c, c.lang), 85 + j, 16, ivory, 29);
+      T(
+        w.ports[port] + '  ·  ' + w.ships[f] + '  /  ' + c.gold + L(' 银', ' S'),
+        u,
+        y + 117 + j,
+        len - 100,
+        27,
+        15,
+        jade,
+        0,
+        true,
+      );
+      btn('fleets', L('海上势力', 'Fleets'), 110 + j, to('fleets'), 2, len - 94, 94, 38, 14);
+      const voyageWidth = Math.round(len * 0.61);
+      btn('chart', L('展开海图     ›', 'Set a course   ›'), 157 + j, to('chart'), 1, 0, voyageWidth, 53, 20);
+      btn(
+        'legacy',
+        finalOpen(c) ? L('决战黑帆', 'Black Sail') : L('四岛远征', 'Expedition'),
+        157 + j,
+        to('legacy'),
+        finalOpen(c) ? 3 : 2,
+        voyageWidth + 10,
+        len - voyageWidth - 10,
+        53,
+      );
+
+      pair('port', L('贸易行', 'Market'), L('船坞', 'Shipyard'), 222 + j, to('market'), to('yard'));
+      const readyId = c.xp.findIndex((xp, id) => xp >= 0 && nextGoal(c, id)?.ready);
+      const rosterLabel =
+        readyId < 0 ? L('船员志', 'Crew') : L('船员志 · ', 'Crew · ') + w.names[readyId] + L('可提升', ' ↑');
+      pair(
+        'log',
+        rosterLabel,
+        L('改装与驻舱', 'Outfit'),
+        274 + j,
+        () => {
+          if (readyId >= 0) a.person = readyId;
+          a.go('crew');
+        },
+        to('fit'),
+      );
+      const foot = wide ? Y + H - 49 : Y + 9;
+      K(
+        'captains',
+        l.signed ? L('船长 ', 'Capt. ') + w.names[l.captain] : L('选择船长', 'Captain'),
+        X + 123,
+        foot,
+        wide ? 160 : Math.min(W - 270, 148),
+        38,
+        to('captains'),
+        l.signed ? 0 : 1,
+        '',
+        14,
+      );
+      K('journal', L('航海志', 'Logbook'), X + 12, foot, 103, 38, to('journal'), 0, '', 14);
+      K(
+        'locale',
+        zh ? 'EN' : '中文',
+        X + W - 140,
+        Y + 9,
+        57,
+        38,
+        () => {
+          c.lang = zh ? 'en' : 'zh';
+          a.save();
+        },
+        0,
+        '',
+        14,
+      );
+      K('sound', c.sound ? L('有声', 'Sound') : L('静音', 'Muted'), X + W - 75, Y + 9, 66, 38, a.toggleSound, 0, '', 13);
+      return;
+    }
+    card(x, y, width, height);
+    const headings = {
+      times: L('快船榜', 'Fastest runs'),
+      fleets: L('海上势力', 'Fleets'),
+      bulletins: L('海上快报', 'Dispatches'),
+      records: L('发现录', 'Discoveries'),
+      sailcloth: L('帆装', 'Rigging'),
+      captains: L('船长人选', 'Captain'),
+      legacy: L('四岛远征', 'Four islands'),
+      epilogue: L('四海归帆', 'Homecoming'),
+      training: L('个人修习', 'Mastery'),
+      chart: L('航海图', 'Passage'),
+      market: L('贸易行', 'Market'),
+      crew: L('船员志', 'Crew'),
+      yard: L('造船所', 'Shipyard'),
+      fit: L('甲板与船舱', 'Fittings'),
+      journal: L('航海志', 'Logbook'),
+      result: L('港口来信', 'Letters ashore'),
+    };
+    line(headings[page], 13, 26, gold, 38, true);
+    if (page === 'chart' && !c.legacy.signed)
+      btn('chooseCaptain', L('首航沈砚 · 免费改签 ›', 'Shen · Choose free ›'), 8, to('captains'), 2, len - 162, 162, 42, 14);
+    else T(w.ports[port] + '   /   ' + c.gold + ' ' + L('银', 'S'), u + len - 142, y + 17, 142, 29, 14, mist, 1);
+    B(u, y + 57, len, 1, 0x547375, 0);
+    if (page === 'captains' && a.signFrom === 'chart') btn('close', L('返回海图', 'Back to chart'), 431, to('chart'));
+    else if (page === 'training') btn('backCrew', L('返回船员志', 'Back to crew'), 431, to('crew'));
+    else if (page === 'sailcloth')
+      btn('close', L('返回船坞', 'Shipyard'), 431, () => {
+        a.pageBeforeRig = true;
+        a.go('yard');
+      });
+    else if (page === 'bulletins') btn('close', L('返回海上势力', 'Fleets'), 431, to('fleets'));
+    else if (page === 'records' || page === 'times') btn('close', L('返回航海志', 'Logbook'), 431, to('journal'));
+    else if (page !== 'result') btn('close', L('返回港口', 'Back to port'), 431, go);
+    function sideMap(from, to, h) {
+      const side = wide ? Math.min(H - 36, W - width - 62) : Math.min(W - 20, H - height - 27);
+      if (side <= 100) return;
+      const ox = wide ? X + width + 28 + (W - width - 46 - side) / 2 : X + (W - side) / 2,
+        oy = wide ? Y + (H - side) / 2 : Y + 8;
+      ui.atlasView.draw(ui, ox, oy, side, from, to, null, w.ports, h ? null : (id) => (a.dest = id), c.world, h);
+    }
+    if (page === 'times') {
+      const golds = c.times.filter((t) => t.stars === 3).length;
+      line(
+        L('金帆   ', 'Gold sails   ') +
+          golds +
+          ' / 6   ·   ' +
+          (golds === 6 ? L('四港飞帆王', 'Master of the Straits') : L('三次借风成功获金帆', 'Three trims earn gold')),
+        69,
+        16,
+        gold,
+      );
+      line(L('通商带一件本港特产，往返共用最佳成绩。', 'Trade with local goods. Either direction counts.'), 100, 14, mist);
+      c.times.forEach((r, i) => {
+        const [p, d] = legs[i],
+          time = r.best ? (r.best / 100).toFixed(2) + ' s' : '—',
+          here = p === port || d === port;
+        btn(
+          'recordLeg' + i,
+          w.ports[p] +
+            ' ↔ ' +
+            w.ports[d] +
+            '    ' +
+            time +
+            '   ' +
+            ('◆'.repeat(r.stars) + '◇'.repeat(3 - r.stars)) +
+            (here ? '   ›' : ''),
+          137 + i * 47,
+          () => {
+            if (!here) return a.inform(L('先抵达其中一港', 'Sail to either port first'));
+            a.route = 0;
+            a.dest = port === p ? d : p;
+            a.go(c.cargo[port] ? 'chart' : 'market');
+          },
+          r.stars === 3 ? 1 : here ? 2 : 0,
+          0,
+          len,
+          41,
+          15,
+        );
+      });
+      return;
+    }
+    if (['fleets', 'bulletins', 'sailcloth', 'records'].includes(page)) {
+      paintFolio({ a, L, w, btn, line, pick, mut, len, B, u, y, sideMap });
+      return;
+    }
+    if (page === 'captains') {
+      const id = a.person,
+        can = canCommand(c, id),
+        skill = talentText(id, c.lang, c.training.rank[id]);
+      pick('lead', w.names[id] + '   ' + (id + 1) + ' / 8', id, 8, (i) => (a.person = i), 68);
+      P(id, u, y + 124, 113);
+      T(L('招募港 · ', 'Recruit in ') + w.ports[home[id]], u + 127, y + 125, len - 128, 33, 20, gold, 0, true);
+      T(w.jobs[id], u + 127, y + 163, len - 128, 24, 15, jade);
+      T(L('特长 · ', 'Talent · ') + skill.name, u + 127, y + 199, len - 128, 23, 15, ivory);
+      line(w.bio[id], 245, 16, ivory);
+      line(shipOrders[id][language], 277, 16, gold);
+      line(skill.detail, 306, 14, jade);
+      line(
+        !l.signed
+          ? L('首航前可免费签约一人，之后从队内选任', 'One free charter before sailing. Recruit the rest.')
+          : L('舰队指挥随特长成长 · 接舷时亲自出战', 'Lead the fleet and fight aboard enemy ships'),
+        335,
+        14,
+        mist,
+      );
+      btn(
+        'appoint',
+        !can
+          ? c.training.away === id
+            ? L('请先召回', 'Recall first')
+            : L('需先招募  ·  ', 'Recruit in ') + w.ports[home[id]]
+          : !l.signed
+            ? L('签约为首任船长', 'Sign founding captain')
+            : l.captain === id
+              ? L('正在掌舵', 'In command')
+              : L('接任船长', 'Take command'),
+        373,
+        a.appoint,
+        can ? 1 : 0,
+        0,
+        len,
+        44,
+      );
+    } else if (page === 'legacy') {
+      const opened = finalOpen(c);
+      line(legacyLine(c), 67, 16, gold);
+      line(L('取齐四件遗物，双灯案结案后迎战黑帆号。', 'Resolve the case and recover all four relics.'), 94, 14, ivory);
+      for (let i = 0; i < 4; i++) {
+        const seen = l.marks[i];
+        const prompt = i === port ? L('所在港', 'Here') : L('前往 ›', 'Sail ›');
+        btn(
+          'island' + i,
+          (seen ? '✓  ' : '◇  ') + w.ports[i] + '   ·   ' + seals[i][language] + '      ' + prompt,
+          130 + 47 * i,
+          () => a.explore(i),
+          seen ? 2 : 0,
+          0,
+          len,
+          42,
+          15,
+        );
+      }
+      line(
+        opened
+          ? L('亲自开炮破甲或接舷夺船，清敌后驶向金标。', 'Fire to breach or board. Clear all foes, then sail to gold.')
+          : L('探险 · 勘察青标 → 登岛寻宝 → 安全送达', 'Explore · Survey the beacon, land and return.'),
+        322,
+        14,
+        jade,
+      );
+      line(
+        opened
+          ? L('建议带僚舰 · 敌舰半血后换装重炮', 'Bring an escort. Heavy guns at half hull.')
+          : L('首获每件 +86 银，重访找回补给 +24 银', 'First finds +86 S · Return visits +24 S'),
+        346,
+        14,
+        mist,
+      );
+      btn(
+        'finale',
+        opened
+          ? l.victories
+            ? L('再战黑帆  ·  已胜 ', 'Rematch · Wins ') + l.victories
+            : L('决战黑帆号', 'Hunt the Black Sail')
+          : L('收集进度   ', 'Relics   ') + l.marks.filter(Boolean).length + ' / 4',
+        377,
+        a.finale,
+        opened ? 3 : 0,
+      );
+    } else if (page === 'epilogue') {
+      line(legacyLine(c), 77, 18, gold);
+      P(l.captain, u, y + 128, 120);
+      T(w.names[l.captain], u + 133, y + 136, len - 133, 29, 20, ivory, 0, true);
+      T(
+        l.captured ? L('接舷夺下黑帆号', 'Black Sail captured') : L('击沉黑帆号', 'Black Sail sunk'),
+        u + 133,
+        y + 177,
+        len - 133,
+        24,
+        15,
+        jade,
+      );
+      T(
+        L('航历  ', 'Voyages  ') + c.day + L('  ·  凯旋  ', '  ·  Wins  ') + l.victories,
+        u + 133,
+        y + 212,
+        len - 133,
+        24,
+        15,
+        ivory,
+      );
+      line(
+        l.ending === 1
+          ? L('各港挂出新图，售价最多可多得两银。', 'Every port posts the chart. Sales gain up to 2 S.')
+          : L('领港学徒沿途拓图，探险报酬多得二十八银。', 'Students map the coast. Exploration pays 28 S more.'),
+        277,
+        15,
+        ivory,
+      );
+      line(L('灯火越过白礁，照亮回家的船。', 'The beacons guide the last ship home.'), 314, 16, gold);
+      btn('viewLog', L('翻阅航海志', 'Open logbook'), 370, to('journal'), 2);
+    } else if (page === 'chart') {
+      const plan = makePassage(port, dest);
+      sideMap(port, dest);
+      const risk = pirateRisk(c.world, port, dest);
+      const destinations = [0, 1, 2, 3].filter((i) => i !== port);
+      pick(
+        'dest',
+        w.ports[port] + '   →   ' + w.ports[dest],
+        destinations.indexOf(dest),
+        3,
+        (i) => (a.dest = destinations[i]),
+        62,
+      );
+      line(
+        w.goods[port] +
+          '    ' +
+          L('买 ', 'Buy ') +
+          quote(c, port, port) +
+          '   /   ' +
+          L('估售 ', 'Est. ') +
+          quote(c, dest, port, true) +
+          L('   另补每件 ', '   Freight +') +
+          (plan.freight + underwriting(c, dest)) +
+          L('银', ' S'),
+        108,
+        15,
+        jade,
+      );
+      line(
+        plan.nm +
+          L(' 海里 · 约 ', ' nm · ~') +
+          plan.days +
+          L(' 天  /  ', ' days  /  ') +
+          climate[a.forecast()] +
+          '  /  ' +
+          w.wonders[dest] +
+          (c.found[dest] ? ' ✓' : ''),
+        132,
+        15,
+        gold,
+      );
+      const hints = [
+        c.cargo[port]
+          ? L('借风竞速 · ', 'Trim race · ') +
+            (c.times[legNumber(port, dest)].best
+              ? (c.times[legNumber(port, dest)].best / 100).toFixed(2) + ' s'
+              : L('带货挑战金帆', 'Gold sail challenge'))
+          : L('安全航道 · 带本港特产可上快船榜', 'Safe · Carry local cargo to race'),
+        L('青标减帆 · 勘察后登岛寻宝', 'Survey teal, then land for relics'),
+        risk
+          ? c.world.pirates[risk.id][c.lang] +
+            L(' · 战力 ', ' · Power ') +
+            risk.strength +
+            L('   额外悬赏 ', '   Bonus ') +
+            2 * risk.strength
+          : L('迎战私掠船   ·   舷炮击沉或接舷夺取', 'Privateers · Sink or board for a bounty'),
+      ];
+      for (let i = 0; i < 3; i++) {
+        btn(
+          'route' + i,
+          w.paths[i] + '     ' + hints[i],
+          160 + i * 47,
+          () => (a.route = i),
+          a.route === i ? 2 : 0,
+          0,
+          len,
+          44,
+          15,
+        );
+      }
+      const candidates = c.xp.map((x, i) => (x >= 0 && i !== c.training.away ? i : -1)).filter((i) => i >= 0);
+      const id = a.companion,
+        skill = talentText(id, c.lang, c.training.rank[id]);
+      pick(
+        'companion',
+        L('同行  ', 'Partner  ') + w.names[id] + '  ·  ' + skill.name,
+        candidates.indexOf(id),
+        candidates.length,
+        (i) => (a.companion = candidates[i]),
+        305,
+      );
+      line(skill.detail, 349, 13, jade, 20);
+      btn('depart', L('升帆出港', 'Set sail') + '    /    ' + w.paths[a.route], 371, a.depart, 1, 0, len, 47, 19);
+    } else if (page === 'market') {
+      const rated = speedReport(c, f);
+      line(
+        L('载货 ', 'Cargo ') +
+          occupied(c) +
+          ' / ' +
+          capacity(c) +
+          '     ·     ' +
+          L('旗舰 ', 'Lead ') +
+          rated.topSpeed.toFixed(2) +
+          ' m/s   ' +
+          L('载重 ', 'Load ') +
+          Math.round(100 * rated.load) +
+          '%',
+        69,
+        16,
+        jade,
+      );
+      for (let i = 0; i < 4; i++) {
+        const top = 108 + i * 62,
+          gw = (len - 97) / 2;
+        T(w.goods[i] + ' ×' + c.cargo[i], u, y + top, 81, 24, 15, i === port ? gold : ivory);
+        T(cargoWeights[i] + L(' 吨 / 件', ' t / unit'), u, y + top + 24, 81, 21, 12, mist);
+        btn('buy' + i, L('买入 ', 'Buy ') + quote(c, port, i), top, () => mut(exchange(c, i, false)), 0, 85, gw, 46, 14);
+        btn(
+          'sell' + i,
+          L('卖出 ', 'Sell ') + quote(c, port, i, true),
+          top,
+          () => mut(exchange(c, i, true)),
+          2,
+          93 + gw,
+          gw,
+          46,
+          14,
+        );
+      }
+      line(
+        w.ports[dest] +
+          '   /   ' +
+          L('特产预计每件赚 ', 'Est. unit gain ') +
+          (quote(c, dest, port, true) - quote(c, port, port)),
+        354,
+        14,
+        gold,
+      );
+      btn('load', L('带货选航线', 'Choose route'), 383, to('chart'), 1, 0, len, 39);
+    } else if (page === 'crew') {
+      const i = a.person;
+      pick('person', w.names[i] + '   ' + (i + 1) + ' / 8', i, 8, (n) => (a.person = n), 70);
+
+      P(i, u, y + 127, 135);
+      T(L('招募港 · ', 'Recruit in ') + w.ports[home[i]], u + 146, y + 129, len - 148, 32, 20, gold, 0, true);
+      T(w.jobs[i], u + 146, y + 166, len - 148, 23, 15, jade);
+      T(w.mods[station[i]] + L('专精', ' specialist'), u + 146, y + 194, len - 148, 24, 15, ivory);
+      T(
+        c.xp[i] < 0
+          ? L('尚未入队', 'Not signed')
+          : L('航历  ', 'Voyages  ') + c.xp[i] + L('  ·  实践  ', '  ·  Uses  ') + c.training.practice[i],
+        u + 146,
+        y + 224,
+        len - 148,
+        24,
+        14,
+        mist,
+      );
+      line(w.bio[i], 273, 16, ivory, 30);
+      const rank = c.training.rank[i],
+        skill = talentText(i, c.lang, rank);
+      line(skill.name + '  ' + (rank + 1) + '  ·  ' + skill.detail, 302, 14, jade);
+      const aboard = c.fleet.findIndex((v) => v.staff.includes(i));
+      line(
+        c.training.away === i
+          ? L('出差中 · 下次抵港归队', 'Away until next arrival')
+          : aboard < 0
+            ? errand(c, i, c.lang)
+            : w.ships[aboard] + '  ·  ' + w.mods[c.fleet[aboard].staff.indexOf(i)],
+        333,
+        14,
+        mist,
+      );
+      if (c.xp[i] < 0)
+        btn(
+          'hire',
+          (i >= 4 && c.day < 2 ? L('两次航行后 · ', 'After 2 voyages · ') : '') +
+            w.ports[home[i]] +
+            L('招募  50 银', ' · Recruit 50'),
+          372,
+          () => mut(hire(c, i), L('欢迎登船', 'Welcome aboard')),
+          1,
+        );
+      else
+        pair(
+          'boardCrew',
+          L('前往驻舱', 'Station'),
+          nextGoal(c, i)?.ready ? L('可突破  ›', 'Advance  ›') : L('特长与出差', 'Mastery'),
+          372,
+          () => {
+            a.mod = station[i] < 4 ? ship.deck : ship.room;
+            a.go('fit');
+          },
+          to('training'),
+          1,
+        );
+    } else if (page === 'training') {
+      const id = a.person,
+        t = c.training,
+        r = t.rank[id],
+        goal = nextGoal(c, id);
+      const feat = talentText(id, c.lang, r);
+      const relic = (
+        zh
+          ? ['父亲的刻刀', '礁路铅锤', '缺口佩剑', '香料铜锅', '乌木曲尺', '星纹骨笔', '银柄药杵', '潮汐金针']
+          : [
+              'Family burin',
+              'Reef lead',
+              'Notched sword',
+              'Spice pot',
+              'Ebony square',
+              'Star quill',
+              'Silver pestle',
+              'Tide needle',
+            ]
+      )[id];
+      const away = t.away === id;
+      P(id, u, y + 67, 54);
+      T(w.names[id] + '   /   ' + feat.name + '   ' + (r + 1) + ' / 4', u + 66, y + 66, len - 66, 26, 19, gold, 0, true);
+      T(feat.detail, u + 66, y + 96, len - 66, 25, 15, jade);
+      line(goal ? L('下一阶   ', 'Next   ') + talentText(id, c.lang, r + 1).detail : L('已精通', 'Mastered'), 128, 14);
+      const bar = (label, now, required, dy) => {
+        const progress = required ? Math.min(1, now / required) : 1;
+        const met = required && now >= required;
+        const status = met ? '  ✓' : required ? ' / ' + required : '';
+        line(label + '  ' + now + status, dy, 14, met ? jade : ivory, 18);
+        B(u, y + dy + 21, len, 4, 0x274450, 2);
+        if (progress) B(u, y + dy + 21, progress * len, 4, jade, 2);
+      };
+      bar(L('航历 · 同行、驻舱或出差后抵港', 'Voyages · sail, serve or dispatch'), c.xp[id], goal?.xp, 161);
+      bar(L('实践 · 同行并发挥特长后抵港', 'Practice · trigger talent and arrive'), t.practice[id], goal?.practice, 195);
+      line(errand(c, id, c.lang), 229, 14, gold);
+      line(
+        (c.tales.jobs[id] ? '✓  ' : '◇  ') +
+          L('个人委托   ', 'Job   ') +
+          (r === 3 || t.relic[id] ? '✓  ' : '◇  ') +
+          relic +
+          '  ' +
+          (r === 3 ? L('已用', 'Used') : t.relic[id] ? L('已获得', 'Owned') : L('回信赠予', 'From reply')),
+        255,
+        14,
+      );
+      const can = eligibleAway(c, id);
+      const restriction =
+        id === 0 || id === l.captain
+          ? L('船长常驻，选择其他伙伴出差', 'Dispatch a crew member, not the captain')
+          : L('请先撤下驻舱或召回出差伙伴', 'Withdraw a post or recall your envoy');
+      line(
+        away
+          ? L('正在出差，船队下次抵港时归来', 'Returns on your next arrival')
+          : id === 0 || id === l.captain
+            ? L('常驻船队 · 可选同行，无法外派', 'Stays with the fleet')
+            : can
+              ? L('外派一航 +1 航历，期间不能同行或驻舱', 'Dispatch · +1 voyage, no talent or station')
+              : L('需先撤下驻舱或召回在外伙伴', 'Vacate a post or recall the other envoy'),
+        281,
+        13,
+        mist,
+      );
+      const need = !goal
+        ? L('已精通', 'Mastered')
+        : goal.ready
+          ? goal.relic
+            ? L('消耗', 'Spend ') + relic + L('突破', ' to advance')
+            : L('提升特长', 'Advance')
+          : goal.job && !c.tales.jobs[id]
+            ? L('先完成个人委托', 'Complete personal job')
+            : goal.relic && !t.relic[id]
+              ? L('等待回信信物', 'Await keepsake')
+              : L('继续积累航历和实践', 'Gain experience');
+      btn(
+        'breakthrough',
+        need,
+        315,
+        () => {
+          if (goal?.ready) mut(promoteTalent(c, id), L('特长提升', 'Talent improved'));
+          else a.inform(need);
+        },
+        goal?.ready ? 1 : 0,
+      );
+      pair(
+        'dispatch',
+        away ? L('召回', 'Recall') : can ? L('派遣出差', 'Dispatch') : L('暂不可派遣', 'Unavailable'),
+        away ? L('需先召回', 'Away') : L('选为同行', 'Sail together'),
+        372,
+        () => {
+          if (!away && !can) return a.inform(restriction);
+          if (sendAway(c, away ? -1 : id)) {
+            if (a.companion === id) a.companion = 0;
+            a.save(away ? L('归队', 'Recalled') : L('已外派', 'Dispatched'));
+          }
+        },
+        () => {
+          if (away) return a.inform(L('召回后可选为同行', 'Recall first'));
+          a.companion = id;
+          a.go('chart');
+        },
+        away ? 0 : 2,
+      );
+    } else if (page === 'yard') {
+      const views = zh ? ['近看船艉', '近看船艏', '整船'] : ['Stern', 'Bow', 'Full rig'];
+      K(
+        'inspect',
+        views[a.inspect || 0],
+        X + W - 126,
+        Y + 12,
+        112,
+        45,
+        () => {
+          a.inspect = ((a.inspect || 0) + 1) % 3;
+        },
+        0,
+        '',
+        15,
+      );
+      const i = a.keel,
+        have = c.owned.includes(i),
+        portName = berth[i] < 0 ? L('任意港', 'Any port') : w.ports[berth[i]];
+      pick('keel', w.ships[i] + '   ' + (i + 1) + ' / 7', i, 7, (n) => (a.keel = n), 73);
+      line(
+        L('基础运力 ', 'Base cargo ') +
+          tonnage[i] +
+          '    ·    ' +
+          (have ? L('已收藏', 'Owned') : L('龙骨 ', 'Keel ') + price[i] + L(' 银', ' S')),
+        132,
+        17,
+        jade,
+      );
+      line(
+        portName + '    /    ' + L('船厂 ', 'Yard ') + requirements[i] + L(' 级   信任 ', '   Trust ') + favour[i],
+        164,
+        15,
+      );
+      line(
+        L('本港船厂 ', 'Local yard ') + c.yards[port] + L(' 级   ·   信任 ', '   ·   Trust ') + c.reputation[port],
+        199,
+        15,
+        gold,
+      );
+      btn(
+        'invest',
+        c.yards[port] === 3 ? L('船厂已满级', 'Yard complete') : L('扩建本港船厂   ', 'Invest   ') + 100 * c.yards[port],
+        236,
+        () => mut(invest(c)),
+        0,
+      );
+      T(
+        L('在航  ', 'At sea  ') + c.line.map((k) => w.ships[k]).join(' / '),
+        u,
+        y + 294,
+        len - (have ? 104 : 0),
+        24,
+        14,
+        mist,
+      );
+      if (have) btn('rig', L('帆装 ›', 'Rigging ›'), 285, to('sailcloth'), 2, len - 100, 100, 40, 15);
+      const st = hullStats(hulls[i]);
+      line(
+        L('耐久 ', 'Hull ') +
+          st.hp +
+          L('  齐射 ', '  Volley ') +
+          st.volley +
+          (i === 5
+            ? L('   逆风桨进  ·  射程 −7', '   Oars  ·  range −7')
+            : L('   舵效 ', '   Helm ') + st.helm + '    ' + st.speed + ' m/s'),
+        326,
+        14,
+        jade,
+      );
+      if (have)
+        pair(
+          'fleet',
+          L('停泊', 'Moor'),
+          L('任旗舰', 'Flagship'),
+          368,
+          () => mut(drydock(c, i)),
+          () => {
+            mut(promote(c, i));
+            a.mod = c.fleet[c.line[0]].deck;
+          },
+          1,
+        );
+      else
+        btn(
+          'build',
+          buildable(c, i) ? L('委托建造', 'Commission') : L('未满足建造条件', 'Requirements unmet'),
+          368,
+          () => mut(build(c, i), L('新船下水', 'Launched')),
+          buildable(c, i) ? 1 : 0,
+        );
+    } else if (page === 'fit') {
+      const m = a.mod,
+        active = m === ship.deck || m === ship.room,
+        id = ship.staff[m],
+        tier = ship.tier[m];
+      const pickable = c.xp.map((xp, i) => (xp >= 0 && c.training.away !== i ? i : -1)).filter((i) => i >= 0);
+      pick('mod', w.mods[m] + '  ·  ' + (m < 4 ? L('甲板', 'Deck') : L('舱内', 'Below')), m, 8, (n) => (a.mod = n), 70);
+      line(w.ships[f] + '    /    ' + w.mods[ship.deck] + '  +  ' + w.mods[ship.room], 120, 14, mist);
+      const bonus = (k) => [3.5, 2, 1.5, 7, 2, 2.29, 0.16, 7][m] * k;
+      const info = (k) => w.bonuses[m] + ' +' + Number(bonus(k).toFixed(2)) + ['%', '', '', '', '', '°', '', ''][m];
+      line(
+        w.effects[m] +
+          '    ·    ' +
+          (active ? L('生效 ', 'Extra ') + info(power(c, f, m) - 1) : L('替换当前同区配置', 'Replaces this section')),
+        150,
+        15,
+        jade,
+      );
+      const learned = c.learned[m],
+        max = active && tier === 2;
+      btn(
+        'install',
+        !learned
+          ? L('图纸未得  ·  出航寻访', 'Plan missing · Sail to find it')
+          : max
+            ? L('已满级', 'Fully upgraded')
+            : active
+              ? L('扩容 ', 'Expand ') + info(1) + '    /    ' + 60 * (tier + 1)
+              : L('换装   25 银', 'Refit   25 S'),
+        184,
+        () => mut(refit(c, f, m)),
+        learned && !max ? 1 : 0,
+      );
+      line(
+        L('驻守   ', 'Station   ') +
+          (id < 0 ? L('空缺', 'Vacant') : w.names[id]) +
+          '    ·    ' +
+          L('扩容 ', 'Tier ') +
+          tier +
+          '/2',
+        239,
+        15,
+        gold,
+      );
+      const who = pickable.includes(a.person) ? a.person : pickable[0];
+      const extra = (station[who] === m ? 2 : 1) + Math.min(2, Math.floor(c.xp[who] / 3));
+      pick(
+        'posting',
+        w.names[who] + '   ' + info(extra),
+        pickable.indexOf(who),
+        pickable.length,
+        (n) => (a.person = pickable[n]),
+        272,
+      );
+      line(
+        w.jobs[who] +
+          (station[who] === m ? L('   ·   专精', '   ·   Master') : '') +
+          (active ? '' : L('  /  请先换装', '  /  Fit first')),
+        324,
+        14,
+        mist,
+      );
+      line(
+        L('同职业的被动每船计一次，驻舱加成各自生效', 'One passive per role per hull · stations add up'),
+        347,
+        12,
+        mist,
+        16,
+      );
+      pair(
+        'assign',
+        L('撤下', 'Withdraw'),
+        L('派驻', 'Assign'),
+        370,
+        () => mut(assign(c, f, m, -1)),
+        () => mut(assign(c, f, m, who)),
+        active ? 2 : 0,
+      );
+    } else if (page === 'journal') {
+      T(storyLine(c, c.lang), u, y + 70, len - 108, 26, 16, gold);
+      btn(
+        'records',
+        L('发现录', 'Finds') + ' ' + c.discoveries.found.filter(Boolean).length + '/16',
+        63,
+        to('records'),
+        2,
+        len - 101,
+        101,
+        39,
+        14,
+      );
+      line(
+        L('航行 ', 'Voyages ') +
+          c.day +
+          L('     夺船 ', '   Captured ') +
+          c.prizes +
+          L('     收藏 ', '    Collection ') +
+          c.owned.length +
+          '/7  ·  ' +
+          c.xp.filter((n) => n >= 0).length +
+          '/8',
+        106,
+        16,
+      );
+      for (let n = 0; n < 4; n++)
+        line(
+          (c.found[n] ? '✓  ' : '◇  ') + w.ports[n] + '   /   ' + w.wonders[n],
+          144 + n * 30,
+          16,
+          c.found[n] ? jade : mist,
+        );
+      T(storyProgress(c, c.lang), u, y + 268, len - 106, 26, 15, gold);
+      btn('times', L('快船榜', 'Races') + '  ›', 261, to('times'), 2, len - 101, 101, 38, 14);
+      c.history
+        .slice(c.tales.ending ? -2 : -3)
+        .reverse()
+        .forEach((v, i) => line(v, 306 + i * 31, 14, mist));
+      if (c.tales.ending)
+        btn(
+          'replay',
+          L('重查双灯 · 保留船队', 'Reopen case · Keep fleet'),
+          374,
+          () => {
+            reopenStory(c);
+            c.story = 0;
+            a.save();
+          },
+          2,
+        );
+    } else if (page === 'result') {
+      const o = a.offer,
+        msg = o.finale ? finalLetter(c, o) : letter(c, o, c.lang),
+        id = msg.id;
+      line(w.ports[dest] + '   ·   ' + w.paths[o.route] + (o.discovery ? '   /   ' + w.wonders[dest] : ''), 69, 16, jade);
+      P(id, u, y + 110, 114);
+      T(w.names[id], u + 126, y + 114, len - 127, 31, 21, gold, 0, true);
+      T(
+        L('击沉 ', 'Sunk ') + o.kills + L('    夺船 ', '  Captured ') + o.prizes,
+        u + 126,
+        y + 152,
+        len - 127,
+        25,
+        14,
+        ivory,
+      );
+      T(
+        o.raid?.defeated
+          ? L('击退海盗 · 悬赏 +', 'Bounty +') + o.raid.strength * 2
+          : o.island
+            ? seals[dest][language] + '  +' + islandReward(c, o) + L(' 银', ' S')
+            : o.finale
+              ? L('四海归帆  ·  凯旋', 'Black Sail · Victory')
+              : L('货物留舱，入港后可出售', 'Sell your cargo in port'),
+        u + 126,
+        y + 187,
+        len - 127,
+        23,
+        14,
+        mist,
+      );
+      line(msg.headline, 232, 17, ivory, 26, true);
+      line(msg.detail, 261, 15, gold, 24);
+      const t = o.talent;
+      line(
+        o.race?.freight
+          ? L('快船榜 · ', 'Race · ') +
+              o.race.elapsed.toFixed(2) +
+              L(' 秒    借风 ', ' s    Trims ') +
+              o.race.hits +
+              '/3' +
+              (o.race.hits === 3 ? L('  金帆', '  Gold') : '')
+          : t?.used
+            ? w.names[t.id] +
+              ' · ' +
+              talentText(t.id, c.lang, t.rank).done +
+              L(' · 实践 +1', ' · Practice +1') +
+              (t.silver ? '  +' + t.silver + L('银', ' S') : '') +
+              (t.trust ? L('  信任+', '  Trust +') + t.trust : '')
+            : storyProgress(c, c.lang),
+        287,
+        13,
+        mist,
+        20,
+      );
+      btn('profit', msg.left, 315, () => a.finish(0), 0, 0, len, 46);
+      btn('accord', msg.right, 376, () => a.finish(1), 1, 0, len, 46);
+    }
+  }
+  function voyage() {
+    const v = a.v,
+      q = v.ships[v.active],
+      d = a.duel,
+      battle = page === 'duel',
+      m = a.offer.route;
+    const left = X + 12,
+      right = X + W - 12,
+      top = Y + 12,
+      bot = Y + H - 14;
+    const b = (id, t, x, y, w, h, fn, style = 0, hold = '', size = 15) =>
+      K(id, wide ? t : t.replace(/ [FCERP]$/, ''), x, y, w, h, fn, style, hold, size);
+    const panel = wide ? 248 : W - 94;
+    card(left, top, panel, 76);
+    const first = battle ? w.names[c.legacy.captain] : w.ships[c.line[v.active]];
+    T(
+      first + '   ' + Math.ceil(battle ? d.hp : q.hp) + ' / ' + (battle ? 100 : q.maxHp),
+      left + 11,
+      top + 6,
+      panel - 21,
+      23,
+      16,
+      ivory,
+      0,
+      true,
+    );
+    const bar = (x, y, len, percent, col) => {
+      B(x, y, len, 6, 0x071728, 2);
+      if (percent > 0) B(x, y, len * Math.min(1, percent), 6, col, 2);
+    };
+    bar(left + 10, top + 34, panel - 20, battle ? d.hp / 100 : q.hp / q.maxHp, jade);
+    const detail = battle
+      ? d.riposte > 0
+        ? L('破绽！立即斩击', 'Riposte now')
+        : L('闪避  ', 'Dodge  ') + (d.dodgeCd > 0 ? d.dodgeCd.toFixed(1) : L('就绪', 'Ready'))
+      : L('帆 ', 'Sail ') +
+        Math.round(q.sail * 100) +
+        '%  ·  ' +
+        q.speed.toFixed(1) +
+        ' m/s   ' +
+        L('风效 ', 'Wind ') +
+        Math.round(100 * q.windFactor) +
+        '%';
+    T(detail, left + 11, top + 43, panel - 21, 25, 14, mist);
+    b('pause', 'Ⅱ', right - 48, top, 48, 45, a.pause, 0, '', 19);
+    const target = battle ? null : a.nextTarget(),
+      distance = (p) => Math.ceil(Math.hypot(q.x - p.x, q.z - p.z));
+    const hint = wide ? X + W / 2 - 156 : left,
+      hy = wide ? top : top + 80,
+      hw = wide ? 312 : W - 24;
+    card(hint, hy, hw, battle ? 65 : wide ? 65 : 50);
+    if (battle) {
+      center(
+        (d.boss ? L('黑帆提督', 'Admiral') : L('私掠船长', 'Corsair')) + '   ' + Math.ceil(d.enemyHp),
+        hint + 8,
+        hy + 2,
+        hw - 16,
+        25,
+        16,
+        red,
+        true,
+      );
+      bar(hint + 14, hy + 29, hw - 28, d.enemyHp / (d.boss ? 128 : 100), red);
+      center(
+        d.enemy.windup > 0
+          ? d.enemy.windup <= 0.22
+            ? L('现在弹反！', 'Parry now!')
+            : L('敌人蓄力！', 'Winding up…')
+          : L('攻击前瞬间格挡可弹反', 'Time a guard to parry'),
+        hint,
+        hy + 37,
+        hw,
+        24,
+        14,
+        gold,
+      );
+    } else {
+      const near = a.survey && distance(a.survey) <= surveyRadius(a.offer.talent),
+        reef = Math.round((surveySail(a.offer.talent) - 0.01) * 100) + '%';
+      const tgt = a.survey && q.z > a.survey.z - 15 ? a.survey : v.goal;
+      const heading = Math.atan2(tgt.x - q.x, q.z - tgt.z) - q.yaw;
+      const angle = Math.atan2(Math.sin(heading), Math.cos(heading));
+      const head = Math.abs(angle) < 0.09 ? '↑' : angle > 0 ? '↱' : '↰';
+      center(
+        head + '  ' + (tgt === v.goal ? w.ports[dest] : w.wonders[dest]) + '    ' + distance(tgt) + ' m',
+        hint + 5,
+        hy + (wide ? 4 : 0),
+        hw - 10,
+        26,
+        17,
+        gold,
+        true,
+      );
+      const info = target
+        ? target.boss && !target.breached && target.phase2 && !a.canBoard()
+          ? L('黑帆装甲 · 亲自开炮或按追击接舷', 'Citadel · Fire a broadside or close to board')
+          : a.canBoard()
+            ? wide
+              ? L('可抛钩！按 F 接舷', 'Grapple now! Press F')
+              : L('点「接舷」抛钩！', 'Tap Board!')
+            : (target.boss
+                ? target.phase2
+                  ? L('黑帆 · 重炮 ', 'Heavy ')
+                  : L('黑帆号 ', 'Black Sail ')
+                : target.raider
+                  ? target.name + ' '
+                  : L('敌舰 ', 'Foe ')) +
+              distance(target) +
+              'm   ' +
+              L('帆 ', 'Sail ') +
+              Math.round(target.sailHp * 100) +
+              '%  ·  ' +
+              L('船体 ', 'Hull ') +
+              Math.ceil(target.hp)
+        : near
+          ? L('收帆至 ' + reef + ' 后勘察', 'Reef to ' + reef + ' and survey')
+          : tgt === v.goal
+            ? L('驶入金色航标  ·  可用领航', 'Reach gold beacon · Pilot available')
+            : L('靠近青色航标后收帆', 'Approach teal beacon, reduce sail');
+      center(info, hint + 4, hy + (wide ? 31 : 23), hw - 8, 27, 14, near ? jade : ivory);
+    }
+    if (!battle) {
+      const mapX = wide ? right - 161 : right - 55,
+        mapY = wide ? top : top + 49;
+      b('course', L('海图 M', 'Map M'), mapX, mapY, wide ? 102 : 55, wide ? 44 : 28, a.course, 2, '', 14);
+      const f = v.weather,
+        arrow = (v) => ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][((Math.round((v * 4) / Math.PI) % 8) + 8) % 8];
+      const warn = f.warning && q.sail > 0.51;
+      const msg = warn
+        ? climate[f.pattern] + L('逼近，收帆至 50% 或绕行', ' ahead · Reef to 50% or turn')
+        : climate[f.pattern] +
+          '   ' +
+          L('风向 ', 'Wind ') +
+          arrow(v.wind - q.yaw) +
+          '    ' +
+          L('洋流 ', 'Drift ') +
+          arrow(Math.atan2(f.currentX, -f.currentZ) - q.yaw) +
+          ' ' +
+          Math.hypot(f.currentX, f.currentZ).toFixed(2) +
+          ' m/s';
+      B(hint, hy + (wide ? 69 : 53), hw, 30);
+      center(msg, hint + 5, hy + (wide ? 69 : 53), hw - 10, 30, 14, warn ? red : mist);
+    }
+    const t = a.offer.talent;
+    if (t) {
+      const tag = (t.used ? '✓ ' : '◇ ') + w.names[t.id] + ' · ' + talentText(t.id, c.lang, t.rank).name;
+      const ty = wide ? top + 80 : hy + (battle ? 69 : 86);
+      B(left, ty, wide ? 202 : 178, 26);
+      center(tag, left + 4, ty, wide ? 194 : 170, 26, 13, t.used ? jade : mist);
+    }
+    const k = wide ? 58 : 48,
+      pad = 6,
+      mid = left + k + pad,
+      low = bot - k;
+    const ctrl = (id, name, x, y, s = 0, width = k) =>
+      b(id, wide ? name : name.replace(/ [QEF]$/, ''), x, y, width, k, null, s, id, wide ? 17 : 15);
+    ctrl('up', battle ? '↑' : L('升帆', 'Raise'), mid, low - k - pad);
+    ctrl('down', battle ? '↓' : L('收帆', 'Reef'), mid, low);
+    ctrl('left', '◀', left, low - k * 0.5);
+    ctrl('right', '▶', mid + k + pad, low - k * 0.5);
+    const rw = wide ? 110 : Math.min(94, (W - 3 * k - 45) / 2),
+      rx = right - rw * 2 - pad;
+    if (battle) {
+      ctrl('guard', L('格挡  Q', 'Guard Q'), rx, low, 2, rw);
+      ctrl('attack', L('斩击  E', 'Cut E'), right - rw, low, 1, rw);
+      ctrl('dodge', L('闪避  F', 'Dodge F'), right - rw, low - k - pad, 0, rw);
+    } else {
+      const gun = (side, key, x, id) => {
+        const timer = side < 0 ? q.left : q.right,
+          locked = aim(v, side, a.ammo).target;
+        ctrl(
+          id,
+          (side < 0 ? L('左舷', 'Port') : L('右舷', 'Stbd')) + ' ' + (timer > 0 ? timer.toFixed(1) : key),
+          x,
+          low,
+          timer > 0 ? 0 : locked ? 1 : 2,
+          rw,
+        );
+      };
+      if (m === 2) {
+        gun(-1, 'Q', rx, 'port');
+        gun(1, 'E', right - rw, 'starboard');
+        b('ammo', w.ammo[a.ammoIndex] + ' R', rx, low - k - pad, rw, k, a.round, 0, '', 14);
+        b(
+          'grapple',
+          target && !a.canBoard() && (target.sailHp < 0.65 || target.hp < target.maxHp * 0.55)
+            ? L('追击 F', 'Close F')
+            : L('接舷 F', 'Board F'),
+          right - rw,
+          low - k - pad,
+          rw,
+          k,
+          a.interact,
+          a.canBoard() ? 1 : 0,
+          '',
+          14,
+        );
+      } else if (m === 1)
+        b(
+          'survey',
+          a.offer.island
+            ? L('已寻获', 'Secured')
+            : a.offer.discovery
+              ? L('登岛寻宝 F', 'Land F')
+              : L('勘察   F', 'Survey F'),
+          right - rw * 1.6,
+          low,
+          rw * 1.6,
+          k,
+          a.interact,
+          (a.survey && distance(a.survey) <= surveyRadius(a.offer.talent)) || (a.offer.discovery && !a.offer.island) ? 1 : 0,
+        );
+      if (m === 0 && v.race) {
+        const wind = windGauge(v),
+          r = v.race;
+        const ww = rw * 2 + pad,
+          surge = r.burstUntil > v.t;
+        B(rx, low - 30, ww, 22, 0x071d2c, 3);
+        B(rx + ww * 0.39, low - 26, ww * 0.25, 14, wind.green ? jade : gold, 2);
+        B(rx + (ww - 5) * wind.cursor, low - 30, 5, 22, ivory, 1);
+        const trim = surge
+          ? L('借风加速', 'Riding wind')
+          : !wind.open
+            ? L('已过风带', 'Gust passed')
+            : wind.green
+              ? L('借风 F', 'Trim F')
+              : L('金区按借风 F', 'Trim in gold F');
+        b('trim', trim + '   ' + r.hits + '/3', rx, low, ww, k, a.interact, wind.green ? 1 : surge ? 2 : 0, '', 15);
+      }
+      const extra = wide ? right - 139 : rx;
+      const ey = wide ? top + 60 : low - 2 * k - 55;
+      b(
+        'pilot',
+        a.auto ? L('领航中', 'Pilot on') : L('领航 P', 'Pilot P'),
+        extra,
+        ey,
+        wide ? 139 : rw,
+        41,
+        a.pilot,
+        a.auto ? 2 : 0,
+        '',
+        14,
+      );
+      if (c.line.length > 1)
+        b(
+          'switch',
+          L('切舰 C', 'Swap C'),
+          wide ? extra : right - rw,
+          wide ? ey + 49 : ey,
+          wide ? 139 : rw,
+          41,
+          a.transfer,
+          0,
+          '',
+          14,
+        );
+    }
+    // Put ephemeral actions after the held controls. Ink keeps their contact by slot.
+    if (!battle && a.spotted >= 0) {
+      const d = describeFind(a.spotted, c.lang);
+      b(
+        'collect',
+        (d.type === 'wreck' ? L('打捞', 'Salvage') : L('调查', 'Inspect')) + '  ·  ' + d.name + (wide ? '  G' : ''),
+        hint + 16,
+        hy + (wide ? 111 : 126),
+        hw - 32,
+        44,
+        a.collect,
+        1,
+        '',
+        16,
+      );
+    }
+    if (wide)
+      center(
+        battle
+          ? L('WASD 移动     Q 格挡     E 攻击     F 闪避', 'WASD move     Q guard     E attack     F evade')
+          : m === 0
+            ? L('A D 转向   W S 调帆   F 借风   G 调查', 'A D steer    W S sails    F trim    G inspect')
+            : L('A D 转向   W S 调帆   Q E 舷炮   F 互动', 'A D steer    W S sails    Q E guns    F action'),
+        X + W / 2 - 180,
+        bot - 29,
+        360,
+        27,
+        13,
+        ivory,
+      );
+  }
+  function course() {
+    const v = a.v,
+      pos = bearings(v);
+    const size = Math.min(W - 22, H - 150),
+      ox = X + (W - size) / 2,
+      oy = Y + (H - size - 140) / 2;
+    card(ox - 4, oy, size + 8, size + 140);
+    center(
+      w.ports[port] + '   →   ' + w.ports[dest] + '    /    ' + v.plan.nm + L(' 海里', ' nm'),
+      ox,
+      oy + 5,
+      size,
+      32,
+      17,
+      gold,
+      true,
+    );
+    ui.atlasView.draw(ui, ox, oy + 40, size, port, dest, pos.fraction, w.ports, null, a.offer.world);
+    const readout =
+      pos.lat.toFixed(2) + '°N   ' + pos.lon.toFixed(2) + '°E   ·   ' + L('余 ', 'Left ') + pos.remain + L(' 海里', ' nm');
+    center(readout, ox + 6, oy + size + 42, size - 12, 31, 14, ivory);
+    K('resumeCourse', L('继续航行', 'Resume sailing'), ox + 12, oy + size + 80, size - 24, 46, a.course, 1);
+  }
+  function modal() {
+    const width = Math.min(W - 22, 390),
+      x = X + (W - width) / 2,
+      y = Y + H / 2 - 117,
+      lose = page === 'lost';
+    card(x, y, width, 234);
+    center(lose ? L('救援船抵达', 'Rescued') : L('暂歇', 'Pause'), x, y + 15, width, 43, 25, gold, true);
+    center(
+      lose
+        ? L('保留船只与货物，回港重新整备', 'Ships and goods safe. Refit in port.')
+        : L('海洋与甲板战斗均已暂停', 'The action is paused'),
+      x + 10,
+      y + 61,
+      width - 20,
+      26,
+      15,
+    );
+    K(
+      'resume',
+      lose ? L('重新启航', 'Retry') : L('继续', 'Resume'),
+      x + 22,
+      y + 106,
+      width - 44,
+      46,
+      lose ? () => a.depart(!!a.offer?.finale) : a.pause,
+      1,
+    );
+    K('return', L('撤回港口', 'Return to port'), x + 22, y + 167, width - 44, 44, a.abort);
+  }
+  if (page === 'course') course();
+  else if (page === 'shore') paintShore(ui, a, screen);
+  else if (page === 'sea' || page === 'duel') voyage();
+  else if (page === 'pause' || page === 'lost') modal();
+  else harbor();
+  notice();
+  ui.end();
+}

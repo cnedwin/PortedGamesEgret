@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0a2737">
+<title>航海世家 · House of Sails</title>
+<!-- egret-launch -->
+<script>(function launch(zh, en, base, glow, light, folder) {
+  const english = /^en\b/i.test(new URLSearchParams(location.search).get('lang') || navigator.language);
+  const title = english ? en : zh;
+  const steps = english ? ['Loading game', 'Loading assets', 'Preparing scene', 'Preparing controls', 'Ready']
+    : ['正在启动', '加载资源', '布置场景', '准备界面', '准备就绪'];
+  const host = document.createElement('div');
+  host.id = 'egret-launch';
+  const ui = host.attachShadow({ mode: 'open' });
+  ui.innerHTML = `<style>
+    :host{all:initial;position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;
+      color:${light};background:radial-gradient(ellipse at 50% 40%,${glow},${base} 74%);text-align:center;
+      font:14px/1.5 system-ui,sans-serif;transition:opacity .18s ease;overflow:hidden}
+    section{width:min(75vw,360px)}
+    svg{height:clamp(60px,25vmin,144px);width:100%;display:block}
+    strong{display:block;color:#fff7e6;font-size:clamp(18px,5.2vmin,29px);letter-spacing:.06em;text-wrap:balance}
+    div{height:4px;border-radius:4px;overflow:hidden;background:#ffffff26;margin:clamp(10px,4vmin,30px) auto 12px}
+    i{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,${light}99,${light});transition:transform .25s ease-out}
+    i:after{content:"";display:block;width:42px;height:100%;background:linear-gradient(90deg,transparent,#fff,transparent);animation:shine 1.6s linear infinite}
+    span{display:block;letter-spacing:.08em}
+    a{color:inherit;display:inline-block;padding:12px}
+    aside{margin-top:10px;font-size:13px;color:#fff7e6}
+    aside a{display:block;line-height:22px;font-size:15px;font-weight:700;background:#fff7e6;color:#142131;border-radius:9px;text-decoration:none;margin-bottom:6px}
+    aside a:focus-visible{outline:3px solid currentColor;box-shadow:0 0 0 6px white}
+    section:has(aside){max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 28px);overflow:auto;padding:7px}
+    @media(max-height:420px){section:has(aside) svg{height:36px}}
+    @keyframes shine{from{transform:translateX(-45px)}to{transform:translateX(360px)}}
+    @media(prefers-reduced-motion:reduce){i:after{animation:none}:host,i{transition:none}}
+  </style><section>
+    <svg viewBox="0 0 260 144" fill="currentColor" aria-hidden="true">
+      <circle cx="130" cy="72" r="52" fill-opacity=".07" stroke="currentColor" stroke-opacity=".32"/>
+      <path d="M130 10l4 10-4 10-4-10zm69 32 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM59 71l3 6-3 6-3-6z"/>
+      <path d="M28 104h44l12-5h33l-19 5h48l18-6h43l-15 6h40M87 113h69l12-3h23M111 120h39" fill="none" stroke="currentColor" opacity=".5"/>
+      <path d="M55 33q41 5 79 44L91 55l12 14zM92 61l40 20-30-3-22 6 22-13z" opacity=".64"/>
+      <path d="M80 96l52-18q27-28 43-20l20 6-23-1q-10-1-16 9-7 13-29 14zM135 73q-8-21-33-40 36 12 48 29z"/>
+    </svg><strong></strong>
+    <div role="progressbar" aria-valuemin="0" aria-valuemax="4"><i></i></div>
+    <span role="status"></span></section>`;
+  const bar = ui.querySelector('div');
+  ui.querySelector('strong').textContent = title;
+  bar.setAttribute('aria-label', title);
+  const stops = [0.1, 0.35, 0.68, 0.88, 1];
+  let current = -1, progress = 0, ended = false, pending;
+  function stage(name, fraction = 0) {
+    const n = ['boot', 'assets', 'scene', 'ui', 'ready'].indexOf(name);
+    if (ended || n < 0 || n < current) return;
+    const part = Number.isFinite(fraction) ? Math.max(0, Math.min(1, fraction)) : 0;
+    const fill = stops[n] + ((stops[n + 1] ?? 1) - stops[n]) * part;
+    if (fill > progress) {
+      progress = fill;
+      bar.firstChild.style.transform = 'scaleX(' + fill + ')';
+    }
+    if (n === current) return;
+    current = n;
+    bar.setAttribute('aria-valuenow', n);
+    bar.setAttribute('aria-valuetext', steps[n]);
+    ui.querySelector('span').textContent = steps[n];
+  }
+  stage('boot');
+  document.documentElement.append(host);
+  // Keep the original save origin unless the player explicitly chooses another site.
+  const path = '/Demo/' + encodeURIComponent(folder) + '/';
+  const official = location.origin === 'https://egret.com' &&
+    (location.pathname === path || location.pathname === path + 'index.html');
+  function alternate(useEnglish = english) {
+    if (!official) return null;
+    const note = document.createElement('aside');
+    note.setAttribute('aria-live', 'polite');
+    const backup = document.createElement('a');
+    backup.href = 'https://cnedwin.github.io/PortedGamesEgret/' + encodeURIComponent(folder) + '/';
+    backup.rel = 'noreferrer';
+    backup.textContent = useEnglish ? 'Play on GitHub Pages' : '在备用站玩这款游戏';
+    note.append(backup, useEnglish ? 'Saves are separate. Continue your save on this site.' : '两站存档独立。要继续本站存档，请留在此页。');
+    return note;
+  }
+  const slow = setTimeout(() => {
+    const section = ui.querySelector('section');
+    if (official) section.append(alternate());
+    const link = document.createElement('a');
+    link.href = location.href;
+    link.textContent = english ? 'Taking too long? Reload' : '加载过久？重新加载';
+    section.append(link);
+  }, official ? 12000 : 30000);
+  function fail() {
+    if (ended) return;
+    ended = true;
+    clearTimeout(slow);
+    removeEventListener('error', onError, true);
+    removeEventListener('unhandledrejection', fail);
+    host.remove();
+    delete globalThis.egretLaunch;
+  }
+  function onError(event) {
+    if (event.target === window || event.target instanceof HTMLScriptElement) fail();
+  }
+  async function reveal() {
+    if (ended) return;
+    const images = [...document.querySelectorAll('link[data-launch-backdrop]')]
+      .filter(link => !link.media || matchMedia(link.media).matches)
+      .map(link => { const image = new Image(); image.src = link.href; return image.decode(); });
+    await Promise.allSettled([document.fonts?.ready, ...images]);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (ended) return;
+    stage('ready');
+    host.style.pointerEvents = 'none';
+    host.style.opacity = '0';
+    host.addEventListener('transitionend', event => { if (event.propertyName === 'opacity') fail(); });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) fail();
+    else setTimeout(fail, 260);
+  }
+  addEventListener('error', onError, true);
+  addEventListener('unhandledrejection', fail);
+  globalThis.egretLaunch = { stage, ready: () => pending ??= reveal(), fail, alternate };
+})("航海世家","House of Sails","#081920","#21535a","#ffda94","Tidewake");</script>
+<!-- /egret-launch -->
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<script type="importmap">{
+  "imports": {
+    "@egret/contracts": "./vendor/contracts/dist/index.js",
+    "@egret/runtime": "./vendor/runtime/dist/index.js",
+    "@egret/contracts/resources": "./vendor/contracts/dist/resources/index.js",
+    "@egret/engine": "./vendor/engine/dist/index.js",
+    "@egret/engine/world3d": "./vendor/engine/dist/rendering/world3d/index.js",
+    "@egret/runtime/ui": "./vendor/runtime/dist/ui/index.js",
+    "@egret/runtime/paragraph": "./vendor/runtime/dist/paragraph/index.js",
+    "@egret/engine/ui": "./vendor/engine/dist/ui/index.js",
+    "#egret-textured-frame-state": "./vendor/engine/dist/internal/texturedFrameState.js",
+    "robust-predicates": "./vendor/robust-predicates/index.js",
+    "@egret/runtime/text": "./vendor/runtime/dist/text/index.js",
+    "@egret/engine/text": "./vendor/engine/dist/text.js",
+    "@egret/runtime/input": "./vendor/runtime/dist/input/index.js",
+    "#egret-pointer-input": "./vendor/engine/dist/input/pointerInput.js",
+    "#egret-keyboard-input": "./vendor/engine/dist/input/keyboardInput.js",
+    "@egret/engine/input/hover": "./vendor/engine/dist/hover.js",
+    "@egret/engine/paragraph": "./vendor/engine/dist/paragraph.js",
+    "@egret/engine/bitmapfont": "./vendor/engine/dist/bitmapfont.js",
+    "@egret/engine/kit": "./vendor/engine/dist/kit.js",
+    "@egret/engine/input/gamepad": "./vendor/engine/dist/gamepad.js",
+    "@egret/engine/audio": "./vendor/engine/dist/audio.js",
+    "@egret/engine/webgl2/world3d": "./vendor/engine/dist/web/world3d/index.js",
+    "@egret/engine/web/kit": "./vendor/engine/dist/web/kit.js",
+    "@egret/engine/ui/semantics": "./vendor/engine/dist/semantics.js",
+    "@egret/engine/web/semantics": "./vendor/engine/dist/web/semantics.js",
+    "@egret/engine/ui/testing": "./vendor/engine/dist/ui/testing.js",
+    "@egret/engine/input": "./vendor/engine/dist/input.js",
+    "@egret/engine/web/hover": "./vendor/engine/dist/web/hover.js",
+    "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js",
+    "@egret/engine/web/pointer": "./vendor/engine/dist/web/pointer.js",
+    "#egret-display": "./vendor/engine/dist/display.js",
+    "@egret/engine/display": "./vendor/engine/dist/web/display.js"
+  }
+}
+</script>
+</head><body>
+<main><canvas id="stage" tabindex="0" aria-label="航海世家 · House of Sails"></canvas>
+<div id="loading" role="status"><b>航 海 世 家</b><small> H O U S E   O F   S A I L S </small><progress value="8" max="100"></progress><span>正在展开海图 · Charting the coast</span></div>
+</main><script type="module" src="src/main.mjs"></script></body></html>

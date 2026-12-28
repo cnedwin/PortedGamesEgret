@@ -4,24 +4,25 @@
 
 引擎能力矩阵基准 · Matrix baseline [Egret Rebuild 7.6.0](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.6.0) ([`ebe0a198`](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
 
-29 款游戏共用一份[白鹭引擎 7.6.0 快照](shared/egret/README.md)。展示站按需加载共享模块，各游戏的入口、资源和存档保持独立。查看[逐款适配记录](docs/EGRET-7.6.md)和[能力矩阵](CAPABILITIES.md)。
+30 款游戏共用一份[白鹭引擎 7.6.0 快照](shared/egret/README.md)。展示站按需加载共享模块，各游戏的入口、资源和存档保持独立。查看[逐款适配记录](docs/EGRET-7.6.md)和[能力矩阵](CAPABILITIES.md)。
 
-All 29 games use one [Egret 7.6.0 snapshot](shared/egret/README.md). The gallery loads shared modules on demand. Each game keeps its own entry point, assets and saves. See the [per-game migration notes](docs/EGRET-7.6.md) and [capability matrix](CAPABILITIES.md).
+All 30 games use one [Egret 7.6.0 snapshot](shared/egret/README.md). The gallery loads shared modules on demand. Each game keeps its own entry point, assets and saves. See the [per-game migration notes](docs/EGRET-7.6.md) and [capability matrix](CAPABILITIES.md).
 
 [逐款查看 7.4 和 7.5 新能力的使用场景与实现 · Explore the 7.4 and 7.5 changes in each game](docs/EGRET-7.5.md)
 
 <!-- showcase-catalog:start -->
 <!-- Generated from showcase/games.js. Run npm run showcase:readme. -->
 
-直接在浏览器试玩 29 款白鹭游戏 Demo（13 款 2D，16 款 3D）。每个案例提供实拍截图和引擎能力说明。
+直接在浏览器试玩 30 款白鹭游戏 Demo（13 款 2D，17 款 3D）。每个案例提供实拍截图和引擎能力说明。
 
-Play 29 Egret demos in your browser (13 2D, 16 3D). Each case study includes gameplay screenshots and engine features.
+Play 30 Egret demos in your browser (13 2D, 17 3D). Each case study includes gameplay screenshots and engine features.
 
 <details>
-<summary>展开 29 款游戏索引 · Browse all 29 games</summary>
+<summary>展开 30 款游戏索引 · Browse all 30 games</summary>
 
 | 游戏 · Game | 类型 · Type | 试玩 · Play |
 | --- | --- | --- |
+| [航海世家 · House of Sails](https://cnedwin.github.io/PortedGamesEgret/#/tidewake) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Tidewake/) |
 | [钢铁狂潮：重装战区 · Ironclad Blitz](https://cnedwin.github.io/PortedGamesEgret/#/ironclad) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/IroncladBlitz/) |
 | [云上活字局 · Skybound Press](https://cnedwin.github.io/PortedGamesEgret/#/skybound) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/SkyboundPress/) |
 | [山海·夺天 · Shanhai — The Stolen Heavens](https://cnedwin.github.io/PortedGamesEgret/#/shanhai) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Shanhai/) |
@@ -55,6 +56,14 @@ Play 29 Egret demos in your browser (13 2D, 16 3D). Each case study includes gam
 </details>
 
 ## 游戏案例 · Game demos
+
+### 航海世家 · House of Sails
+
+泉州湾外，两盏引航灯同时亮起了白光。从八位船长中选一位，往来泉州、马六甲、长崎和会安。第一卷查清双灯疑案，第二卷登岛集齐四方潮印，迎战黑帆提督。
+
+Two beacons shine white off Quanzhou. Choose one of eight captains and trade with Melaka, Nagasaki and Hội An. In Book I, solve the mystery of the lights. In Book II, seek four island seals and face the admiral.
+
+[在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Tidewake/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/tidewake) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/tidewake) · [游戏指南 / Guide](Tidewake/README.md)
 
 ### 钢铁狂潮：重装战区 · Ironclad Blitz
 

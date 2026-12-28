@@ -1,0 +1,114 @@
+// Exercise the public keys and hit targets, without mutating the game or writing a fixture save.
+import { dirname, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ROOT, launch, identifyGpu, matchBaseline, openPage, report, serve, until } from '../../tools/lib/browser.mjs';
+
+const game = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const server = await serve();
+const checks = [];
+let page, browser;
+try {
+  browser = await launch({ nativeGpu: process.argv.includes('--gpu') });
+  console.log(await identifyGpu(browser));
+  page = await openPage(browser, server.url + relative(ROOT, game).replaceAll('\\', '/') + '/?lang=zh', {
+    width: 960,
+    height: 540,
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  const get = () => page.evaluate(() => window.tidewake.state);
+  const hit = async (id) => {
+    const b = (await get()).buttons.find((button) => button.id === id);
+    if (!b) throw Error('Missing button ' + id);
+    await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
+    await page.waitForTimeout(250);
+  };
+  await until(page, () => window.egretGame?.ready);
+  await page.waitForTimeout(650);
+  const shot = await matchBaseline(page, game, 'harbour');
+  checks.push([shot.passed || shot.written, 'Harbour baseline ' + (shot.share * 100).toFixed(2) + '%']);
+  await hit('fleets');
+  await hit('housePrev');
+  await hit('dispatches');
+  await hit('close');
+  checks.push([(await get()).page === 'fleets', 'Inspect fleets and return from dispatches']);
+  await hit('close');
+  await hit('journal');
+  await hit('records');
+  await hit('find15');
+  await hit('close');
+  await hit('times');
+  checks.push([
+    (await get()).buttons.filter((b) => b.id.startsWith('recordLeg')).length === 6,
+    'All six cargo routes are available',
+  ]);
+  await hit('close');
+  await hit('close');
+  await hit('portR');
+  await hit('rig');
+  await hit('clothNext');
+  await hit('tailor');
+  checks.push([(await get()).log.rig.fitted[0] === 1, 'Fitted new sail plan']);
+  await hit('close');
+  await hit('close');
+  await hit('portL');
+  await hit('buy0');
+  checks.push([(await get()).log.cargo[0] === 1, 'Bought local cargo']);
+  await hit('close');
+  await hit('logR');
+  await hit('assignR');
+  await hit('install');
+  const ship = (await get()).log.fleet[0];
+  checks.push([ship.staff[0] === 0 && ship.tier[0] === 1, 'Crew stationed and sail upgraded']);
+  await hit('close');
+  await hit('logL');
+  await hit('boardCrewR');
+  checks.push([(await get()).page === 'training', 'Crew training panel opens']);
+  await hit('backCrew');
+  await hit('close');
+  await hit('locale');
+  checks.push([(await get()).log.lang === 'en', 'Changed language']);
+  await hit('chart');
+  await hit('chooseCaptain');
+  await hit('leadNext');
+  await hit('close');
+  checks.push([(await get()).page === 'chart' && !(await get()).log.legacy.signed, 'Inspect free captain without signing']);
+  await hit('route2');
+  await hit('depart');
+  await until(page, () => window.tidewake.state.sea?.t > 0.1);
+  const { sea, raid } = await get();
+  checks.push([sea.ships[0].draft > 0 && sea.ships[0].sailId === 1, 'Sail and cargo on commissioned ship']);
+  checks.push([raid && sea.ships.find((ship) => ship.raider)?.name, 'Encountered charted pirate']);
+  await page.keyboard.press('r');
+  await page.keyboard.down('d');
+  await until(page, () => window.tidewake.state.sea.ships[0].yaw > 0.04);
+  await page.keyboard.up('d');
+  checks.push([(await get()).ammo === 'chain', 'Turned and loaded chain shot']);
+  await hit('pause');
+  const t = (await get()).sea.t;
+  await page.waitForTimeout(200);
+  checks.push([t === (await get()).sea.t, 'Pause stops ship simulation']);
+  await hit('return');
+  await page.reload();
+  await until(page, () => window.egretGame?.ready);
+  const fresh = await get();
+  checks.push([
+    fresh.page === 'home' &&
+      fresh.log.cargo[0] === 1 &&
+      fresh.log.fleet[0].tier[0] === 1 &&
+      fresh.log.rig.fitted[0] === 1 &&
+      !fresh.log.world.day,
+    'Port save survived a reload',
+  ]);
+  report('House of Sails', checks, page.problems);
+} finally {
+  try {
+    await page?.context().close();
+  } finally {
+    try {
+      await browser?.close();
+    } finally {
+      await server.close();
+    }
+  }
+}
