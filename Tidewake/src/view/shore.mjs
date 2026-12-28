@@ -16,6 +16,8 @@ import {
 import { groundHeight } from '../sim/shore.mjs';
 import { seaSky, noiseField } from './sea-sky.mjs';
 import { coastMaterials } from './sea-pigments.mjs';
+import { buildHarbourIcon } from './sea-coasts.mjs';
+import { foreignRegions, foreignWaters, harbours } from './world-harbours.mjs';
 import { loft } from './ship.mjs';
 import { tideSurface } from './tide.mjs';
 const { sin, cos, PI, hypot } = Math,
@@ -34,6 +36,10 @@ const palettes = [
   [0xbe8d65, 0xffe2b3, 0xb8b954, 0x277334, 0x9cce42, 0x5de2cc, 0xfff2dc, 0xa6dccc],
   [0x505365, 0xa69e8c, 0x778053, 0x294637, 0xceb042, 0x5096bc, 0xd3ebff, 0x96bad2],
   [0x73483d, 0xe2af76, 0x97903d, 0x327741, 0xd2b945, 0x41b4be, 0xffaa64, 0xffbb94],
+  ...foreignRegions.map(([stone, sand, , leaf, spring], i) => {
+    const [foam, , , haze, sun] = foreignWaters[i];
+    return [stone, sand, spring, leaf, spring, foam, sun, haze];
+  }),
 ];
 
 function draw(parent, b, mat, shadow = true) {
@@ -42,9 +48,351 @@ function draw(parent, b, mat, shadow = true) {
   return obj;
 }
 
+// Investigation props fit the 0.75 m collision disc. All local axes point
+// towards +Z (the approach camera). Batch into the strand's painted mesh.
+function artefact(b, glow, port, second, x, y, z, stone, sand) {
+  const pt = (u, v, w) => [x + u, y + v, z + w];
+  const box = (u, v, w, a, h, d, c) => b.block(pt(u, v, w), a, h, d, c);
+  const post = (u, v, w, r, h, c, end = r) => b.beam(pt(u, v, w), pt(u, v + h, w), r, c, end, 10, true);
+  const cross = (v, r, c, span = 0.5) => b.beam(pt(-span, v, 0), pt(span, v, 0), r, c, r, 8, true);
+  const coil = (v, c, r = 0.42) =>
+    b.path(
+      Array.from({ length: 17 }, (_, k) => pt(r * cos((k * PI) / 8), v, r * sin((k * PI) / 8))),
+      0.041,
+      c,
+    );
+  const base = () => {
+    box(0, 0.14, 0, 0.91, 0.42, 0.75, wood);
+    for (const u of [-0.34, 0.34]) box(u, 0.14, 0, 0.068, 0.44, 0.77, brass);
+    box(0, 0.39, 0, 0.99, 0.08, 0.79, bark);
+  };
+  const marker = (c) => {
+    post(0, -0.16, 0, 0.069, 1.77, bark);
+    b.sheet(6, 1, (u, v) => pt(0.62 * u, 1.18 + v * 0.38 - 0.1 * u, 0.1 * sin(u * 7)), c);
+  };
+  const chart = (c) => {
+    post(0, -0.15, 0, 0.078, 1.31, bark);
+    box(0, 0.95, 0, 1.04, 0.74, 0.12, bark);
+    box(0, 0.95, 0.067, 0.91, 0.6, 0.021, c);
+  };
+  const ticks = (c) => {
+    box(0, 0.68, 0, 0.33, 1.58, 0.19, c);
+    for (let i = 0; i < 11; i++) box(-0.05, 0.22 + i * 0.11, 0.101, i % 3 ? 0.1 : 0.23, 0.032, 0.02, i % 3 ? tar : carmine);
+  };
+  const copper = 0xc27742;
+  switch (port) {
+    case 4: // Manila · a broken hawser and the floodgate
+      if (second) {
+        for (const u of [-0.43, 0.43]) box(u, 0.51, 0, 0.21, 1.31, 0.5, stone);
+        for (let i = 0; i < 4; i++) box(0, 0.19 + i * 0.2, 0, 0.75, 0.19, 0.13, bark);
+        box(0, 1.17, 0, 1.16, 0.21, 0.53, sand);
+        post(0, 0.82, 0, 0.046, 0.67, iron);
+        cross(1.49, 0.043, brass, 0.23);
+      } else {
+        for (let k = 0; k < 5; k++) coil(0.08 + 0.085 * k, k % 2 ? brass : chalk);
+        for (let k = -1; k < 2; k++) b.beam(pt(0.42, 0.4, k * 0.08), pt(0.58, 0.09, k * 0.17), 0.031, chalk);
+      }
+      break;
+    case 5: // Makassar · drilled planks and swollen treenails
+      if (second) {
+        post(0, -0.08, 0, 0.41, 0.47, bark, 0.47);
+        post(0, 0.39, 0, 0.4, 0.02, seaGreen);
+        for (let i = -1; i < 2; i++) post(i * 0.22, 0.38, 0, 0.074, 0.47 + i * 0.08, sand);
+      } else
+        for (let i = 0; i < 5; i++) {
+          box(0, 0.09 + i * 0.128, 0, 1.16, 0.12, 0.52, i % 2 ? wood : bark);
+          for (const u of [-0.4, 0.4]) post(u, 0.15 + i * 0.128, 0, 0.057, 0.01, tar);
+        }
+      break;
+    case 6: // Kozhikode · counterpoise
+      if (second) {
+        base();
+        post(0, 0.43, 0, 0.31, 0.31, iron, 0.21);
+        post(0, 0.74, 0, 0.083, 0.17, brass);
+      } else {
+        post(0, -0.08, 0, 0.27, 0.31, bark, 0.13);
+        post(0, 0.23, 0, 0.049, 1.08, brass);
+        cross(1.21, 0.04, brass, 0.43);
+        for (const u of [-0.41, 0.41]) {
+          for (const w of [-0.18, 0.18]) b.beam(pt(u, 1.21, 0), pt(u, 0.65, w), 0.015, iron);
+          post(u, 0.58, 0, 0.12, 0.079, brass, 0.21);
+          b.oval(pt(u, 0.661, 0), 0.14, 0.086, 0.14, u < 0 ? tar : chalk);
+        }
+      }
+      break;
+    case 7: // Galle · cinnamon quills and the missing light
+      base();
+      if (second) {
+        post(0, 0.43, 0, 0.23, 0.48, brass, 0.14);
+        post(0, 0.91, 0, 0.049, 0.15, tar);
+        glow.oval(pt(0, 1.14, 0), 0.06, 0.12, 0.06, 0xffb54a);
+      } else
+        for (let k = 0; k < 9; k++) {
+          const u = ((k % 3) - 1) * 0.176,
+            v = 0.506 + Math.floor(k / 3) * 0.15;
+          b.beam(pt(u, v, -0.38), pt(u, v, 0.39), 0.082, k % 2 ? copper : wood, 0.078, 8, true);
+          b.oval(pt(u, v, 0.39), 0.046, 0.046, 0.009, tar);
+        }
+      break;
+    case 8: // Muscat · incense burner with paired assay tags
+      if (second) {
+        chart(seaGreen);
+        for (const u of [-0.19, 0.19]) {
+          b.oval(pt(u, 0.96, 0.11), 0.133, 0.179, 0.033, brass);
+          b.oval(pt(u, 0.99, 0.14), 0.036, 0.046, 0.017, tar);
+        }
+      } else {
+        post(0, -0.07, 0, 0.33, 0.62, copper, 0.16);
+        post(0, 0.55, 0, 0.2, 0.27, brass, 0.45);
+        post(0, 0.82, 0, 0.36, 0.02, tar);
+        for (let k = 0; k < 7; k++)
+          glow.oval(pt(0.23 * cos(k), 0.84, 0.23 * sin(k)), 0.07, 0.032, 0.049, k % 2 ? carmine : brass);
+      }
+      break;
+    case 9: // Aden · cut steps and the roof channel
+      if (second) {
+        box(0, 0.33, 0, 1.1, 0.7, 0.62, stone);
+        for (const w of [-0.29, 0.29]) box(0, 0.73, w, 1.09, 0.22, 0.13, sand);
+        b.oval(pt(-0.15, 0.71, 0), 0.31, 0.25, 0.19, bark);
+      } else
+        for (let k = 0; k < 4; k++)
+          box(0, k * 0.11 - 0.03, -0.315 + 0.21 * (3 - k), 0.93, 0.22 * (k + 1), 0.215, k % 2 ? sand : stone);
+      break;
+    case 10: // Kilwa · lime kiln and key stone
+      if (second) {
+        for (const u of [-0.43, 0.43]) box(u, 0.27, 0, 0.18, 0.73, 0.33, sand);
+        for (let k = 0; k < 9; k++) {
+          const a = (k * PI) / 8;
+          box(0.43 * cos(a), 0.67 + 0.38 * sin(a), 0, 0.19, 0.22, 0.35, k === 4 ? stone : sand);
+        }
+        b.oval(pt(0, 1.05, 0.18), 0.052, 0.052, 0.03, 0x2363ce);
+      } else {
+        post(0, -0.09, 0, 0.53, 1, stone, 0.35);
+        post(0, 0.91, 0, 0.38, 0.097, sand);
+        post(0, 1.01, 0, 0.27, 0.02, tar);
+        box(0, 0.24, 0.45, 0.34, 0.46, 0.08, tar);
+      }
+      break;
+    case 11: // Mozambique · chart and reef beacon
+      if (second) {
+        chart(chalk);
+        for (const sign of [-1, 1])
+          b.path(
+            [pt(-0.39, 0.79 + sign * 0.13, 0.1), pt(0, 0.99, 0.1), pt(0.36, 1.05 - sign * 0.16, 0.1)],
+            0.021,
+            sign === 1 ? carmine : seaGreen,
+          );
+      } else {
+        marker(carmine);
+        b.oval(pt(0, 0.28, 0), 0.42, 0.34, 0.42, chalk);
+        coil(0.28, carmine);
+      }
+      break;
+    case 12: // Cape Town · grape pannier and wind pennant
+      if (second) marker(0xef9b37);
+      else {
+        post(0, -0.09, 0, 0.35, 0.62, bark, 0.44);
+        coil(0.5, brass);
+        for (let k = 0; k < 24; k++)
+          b.oval(
+            pt(0.31 * cos(k * 2.4) * (1 - k / 25), 0.57 + k * 0.008, 0.31 * sin(k * 2.4) * (1 - k / 25)),
+            0.084,
+            0.081,
+            0.083,
+            k % 2 ? 0x642f57 : 0x99ad36,
+          );
+      }
+      break;
+    case 13: // Elmina · cast net and floats
+      if (second) {
+        for (let i = -1; i < 2; i++) b.oval(pt(i * 0.32, 0.2, 0.18 * sin(i)), 0.155, 0.23, 0.151, i ? wood : chalk);
+        cross(0.2, 0.029, bark);
+      } else {
+        for (const u of [-0.53, 0.53]) post(u, -0.08, 0, 0.057, 1.37, bark);
+        for (let k = 0; k <= 6; k++) {
+          const a = k / 6;
+          b.path([pt(-0.53, 0.46 + 0.77 * a, 0), pt(0, 0.14 + 0.79 * a, 0.13), pt(0.53, 0.46 + 0.77 * a, 0)], 0.02, chalk);
+          const h = Math.abs(a - 0.5) * 0.64;
+          b.beam(pt(a - 0.5, 0.14 + h, 0), pt(a - 0.5, 0.93 + h, 0), 0.017, brass);
+        }
+      }
+      break;
+    case 14: // Lisbon · engraved sundial and compass
+    case 27: // Papeete · rising stars and a scallop
+      if (port === 27 && second) {
+        base();
+        for (let k = -4; k <= 4; k++)
+          b.beam(
+            pt(0, 0.46, 0.17),
+            pt(0.42 * sin(k * 0.31), 0.46 + 0.61 * cos(k * 0.31), 0),
+            0.043,
+            k % 2 ? chalk : 0xe89e7d,
+            0.082,
+            7,
+            true,
+          );
+      } else {
+        post(0, -0.07, 0, 0.37, 0.63, stone, 0.24);
+        post(0, 0.56, 0, 0.51, 0.12, brass);
+        post(0, 0.68, 0, 0.46, 0.021, port === 27 ? 0x142e52 : chalk);
+        for (let k = 0; k < 12; k++)
+          if (port !== 27 || k !== 6)
+            b.oval(
+              pt(0.39 * sin((k * PI) / 6), 0.714, 0.39 * cos((k * PI) / 6)),
+              0.035,
+              0.022,
+              0.038,
+              port === 27 ? chalk : iron,
+            );
+        if (port === 14)
+          b.beam(pt(0, 0.72, 0), pt(0.14, second ? 0.73 : 1.23, -0.29), 0.065, second ? carmine : brass, 0.01, 6, true);
+      }
+      break;
+    case 15: // Amsterdam · bridge gauge and pile
+    case 23: // Callao · seabird on the tide staff
+      if ((port === 23) === second) ticks(chalk);
+      else {
+        post(0, -0.13, 0, 0.22, 0.86, bark);
+        post(0, 0.63, 0, 0.23, 0.12, iron);
+        if (port === 23) {
+          b.oval(pt(0, 0.94, 0), 0.35, 0.18, 0.17, chalk);
+          b.oval(pt(0.23, 1.13, 0), 0.139, 0.142, 0.13, chalk);
+          b.beam(pt(0.32, 1.13, 0), pt(0.59, 1.1, 0), 0.067, brass, 0.011, 5, true);
+          b.oval(pt(0.26, 1.16, 0.117), 0.024, 0.024, 0.02, tar);
+          for (const w of [-0.135, 0.135]) b.oval(pt(-0.14, 0.95, w), 0.27, 0.094, 0.06, iron);
+        }
+      }
+      break;
+    case 16: // Marseille · oil jar and soap mould
+      if (second) {
+        b.oval(pt(0, 0.46, 0), 0.37, 0.51, 0.37, copper, 12, 7);
+        post(0, 0.87, 0, 0.17, 0.27, wood);
+        post(0, 1.14, 0, 0.2, 0.077, brass);
+        for (const u of [-1, 1]) b.path([pt(u * 0.15, 1.01, 0), pt(u * 0.42, 0.95, 0), pt(u * 0.33, 0.61, 0)], 0.05, wood);
+      } else {
+        base();
+        for (let k = 0; k < 6; k++)
+          box(((k % 3) - 1) * 0.292, 0.54, Math.floor(k / 3) * 0.34 - 0.17, 0.256, 0.21, 0.284, k % 2 ? chalk : 0x9fba70);
+      }
+      break;
+    case 17: // Alexandria · stone anchor with a rope eye
+      if (second) {
+        for (let k = 0; k < 4; k++) coil(0.13 + k * 0.077, k % 2 ? sand : wood, 0.29);
+        b.path([pt(-0.57, 0.19, 0.19), pt(0, 0.42, 0), pt(0.56, 0.08, 0.3)], 0.068, chalk);
+      } else {
+        post(0, -0.06, 0, 0.493, 0.93, stone, 0.26);
+        b.oval(pt(0, 0.67, 0.31), 0.095, 0.107, 0.034, tar);
+        b.path([pt(0, 0.67, 0.31), pt(0, 0.38, 0.45), pt(0.36, 0.086, 0.49)], 0.039, brass);
+      }
+      break;
+    case 18: // Havana · ship frame and copper nails
+      if (second) {
+        base();
+        for (let k = -1; k < 2; k++) {
+          const h = 0.61 + 0.12 * k;
+          post(k * 0.25, 0.43, 0, 0.052, h, copper);
+          post(k * 0.25, h + 0.43, 0, 0.095, 0.066, brass);
+        }
+      } else
+        for (const w of [-0.23, 0.23])
+          b.path(
+            [pt(-0.51, 1.3, w), pt(-0.39, 0.49, w), pt(0, 0.11, w), pt(0.39, 0.49, w), pt(0.51, 1.3, w)],
+            0.095,
+            bark,
+            6,
+          );
+      break;
+    case 19: // Cartagena · wave-stamped masonry
+      if (second) {
+        post(0, -0.07, 0, 0.36, 0.74, stone);
+        box(0, 0.74, 0, 0.59, 0.37, 0.41, sand);
+      } else
+        for (let k = 0; k < 4; k++)
+          for (const u of [-0.27, 0.27]) box(u, 0.086 + k * 0.25, 0, 0.522, 0.236, 0.49, k % 2 ? stone : sand);
+      b.path([pt(-0.22, 0.71, 0.26), pt(-0.05, 0.81, 0.26), pt(0.09, 0.68, 0.26), pt(0.23, 0.77, 0.26)], 0.027, seaGreen);
+      break;
+    case 20: // Salvador · laced drum and beaters
+      if (second) {
+        base();
+        for (const u of [-1, 1]) {
+          b.beam(pt(-u * 0.32, 0.48, 0.16), pt(u * 0.29, 0.91, -0.11), 0.04, wood);
+          b.oval(pt(u * 0.29, 0.91, -0.11), 0.09, 0.094, 0.095, chalk);
+        }
+      } else {
+        post(0, -0.09, 0, 0.28, 0.95, wood, 0.421);
+        post(0, 0.86, 0, 0.43, 0.094, chalk);
+        for (let k = 0; k < 12; k++)
+          b.beam(
+            pt(0.31 * sin((k * PI) / 6), 0.09, 0.31 * cos((k * PI) / 6)),
+            pt(0.443 * sin(((k + 0.5) * PI) / 6), 0.86, 0.443 * cos(((k + 0.5) * PI) / 6)),
+            0.018,
+            brass,
+          );
+      }
+      break;
+    case 21: // Montevideo · hides and branding iron
+      if (second) {
+        base();
+        post(0, 0.43, 0, 0.046, 0.77, iron);
+        b.path([pt(-0.22, 1, 0), pt(0, 1.29, 0), pt(0.22, 1, 0), pt(-0.22, 1, 0)], 0.037, iron);
+      } else
+        for (const u of [-0.24, 0.24]) {
+          b.beam(pt(u, 0.21, -0.47), pt(u, 0.21, 0.47), 0.219, u < 0 ? copper : bark, 0.217, 10, true);
+          b.oval(pt(u, 0.21, 0.48), 0.08, 0.08, 0.02, tar);
+        }
+      break;
+    case 22: // Valparaíso · cable and bell
+      if (second) {
+        for (const u of [-0.4, 0.4]) post(u, -0.07, 0, 0.06, 1.52, bark);
+        cross(1.41, 0.082, wood);
+        post(0, 0.74, 0, 0.32, 0.63, brass, 0.116);
+        b.oval(pt(0, 0.685, 0), 0.091, 0.099, 0.089, iron);
+      } else {
+        post(0, -0.08, 0, 0.51, 0.23, bark);
+        for (let k = 0; k < 7; k++) coil(0.19 + k * 0.074, k % 2 ? iron : stone);
+        post(0, 0.683, 0, 0.51, 0.103, wood);
+      }
+      break;
+    case 24: // Acapulco · cochineal bath and skein
+      if (second) {
+        base();
+        for (const v of [0.43, 1.04]) post(0, v, 0, 0.41, 0.077, bark);
+        for (let k = 0; k < 7; k++) coil(0.54 + k * 0.075, k % 2 ? carmine : 0x9f213e, 0.29);
+      } else {
+        post(0, -0.08, 0, 0.38, 0.83, bark, 0.51);
+        post(0, 0.75, 0, 0.45, 0.019, 0xa51237);
+        b.beam(pt(-0.3, 0.76, 0), pt(0.32, 1.29, -0.16), 0.045, wood);
+      }
+      break;
+    case 25: // Honolulu · tuff and driftwood
+      if (second) {
+        marker(seaGreen);
+        post(0, 0.11, 0, 0.201, 0.27, carmine);
+      } else {
+        post(0, -0.09, 0, 0.53, 0.88, stone, 0.29);
+        for (let k = 0; k < 4; k++) b.oval(pt(0.16 * cos(k * 2), 0.79, 0.15 * sin(k * 2)), 0.053, 0.02, 0.044, tar);
+        b.beam(pt(-0.36, 0.67, 0.25), pt(0.41, 0.91, 0.17), 0.062, bark, 0.038, 6);
+      }
+      break;
+    case 26: // Sydney · bollard and sheave
+      if (second) {
+        base();
+        b.beam(pt(0, 0.89, -0.21), pt(0, 0.89, 0.21), 0.369, bark, 0.37, 16, true);
+        b.beam(pt(0, 0.89, -0.26), pt(0, 0.89, 0.26), 0.092, brass, 0.092, 8, true);
+      } else {
+        post(0, -0.08, 0, 0.23, 0.87, iron);
+        post(0, 0.79, 0, 0.36, 0.13, iron);
+        for (let k = 0; k < 3; k++) coil(0.37 + k * 0.079, sand, 0.261);
+      }
+      break;
+  }
+}
+
 function buildIsland(scene, s, paint, glow) {
   const { port, sites } = s;
   const [stone, sand, floor, leaf, spring] = palettes[port];
+  const profile = harbours[port - 4];
+  const arid = port === 8 || port === 9 || port === 23;
   const height = (x, z) => groundHeight(s, x, z);
   const mats = coastMaterials();
   const strand = loft(),
@@ -82,7 +430,8 @@ function buildIsland(scene, s, paint, glow) {
       const trail = pathGap(x, z);
       const green = trail > 0.83 + n * 0.52 && y > 0.43 && edge < 0.93;
       const tone = y < -0.45 ? 0x768e76 : green ? (n + coarse * 0.6 < 0.47 ? leaf : floor) : y < 0.38 ? 0xccaa7c : sand;
-      const ao = Math.min(1, ...sites.map((pt) => 0.39 + 0.45 * hypot(x - pt.x, z - pt.z)));
+      let ao = 1;
+      for (const pt of sites) ao = Math.min(ao, 0.39 + 0.45 * hypot(x - pt.x, z - pt.z));
       const k = ao * (0.46 + 0.24 * n + 0.49 * coarse) * (0.74 + 0.26 * Math.min(1, Math.abs(y - 0.16) * 1.65));
       return [x, y + (n - 0.5) * 0.047, z, k, tone, [x * 0.36, z * 0.36]];
     },
@@ -186,12 +535,25 @@ function buildIsland(scene, s, paint, glow) {
       );
   }
   function tree(x, y, z, h) {
-    if (port === 1) {
+    if (port === 1 || profile?.[2] === 1) {
       palm(x, y, z, h);
       return;
     }
     const dx = rand() - 0.5;
-    if (port === 3)
+    if (profile?.[2] === 2) {
+      // Broken crowns of wind-shaped pines on exposed headlands.
+      const fork = [x + dx, y + h * 0.63, z];
+      props.beam([x, y, z], fork, 0.21, bark, 0.11, 7);
+      for (let i = 0; i < 7; i++) {
+        const a = i * 2.4,
+          r = 0.37 + rand();
+        const tip = [x + dx * 2 + r * sin(a), y + h * (0.7 + rand() * 0.26), z + r * cos(a)];
+        props.beam(fork, tip, 0.08, bark, 0.022, 5);
+        props.oval(tip, 1.12, 0.46, 0.81, i % 3 ? leaf : spring, 7, 4);
+      }
+      return;
+    }
+    if (port === 3 || profile?.[2] === 3)
       for (let i = 0; i < 8; i++) {
         const a = (i * tau) / 8;
         const middle = [x + 0.58 * sin(a), y + 1.26, z + 0.58 * cos(a)];
@@ -227,16 +589,20 @@ function buildIsland(scene, s, paint, glow) {
     const x = sin(a) * r * 10.3,
       z = -cos(a) * r * 11.55;
     if (Math.abs(x) < 5.6 && z < 0) continue;
-    const h = port === 2 ? 3.5 + rand() * 4 : 2.21 + rand() * 1.26;
+    const h = port === 2 ? 3.5 + rand() * 4 : 2.21 + rand() * 1.26 * (profile?.[1] ?? 1);
     bluff(x, -1.85, z, port === 2 ? 1.36 : 1.35 + rand() * 0.46, h);
-    if (i % 2 === 0 || port === 1) tree(x, h - 2.08, z, 2.6 + rand() * 2.1);
+    if (arid ? port !== 23 && i % 6 === 0 : i % 2 === 0 || port === 1) tree(x, h - 2.08, z, 2.6 + rand() * 2.1);
   }
+  // Leave a clear skyline behind the port landmark. Low estuaries need a
+  // much lower horizon than volcanic headlands.
+  const relief = Math.min(1, profile?.[1] ?? 1);
   for (let i = 0; i < 34; i++) {
     const a = (i / 33 - 0.5) * 3.85,
       r = 25 + rand() * 32;
     const x = r * sin(a),
       z = -r * cos(a);
-    bluff(x, -4, z, 3 + rand() * 5, 3.6 + rand() * 8.8, i % 2 ? 0x526868 : stone, port === 2 ? 6 : 10);
+    if (profile && Math.abs(a) < 0.56) continue;
+    bluff(x, -4, z, 3 + rand() * 5, 3.6 + rand() * 8.8 * relief, i % 2 ? 0x526868 : stone, port === 2 ? 6 : 10);
   }
   // Close the last stretch of the horizon behind the individual cliffs.
   // Without this breakwater, a raised shore sees beneath the sky probe.
@@ -245,7 +611,7 @@ function buildIsland(scene, s, paint, glow) {
     3,
     (u, v) => {
       const x = (u - 0.5) * 170;
-      const ridge = 6.2 + 5 * noise(x * 0.106, port) + 7 * noise(x * 0.04, 1.4 + port);
+      const ridge = 6.2 + relief * 5 * noise(x * 0.106, port) + relief * 7 * noise(x * 0.04, 1.4 + port);
       return [x, -3 + v * ridge, -52 - 4 * v, 1, 0x53727b, [u * 20, v]];
     },
     stone,
@@ -256,6 +622,7 @@ function buildIsland(scene, s, paint, glow) {
     const y = height(x, z),
       gap = pathGap(x, z);
     if (y < 0.44 || gap < 0.92 || hypot(x / 10, z / 11) > 0.93) continue;
+    if (arid && i % 3 !== 0) continue;
     if (i % 6 === 0) {
       const r = 0.047 + rand() * 0.19;
       bluff(x, y - 0.13, z, r, r * 1.47, rand() > 0.4 ? stone : sand, 5);
@@ -371,6 +738,16 @@ function buildIsland(scene, s, paint, glow) {
         props.beam(base, end, 0.08, i % 2 ? 0xf29460 : 0xe86463, 0.035, 5, true);
       }
     }
+  } else if (profile) {
+    // The same landmark and atlas as the approach from the sea, without the
+    // rest of the town. The quay is well beyond the northern walking limit.
+    const icon = scene.addChild(buildHarbourIcon(port, mats.quay));
+    icon.setPosition(0, 0.86, -18);
+    props.block([0, -0.34, -18], 12.5, 2.36, 6.6, stone);
+    props.block([0, 0.76, -18], 12.72, 0.2, 6.82, sand);
+    for (let i = -6; i <= 6; i++) {
+      bluff(i, -1.2, -14.7 + rand() * 0.31, 0.63 + rand() * 0.34, 1.37 + rand() * 0.48);
+    }
   } else {
     for (let i = 0; i < 9; i++) lantern(i * 1.78 - 7, -1, -12.2 - sin(i), 2.5 + 0.45 * sin(i));
   }
@@ -388,6 +765,8 @@ function buildIsland(scene, s, paint, glow) {
       }
       props.block([x, y + 0.45, z + 0.393], 0.21, 0.21, 0.056, brass);
       props.oval([x, y + 0.46, z + 0.428], 0.04, 0.056, 0.02, tar);
+    } else if (profile) {
+      artefact(props, lamps, port, j === 1, x, y, z, stone, sand);
     } else if (port === 0 && j === 0) {
       lantern(x, y, z, 1.28);
     } else if (port === 1 && j === 0) {
@@ -446,7 +825,7 @@ function buildIsland(scene, s, paint, glow) {
   draw(scene, props, paint);
   if (lamps.positions.length) draw(scene, lamps, glow, false);
   if (roofs.positions.length) draw(scene, roofs, mats.quay);
-  else {
+  else if (!profile) {
     for (const k of ['map', 'normalMap', 'metallicRoughnessMap']) mats.quay[k]?.dispose();
     mats.quay.dispose();
   }
@@ -666,8 +1045,9 @@ export function createShoreView(scene, s) {
     reflectionSize: 0,
   });
   water.material.setColor(foam);
-  setColor3D(water.material.attenuationColor, 0x154263);
-  water.material.attenuationDistance = 4.4;
+  const waters = foreignWaters[s.port - 4];
+  setColor3D(water.material.attenuationColor, waters?.[1] ?? 0x154263);
+  water.material.attenuationDistance = waters ? waters[2] * 0.55 : 4.4;
   const tide = tideSurface(water);
   scene.addChild(water);
   const paint = createStandardMaterial3D({ side: 'double', vertexColors: true, roughness: 0.77, metallic: 0.03 });

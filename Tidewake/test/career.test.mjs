@@ -96,14 +96,14 @@ for (const pact of [0, 1, 2]) {
       }
       // Cover the price floor, pressure cap, every port, and all nine days
       // of the tide cycle. Selling carried goods first is also a round trip.
-      for (let p = 0; p < 4; p++)
-        for (let g = 0; g < 4; g++) {
+      for (let p = 0; p < c.cargo.length; p++)
+        for (let g = 0; g < c.cargo.length; g++) {
           c.port = p;
           for (let day = 0; day < 9; day++)
             for (let pressure = -14; pressure <= 14; pressure++) {
               c.day = day;
               for (const sellFirst of [false, true]) {
-                c.pressure[4 * p + g] = pressure;
+                c.pressure[c.cargo.length * p + g] = pressure;
                 c.gold = 500;
                 c.cargo[g] = Number(sellFirst);
                 const q = quote(c, p, g, sellFirst);
@@ -159,7 +159,7 @@ test('only the first survey of a landmark awards the discovery premium', () => {
   assert.equal(repeat.first, false);
   assert.equal(first.purse - repeat.purse, 48);
   assert.equal(repeat.purse, 55 + 50 + 20);
-  assert.deepEqual(c.found, [false, false, true, false]);
+  assert.deepEqual(c.found, [false, false, true, false, ...Array(24).fill(false)]);
 });
 
 test('recruitment, station eligibility, transfer, and withdrawal keep a single posting', () => {

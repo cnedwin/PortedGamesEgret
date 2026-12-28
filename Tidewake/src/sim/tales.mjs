@@ -314,7 +314,9 @@ function encounter(c, o) {
   return { kind: 'port', id: [4, 6, 2, 5, 7, 0, 1, 3][o.event] };
 }
 
+import { localLetter } from './overseas.mjs';
 export function letter(c, o, lang = c.lang) {
+  if (o.dest >= 4) return localLetter({ ...c, lang }, o);
   const { id, kind } = encounter(c, o),
     L = local(lang),
     j = jobs[id],
@@ -372,7 +374,7 @@ export function letter(c, o, lang = c.lang) {
 }
 
 export function resolveStory(c, o, pick) {
-  if (o.paid || o.dest === c.port || (pick !== 0 && pick !== 1)) return '';
+  if (o.dest >= 4 || o.paid || o.dest === c.port || (pick !== 0 && pick !== 1)) return '';
   const { id, kind } = encounter(c, o),
     L = local(c.lang),
     t = c.tales;

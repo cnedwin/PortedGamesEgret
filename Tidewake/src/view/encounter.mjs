@@ -1,3 +1,4 @@
+import { findModel } from '../sim/discoveries.mjs';
 // Only the lookout can see these short-lived sights. No rigid bodies or
 // navigation targets are added to the voyage.
 import { Mesh3D, Object3D, createLambertMaterial3D, createUnlitMaterial3D } from '@egret/engine/world3d';
@@ -200,7 +201,7 @@ export function createEncounter(parent, water) {
     start = 0,
     selected = -1;
   return (v, camera, t, survey) => {
-    const id = v?.spotted;
+    const id = findModel(v?.spotted);
     if (!Number.isInteger(id) || id < 0 || id > 15) {
       group.visible = false;
       last = -1;

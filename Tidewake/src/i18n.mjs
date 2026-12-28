@@ -107,6 +107,18 @@ const en = {
     'Both lights are burning. Chart the remaining coasts.',
   ],
 };
+import { culture } from './sim/cultures.mjs';
+for (const [w, lang] of [
+  [zh, 'zh'],
+  [en, 'en'],
+])
+  for (let i = 4; i < 28; i++) {
+    const t = culture(i, lang);
+    w.ports.push(t.port);
+    w.goods.push(t.goods);
+    w.wonders.push(t.wonder);
+    w.names.push(t.name);
+  }
 export function words(lang) {
   return lang === 'zh' ? zh : en;
 }

@@ -1,5 +1,5 @@
 import { createEncounter } from './encounter.mjs';
-import { Mesh3D, Object3D, createUnlitMaterial3D } from '@egret/engine/world3d';
+import { Mesh3D, Object3D, createUnlitMaterial3D, disposeSubtree3D } from '@egret/engine/world3d';
 import { createShip, loft } from './ship.mjs';
 import { createSea } from './sea.mjs';
 import { aim } from '../sim/naval.mjs';
@@ -141,10 +141,10 @@ function lens() {
 function flotilla(root, water) {
   const pool = new Map();
   let last;
-  function make(s) {
-    const ship = createShip(s.kind, s.enemy);
+  function make(s, livery) {
+    const ship = createShip(s.kind, s.enemy, livery);
     root.addChild(ship.node);
-    return { ...ship, state: {}, pitch: 0, roll: 0, bob: 0, sunk: 0 };
+    return { ...ship, livery, state: {}, pitch: 0, roll: 0, bob: 0, sunk: 0 };
   }
   return (t, dt, v, harbor, reduced) => {
     for (const list of pool.values()) for (const ship of list) ship.used = false;
@@ -152,10 +152,18 @@ function flotilla(root, water) {
       const key = s.kind + (s.enemy ? ' pirate' : ' fleet');
       let list = pool.get(key);
       if (!list) pool.set(key, (list = []));
-      let boat = list.find((item) => !item.used);
+      // Keep one slot per simultaneous hull, never one pool per port.
+      // Materials (yard, sail dyes, flags and fittings) are shared globally.
+      const livery = s.livery ?? -1;
+      let boat = list.find((item) => !item.used && item.livery === livery);
       if (!boat) {
-        boat = make(s);
-        list.push(boat);
+        const previous = list.findIndex((item) => !item.used);
+        if (previous >= 0) {
+          const { node } = list[previous];
+          disposeSubtree3D(node, { keep: node.children.map((child) => child.material) });
+        }
+        boat = make(s, livery);
+        list[previous < 0 ? list.length : previous] = boat;
       }
       boat.used = true;
       if (last !== v || s.hp > 0) boat.sunk = 0;
@@ -511,7 +519,7 @@ export function createOcean(scene) {
   function update(t, dt, v, harbor, portIndex, camera, renderer, options = {}) {
     const { ammo = 'solid', survey = null, reduced = false } = options;
     const tick = reduced ? 0 : t;
-    sea.update(tick, v, harbor, portIndex);
+    sea.update(tick, v, harbor, portIndex, camera.aspect);
     boats(tick, dt, v, harbor, reduced);
     const combat = cameraRig(camera, dt, tick, v, harbor, options);
     lead(v.ships[v.active], !harbor && (combat || v.ships.length > 1));

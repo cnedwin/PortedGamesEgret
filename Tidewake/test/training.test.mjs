@@ -65,7 +65,7 @@ test('only idle recruits can leave, even across transfers, moorings, cancellatio
   const bad = { id: 4, rank: 0, used: true, silver: 22, trust: 1 };
   const trip = { ...offer(run, run.port, 0), talent: bad };
   refused(run, () => settle(run, trip, 0));
-  refused(run, () => settle(run, offer(run, 4, 1), 0));
+  refused(run, () => settle(run, offer(run, 28, 1), 0));
   assert.equal(arrive(run, 1, { talent: bad }).purse, 80);
   assert.equal(run.training.away, -1);
   assert.equal(run.xp[4], 1);
@@ -256,7 +256,7 @@ test('versions 1–4 retain experience and stations, and only existing replies g
     const first = open(),
       c = first.data;
     assert.equal(first.loadedVersion, version);
-    assert.equal(JSON.parse(storage.getItem(key)).version, 5);
+    assert.equal(JSON.parse(storage.getItem(key)).version, 6);
     assert.deepEqual(c.xp, old.xp);
     assert.deepEqual(c.fleet, old.fleet);
     assert.deepEqual(c.training, { ...newLog().training, relic: version >= 2 ? keep : Array(8).fill(false) });
@@ -273,7 +273,7 @@ test('versions 1–4 retain experience and stations, and only existing replies g
       }
       assert.ok(first.save());
       const next = open();
-      assert.equal(next.loadedVersion, 5);
+      assert.equal(next.loadedVersion, 6);
       assert.equal(next.data.training.rank[1], 3);
       assert.equal(next.data.training.relic[1], false);
       assert.ok(other.import(next.export()));
@@ -283,7 +283,7 @@ test('versions 1–4 retain experience and stations, and only existing replies g
   }
 });
 
-test('invalid version 5 training data cannot replace the last valid save', () => {
+test('invalid version 6 training data cannot replace the last valid save', () => {
   const storage = createMemorySaveStorage(),
     store = openSave(storage),
     c = store.data;

@@ -4,7 +4,8 @@ import { hullStats } from './naval.mjs';
 
 // Game tonnes per lot, in the same order as the market. One slot can always
 // take the heaviest lot, so the existing capacity check still protects the load line.
-export const cargoWeights = [0.5, 0.25, 0.8, 0.35];
+import { weights, rigFactor } from './overseas.mjs';
+export const cargoWeights = weights;
 const slotWeight = Math.max(...cargoWeights);
 export const sails = [
   {
@@ -97,7 +98,7 @@ export function speedReport(c, hullIndex, sailId = c.rig.fitted[hullIndex]) {
   const canvas = v.deck === 0 ? 1.12 * (1 + 0.035 * (power(c, i, 0) - 1)) : 1;
   const drag = (m) => fittingDrag[m] * (1 + 0.2 * v.tier[m]);
   const equipment = drag(v.deck) + drag(v.room);
-  const outfitted = base * canvas * (1 - equipment);
+  const outfitted = base * canvas * (1 - equipment) * rigFactor(c, i);
   const slots = tonnage[i] + (v.room === 4 ? 2 * power(c, i, 4) : 0);
   const share = c.line.includes(i) ? slots / capacity(c) : 0;
   const weight = share * c.cargo.reduce((sum, n, g) => sum + n * cargoWeights[g], 0);

@@ -1,6 +1,7 @@
 import { fraction } from './passage.mjs';
 
-// Six records, each shared by the outward and return legs. Steering back
+import { count } from './overseas.mjs';
+// Keep the original six records first, each shared by the outward and return legs. Steering back
 // through a gust or transferring the helm cannot earn a second burst.
 export const legs = [
   [0, 1],
@@ -10,11 +11,13 @@ export const legs = [
   [1, 3],
   [2, 3],
 ];
-export const freshTimes = () => legs.map(() => ({ best: 0, stars: 0 }));
+export const allLegs = legs.slice();
+for (let to = 4; to < count; to++) for (let from = 0; from < to; from++) allLegs.push([from, to]);
+export const freshTimes = () => allLegs.map(() => ({ best: 0, stars: 0 }));
 export function validTimes(times) {
   return (
     Array.isArray(times) &&
-    times.length === legs.length &&
+    times.length === allLegs.length &&
     Array.from(times).every(
       (x) =>
         x &&
@@ -28,7 +31,7 @@ export function validTimes(times) {
   );
 }
 export function legNumber(from, to) {
-  return legs.findIndex(([a, b]) => a === Math.min(from, to) && b === Math.max(from, to));
+  return allLegs.findIndex(([a, b]) => a === Math.min(from, to) && b === Math.max(from, to));
 }
 export function race(c, o) {
   return { leg: legNumber(c.port, o.dest), freight: c.cargo[c.port] > 0, last: 0, hits: 0, burstUntil: 0, elapsed: 0 };

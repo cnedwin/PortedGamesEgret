@@ -27,6 +27,30 @@ try {
   await page.waitForTimeout(650);
   const shot = await matchBaseline(page, game, 'harbour');
   checks.push([shot.passed || shot.written, 'Harbour baseline ' + (shot.share * 100).toFixed(2) + '%']);
+  await hit('globe');
+  const panels = (await get()).buttons;
+  checks.push([
+    panels.filter((b) => b.id.startsWith('area')).length === 12 &&
+      panels.filter((b) => b.id.startsWith('homePort')).length === 4,
+    'Select 12 overseas pairs or four original ports',
+  ]);
+  await hit('area10');
+  await hit('port25');
+  await hit('plot');
+  await hit('route2');
+  await hit('depart');
+  const crossing = await get();
+  checks.push([
+    crossing.sea?.plan?.path?.via.at(-1) === 25 && crossing.sea.ships.some((s) => s.raider && s.livery === 10),
+    'Pacific voyage and regional raider',
+  ]);
+  await hit('course');
+  await hit('resumeCourse');
+  await hit('pause');
+  await hit('return');
+  await hit('globe');
+  await hit('homePort1');
+  await hit('close');
   await hit('fleets');
   await hit('housePrev');
   await hit('dispatches');
@@ -36,11 +60,16 @@ try {
   await hit('journal');
   await hit('records');
   await hit('find15');
+  await hit('foliosPrev');
+  await hit('find81');
+  checks.push([(await get()).log.discoveries.found.length === 82, 'Last folio opens']);
   await hit('close');
   await hit('times');
+  await hit('racePrev');
+  checks.push([(await get()).log.times.length === 378, 'Every port pair has a race slot']);
   checks.push([
     (await get()).buttons.filter((b) => b.id.startsWith('recordLeg')).length === 6,
-    'All six cargo routes are available',
+    'Six cargo records per page',
   ]);
   await hit('close');
   await hit('close');

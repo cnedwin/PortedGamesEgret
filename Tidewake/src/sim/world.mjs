@@ -1,6 +1,8 @@
 // Off-screen traffic shares the player's routes and clock. Only receipts on
 // arrival commit a world. Everything needed to resume a day lives in this log.
-import { ports, route, locate } from './routes.mjs';
+import { count, prices as base, premium, regionOf } from './overseas.mjs';
+import { culture } from './cultures.mjs';
+import { ports, route, locate, neighbors } from './routes.mjs';
 import { makePassage } from './passage.mjs';
 import { words } from '../i18n.mjs';
 
@@ -19,12 +21,12 @@ const patrols = [
   ['雾鳗众', 'Mist Eels', 3, 0, 0.1, 0.26],
   ['断桅盟', 'Broken Masts', 1, 3, 0.1, 0.27],
 ];
+for (let p = 4; p < count; p += 2) patrols.push([culture(p).pirate, culture(p, 'en').pirate, p, p + 1, 0.12, 0.3]);
 export const shipyardCosts = Object.freeze([0, 240, 310, 490, 640, 740, 970]);
 const berth = [0, -1, -1, 2, 1, 3, 0],
   requirements = [0, 1, 1, 2, 2, 2, 3],
   favour = [0, 1, 1, 2, 3, 3, 4];
-const tonnage = [4, 5, 11, 7, 6, 4, 14],
-  base = [29, 24, 38, 32];
+const tonnage = [4, 5, 11, 7, 6, 4, 14];
 const force = [10, 14, 12, 19, 24, 22, 21];
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const matrix = () => names.map(() => names.map(() => 0));
@@ -43,7 +45,10 @@ export function stance(n) {
 export function position(f) {
   return locate(route(f.port, f.to), f.progress);
 }
-const distanceLevel = (f) => Math.min(6, Math.floor(distanceNM(ports[0], position(f)) / 255));
+const distanceLevel = (f) =>
+  f.id < 3
+    ? Math.min(6, Math.floor(distanceNM(ports[0], position(f)) / 255))
+    : Math.min(6, 2 + Math.floor(distanceNM(ports[0], position(f)) / 1700));
 export function strength(f) {
   if (f.pirate) return 8 + distanceLevel(f) * 7;
   return Math.max(1, f.line.reduce((n, id) => n + force[id], 0) + f.level * 3 - f.damage);
@@ -65,9 +70,9 @@ export function freshWorld() {
     gold: 165,
     owned: [0],
     line: [0],
-    cargo: [0, 0, 0, 0],
-    yards: [1, 1, 1, 1],
-    reputation: [1, 0, 0, 0],
+    cargo: Array(count).fill(0),
+    yards: Array(count).fill(1),
+    reputation: [1, ...Array(count - 1).fill(0)],
     level: 0,
     visits: 0,
     affinity: 0,
@@ -88,7 +93,7 @@ export function freshWorld() {
     pirates,
     news: [],
     relations: matrix(),
-    pressure: Array(16).fill(0),
+    pressure: Array(count * count).fill(0),
     meetings: matrix(),
   };
 }
@@ -111,8 +116,8 @@ function validFleet(f, i) {
     f.zh === names[i][0] &&
     f.en === names[i][1] &&
     f.pirate === false &&
-    int(f.port, 3) &&
-    int(f.to, 3) &&
+    int(f.port, count - 1) &&
+    int(f.to, count - 1) &&
     proportion(f.progress) &&
     (f.to !== f.port || f.progress === 0) &&
     int(f.gold) &&
@@ -120,10 +125,10 @@ function validFleet(f, i) {
     f.owned.includes(0) &&
     uniqueShips(f.line, 3) &&
     f.line.every((h) => f.owned.includes(h)) &&
-    validList(f.cargo, 4, (k) => int(k, 40)) &&
+    validList(f.cargo, count, (k) => int(k, 40)) &&
     occupied(f) <= fleetCapacity(f) &&
-    validList(f.yards, 4, (k) => int(k, 3, 1)) &&
-    validList(f.reputation, 4, (k) => int(k)) &&
+    validList(f.yards, count, (k) => int(k, 3, 1)) &&
+    validList(f.reputation, count, (k) => int(k)) &&
     int(f.level, 6) &&
     validRelation(f.affinity) &&
     int(f.damage, 9) &&
@@ -155,7 +160,7 @@ export function validWorld(w) {
     int(w.seed, 0xffffffff) &&
     validList(w.fleets, names.length, validFleet) &&
     validList(w.pirates, patrols.length, validRaider) &&
-    validList(w.pressure, 16, (n) => int(n, 6, -6)) &&
+    validList(w.pressure, count * count, (n) => int(n, 6, -6)) &&
     [w.relations, w.meetings].every((m, k) =>
       validList(m, names.length, (row, i) =>
         validList(
@@ -188,6 +193,9 @@ export function nearestOnRoute(path, point, radius) {
   if (!stops) {
     const n = Math.ceil(path.nm / 12);
     stops = Array.from({ length: n + 1 }, (_, i) => locate(path, i / n));
+    // Paths stay in the routing cache. Keep only recent fine-grained
+    // searches, rather than retaining thousands of samples per port pair.
+    if (tracks.size >= 8) tracks.delete(tracks.keys().next().value);
     tracks.set(path, stops);
   }
   let best = Infinity,
@@ -217,9 +225,15 @@ export function nearestOnRoute(path, point, radius) {
 export function pirateRisk(w, from, to) {
   if (from === to) return null;
   const path = route(from, to);
+  if (from >= 4 || to >= 4) {
+    const patrol = w.pirates[3 + regionOf(to >= 4 ? to : from)];
+    if (patrol.disabled) return null;
+    const contact = nearestOnRoute(path, position(patrol), 36);
+    return { id: patrol.id, strength: strength(patrol), ...(contact ?? { contract: true, fraction: to >= 4 ? 0.8 : 0.2 }) };
+  }
   let first = null;
   for (const p of w.pirates) {
-    if (p.disabled) continue;
+    if (p.disabled || p.id >= 3) continue;
     const hit = nearestOnRoute(path, position(p), 36);
     if (hit && (!first || hit.fraction < first.fraction)) first = { id: p.id, strength: strength(p), ...hit };
   }
@@ -239,11 +253,11 @@ function revenue(f, amount) {
 }
 function price(w, p, g, sell) {
   const tide = ((w.day * 11 + g * 13 + p * 7) % 11) + ((w.day * (3 + g) + 5 * p) % 9) - 9;
-  const q = base[g] + (p === g ? -9 : 12 + ((g + 1) % 4 === p ? 9 : 0)) + Math.round(tide * 0.65) + w.pressure[p * 4 + g];
+  const q = base[g] + premium(p, g) + Math.round(tide * 0.65) + w.pressure[p * count + g];
   return sell ? Math.max(3, q - 8) : Math.max(7, q);
 }
 function balance(w, p, g, delta) {
-  const key = p * 4 + g;
+  const key = p * count + g;
   w.pressure[key] = clamp(w.pressure[key] + delta, -6, 6);
 }
 function destination(w, f) {
@@ -252,12 +266,13 @@ function destination(w, f) {
   if (!f.visits) return [3, 2, 1, 3, 1][f.id];
   let result = 0,
     best = -Infinity;
-  for (let p = 0; p < 4; p++) {
+  for (const p of neighbors(f.port)) {
     if (f.port === p) continue;
     const plan = makePassage(f.port, p);
     const profit = price(w, p, f.port, true) - price(w, f.port, f.port, false) + plan.freight;
     const need = berth.some((v, k) => v === p && !f.owned.includes(k));
-    const score = (profit / plan.days) * 1.44 + random(w) * 4 + (need ? 1.4 : 0) + 3 / (1 + f.reputation[p]);
+    const score =
+      (profit / plan.days) * 1.44 + random(w) * 4 + (need ? 1.4 : 0) + (f.visits % 4 === 2 ? 13 : 3) / (1 + f.reputation[p]);
     if (score > best) {
       result = p;
       best = score;
@@ -288,7 +303,11 @@ function equip(w, f) {
       f.zh + '在' + zh.ports[p] + '造了' + zh.ships[i],
       f.en + ' built a ' + en.ships[i] + ' at ' + en.ports[p],
     );
-  } else if (f.owned.length >= 2 && f.yards[p] < 3 && spare >= f.yards[p] * 100) {
+  } else if (
+    ((f.owned.length >= 2 && f.level >= 3) || (f.owned.length >= 2 && !f.yards.some((k) => k > 1))) &&
+    f.yards[p] < 3 &&
+    spare >= f.yards[p] * 100
+  ) {
     f.gold -= 100 * f.yards[p];
     f.yards[p]++;
     report(
@@ -321,7 +340,7 @@ function arrive(w, f) {
     plan = makePassage(f.port, p);
   const cash = 48 + plan.freight * f.cargo[f.port];
   revenue(f, cash);
-  for (let g = 0; g < 4; g++) {
+  for (let g = 0; g < count; g++) {
     while (f.cargo[g] > 0) {
       revenue(f, price(w, p, g, true));
       f.cargo[g]--;
@@ -418,6 +437,19 @@ function meet(w, a, b, nearby) {
     score = w.relations[i][j];
   w.meetings[i][j] = w.meetings[j][i] = w.day;
   const rival = i === 4 || j === 4;
+  // Established rivals with stale feuds can broker a commercial truce.
+  if (
+    a.visits &&
+    b.visits &&
+    (a.deals < Math.floor(a.visits / 12) || b.deals < Math.floor(b.visits / 12)) &&
+    (score > -40 || random(w) < 0.5)
+  ) {
+    if (score <= -40) diplomatic(w, a, b, 65);
+    if (barter(w, a, b)) {
+      diplomatic(w, a, b, 30);
+      return;
+    }
+  }
   if (score <= -40 && random(w) < 0.19) {
     diplomatic(w, a, b, 65);
     return;
@@ -426,13 +458,15 @@ function meet(w, a, b, nearby) {
     diplomatic(w, a, b, -64);
     return;
   }
-  if (score <= -40 || (score < 40 && random(w) < (rival ? 0.73 : 0.21))) {
+  if (score <= -40 || (score < 40 && random(w) < (rival ? (a.visits && b.visits ? 0.38 : 0.73) : 0.21))) {
     const aWins =
       supported(w, a, b, nearby) * (0.75 + random(w) * 0.5) >= supported(w, b, a, nearby) * (0.75 + random(w) * 0.5);
     outcome(w, aWins ? b : a, aWins ? a : b);
     diplomatic(w, a, b, -52);
   } else {
     const traded = barter(w, a, b);
+    // After first port calls the partners can also buy a return consignment.
+    if (traded && a.visits && b.visits) barter(w, b, a);
     diplomatic(w, a, b, traded ? 44 : 15);
   }
 }
@@ -441,9 +475,10 @@ function meet(w, a, b, nearby) {
 // moving in opposite directions which may have swapped places by sundown.
 function crossing(a, b, c, d) {
   const scale = Math.cos((a[1] + b[1] + c[1] + d[1]) * angles * 0.25);
-  const x = (a[0] - c[0]) * scale,
+  const arc = (angle) => ((angle + 900) % 360) - 180;
+  const x = arc(a[0] - c[0]) * scale,
     y = a[1] - c[1];
-  const vx = (b[0] - d[0]) * scale - x,
+  const vx = arc(b[0] - a[0] - (d[0] - c[0])) * scale,
     vy = b[1] - d[1] - y;
   const t = clamp(-(x * vx + y * vy) / (vx * vx + vy * vy || 1), 0, 1);
   return Math.hypot(x + t * vx, y + t * vy) * 60;
@@ -461,7 +496,7 @@ function approach(a, b, radius) {
 }
 function tick(w) {
   w.day++;
-  for (let i = 0; i < 16; i++) w.pressure[i] -= Math.sign(w.pressure[i]);
+  for (let i = 0; i < w.pressure.length; i++) w.pressure[i] -= Math.sign(w.pressure[i]);
   const raiders = [];
   for (const p of w.pirates) {
     const from = p.progress;

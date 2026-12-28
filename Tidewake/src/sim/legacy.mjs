@@ -61,7 +61,7 @@ export function finalOpen(c) {
   return !!c.tales.ending && c.legacy.marks.every(Boolean);
 }
 export function islandReward(c, o) {
-  if (!o.island || !o.discovery || o.route !== 1) return 0;
+  if (o.dest >= 4 || !o.island || !o.discovery || o.route !== 1) return 0;
   return c.legacy.marks[o.dest] ? 24 : 86;
 }
 export function canSettleFinal(c, o) {

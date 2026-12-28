@@ -282,7 +282,7 @@ function arcade(b, x, z, roof) {
 
 // A stevedore, a waiting pilot and a basket carrier. Keep hands and
 // shoulder poles in silhouette when the landing measures only 24 pixels.
-function porter(b, x, y, z, c, side, hat) {
+export function porter(b, x, y, z, c, side, hat) {
   const trousers = 0x273145;
   for (const s of both) {
     b.column(x + s * 0.141, y, z, 0.079, 0.49, trousers, 0.093, 4, -s * 0.066);
@@ -300,7 +300,7 @@ function porter(b, x, y, z, c, side, hat) {
   }
 }
 
-function sampan(b, x, z, c, hood) {
+export function sampan(b, x, z, c, hood) {
   const width = 2.02;
   for (const side of both) {
     const pt = (t, h) => [

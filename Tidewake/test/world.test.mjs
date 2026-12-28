@@ -40,7 +40,7 @@ test('nearby patrols scale by distance from Quanzhou, stay on sea routes and res
   const w = freshWorld();
   const d = w.pirates.map((p) => distanceNM(ports[0], position(p)));
   assert.ok(d[0] < d[1] && d[1] < d[2]);
-  assert.deepEqual(w.pirates.map(strength), [8, 22, 50]);
+  assert.deepEqual(w.pirates.slice(0, 3).map(strength), [8, 22, 50]);
   assert.equal(pirateRisk(w, 0, 0), null);
   for (let a = 0; a < 4; a++)
     for (let b = 0; b < 4; b++) {
@@ -115,7 +115,7 @@ test('reject malformed rosters, relationship matrices and navigation data', () =
   for (const damage of [
     (w) => (w.fleets[0].gold = -1),
     (w) => (w.fleets[1].progress = Infinity),
-    (w) => (w.fleets[1].to = 4),
+    (w) => (w.fleets[1].to = 28),
     (w) => (w.fleets[0].cargo[0] = 8),
     (w) => (w.fleets[2].owned = [0, 0]),
     (w) => (w.fleets[4].line = [6]),

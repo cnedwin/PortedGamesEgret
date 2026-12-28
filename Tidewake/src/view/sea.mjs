@@ -10,6 +10,7 @@ import {
   disposeSubtree3D,
 } from '@egret/engine/world3d';
 import { buildQuay, buildCoasts } from './sea-coasts.mjs';
+import { foreignWaters } from './world-harbours.mjs';
 import { coastMaterials } from './sea-pigments.mjs';
 import { seaLife } from './sea-life.mjs';
 import { createSquall, stormSky } from './squall.mjs';
@@ -21,6 +22,7 @@ const waters = [
   [0x77bdac, 0x1b6584, 8.8, 0x9dcfde, 0xfff5da, 1.08],
   [0x597d98, 0x132e48, 6.4, 0x94a6bd, 0xdfe8ff, 0.7],
   [0x467b85, 0x0e253b, 7.2, 0xc19291, 0xffb16b, 0.56],
+  ...foreignWaters,
 ];
 
 export function createSea(scene) {
@@ -30,7 +32,15 @@ export function createSea(scene) {
   scene.environmentIntensity = 0.47;
   const hemi = createHemisphereLight3D({ color: 0xb7d7fc, groundColor: 0x9b8a81, intensity: 0.65 });
   const key = createDirectionalLight3D({ intensity: 1.35, castShadow: true });
-  Object.assign(key.shadow, { mapSize: 1024, near: 1, far: 94, extent: 25, normalBias: 0.046, bias: 0.00072, radius: 1.25 });
+  Object.assign(key.shadow, {
+    mapSize: 1024,
+    near: 1,
+    far: 94,
+    extent: 25,
+    normalBias: 0.046,
+    bias: 0.00072,
+    radius: 1.25,
+  });
   const rim = createDirectionalLight3D({ color: 0xffce91, intensity: 1.62 });
   rim.setPosition(-2, 11, -31).lookAt(0, 0, 0);
   scene.addChild(hemi);
@@ -84,7 +94,7 @@ export function createSea(scene) {
   let quay, coasts;
   let lastPort = -1,
     atRest = true;
-  function update(t, v, harbor, port = 0) {
+  function update(t, v, harbor, port = 0, aspect = 1) {
     if (lastPort !== port) {
       lastPort = port;
       if (quay) {
@@ -130,8 +140,12 @@ export function createSea(scene) {
     const sx = atRest ? -6 : Math.round((actor?.x ?? 0) * 2) / 2;
     const sz = atRest ? -7 : Math.round((actor?.z ?? 0) * 2) / 2;
     key.setPosition(sx + 30, 28, sz - 9).lookAt(sx, 0, sz);
-    if (atRest) quay.setPosition(0, 0, 0).setRotation(0, 0.61, 0);
-    else quay.setPosition(v?.goal?.x ?? 0, 0, (v?.goal?.z ?? -180) - 14).setRotation(0, 0, 0);
+    if (atRest) {
+      // Slide along the waterfront only in the docked view, to keep the
+      // local landmark beside the mainsail and clear of the left menu.
+      const shift = port < 4 ? 0 : Math.min(5.52, Math.max(0, (aspect - 0.74) * 5.4));
+      quay.setPosition(shift * 0.81965, 0, -shift * 0.57287).setRotation(0, 0.61, 0);
+    } else quay.setPosition(v?.goal?.x ?? 0, 0, (v?.goal?.z ?? -180) - 14).setRotation(0, 0, 0);
 
     sea.time = t;
     sea.amplitude = atRest ? 0.047 : (port === 2 ? 0.157 : 0.12) + 0.217 * (weather?.rain ?? 0);

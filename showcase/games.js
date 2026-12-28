@@ -7,16 +7,16 @@ export const GAMES = [
     id: 'tidewake', folder: 'Tidewake', kind: '3d',
     scenes: [
       { zh: "泉州 · 双塔下的单桅快艇正待起航", en: "Quanzhou · A sloop ready to sail beneath the twin pagodas" },
-      { zh: "马六甲航路 · 单桅快艇与黑帆号在浅滩边交火", en: "Passage to Melaka · A sloop trades fire with the Black Sail at the edge of a shoal" },
+      { zh: "环球志 · 从泉州向东越过日期变更线，前往檀香山", en: "World atlas · A course from Quanzhou to Honolulu across the date line" },
       { zh: "接舷战 · 伊内丝在甲板上迎战黑帆提督", en: "Boarding action · Inés faces the admiral on deck" },
     ],
     zh: "航海世家", en: "House of Sails",
     genre: { zh: "航海冒险 RPG", en: "Seafaring RPG" },
-    summary: { zh: "泉州湾外，两盏引航灯同时亮起了白光。从八位船长中选一位，往来泉州、马六甲、长崎和会安。第一卷查清双灯疑案，第二卷登岛集齐四方潮印，迎战黑帆提督。", en: "Two beacons shine white off Quanzhou. Choose one of eight captains and trade with Melaka, Nagasaki and Hội An. In Book I, solve the mystery of the lights. In Book II, seek four island seals and face the admiral." },
+    summary: { zh: "从泉州启航，追查双灯疑案，或乘季风驶向世界各地的 28 座历史港口。沿途可签订商约、邀请向导上船，靠两封回信换来当地造船图。", en: "Sail from Quanzhou to solve the mystery of the twin lights or follow the monsoon to 28 historic ports. Secure trading rights, recruit local guides and collect ship plans by answering letters in paired ports." },
     features: [
       {
-        title: { zh: "四港六条航路", en: "Four ports, six routes" },
-        description: { zh: "海图依照东亚与东南亚的海岸线绘制。船标从港外水面起航，北上长崎要渡东海，南下马六甲则要绕过马来半岛南端。", en: "The chart follows the coasts of East and Southeast Asia. From Quanzhou, cross the East China Sea for Nagasaki or round the southern tip of the Malay Peninsula for Melaka." },
+        title: { zh: "28 港与 48 条双向航线", en: "28 ports, 48 sea lanes" },
+        description: { zh: "打开环球志选定目的地。想去檀香山，可以沿长崎外海东渡太平洋。在航海图上看风雨、估运费，比较两地收购价再决定带什么货。", en: "Plot a voyage to Honolulu across the Pacific by way of Nagasaki. Check the weather, freight and local prices before you load the hold." },
         source: 'src/sim/routes.mjs',
       },
       {
@@ -25,8 +25,8 @@ export const GAMES = [
         source: 'src/sim/shore.mjs',
       },
       {
-        title: { zh: "七种船型", en: "Seven ship designs" },
-        description: { zh: "从单桅快艇到远洋宝船，船身曲线、帆面和索具由程序生成。在船坞拉近镜头，查看船艏和艉楼的构造。", en: "Hull curves, sail panels and rigging are built from geometry. Inspect the bow and stern in the shipyard, from the first sloop to an ocean-going treasure ship." },
+        title: { zh: "七种龙骨与十二张地方船图", en: "Seven hulls and twelve regional plans" },
+        description: { zh: "在同一航区的两港分别回信，解锁当地船图。把单桅快艇换成三角帆船，或在西班牙大帆船的龙骨上装配哈瓦那炮舰，比较转向、速度和火力。", en: "Answer two port letters to unlock a local design. Rig a lateen dhow or fit out a Havana warship on a Spanish hull, trading speed and handling for firepower." },
         source: 'src/view/ship.mjs',
       },
       {

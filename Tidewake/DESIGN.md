@@ -14,7 +14,7 @@ House of Sails is an original single-player sailing RPG built with Egret 7.6.0. 
 
 On a Quanzhou–Melaka run a trader prices celadon, checks the load line and seeks an ally. An explorer brings a pilot and reefs near the shelf. An escort captain weighs the quicker kill against a chance to board. Any of these passages can advance the investigation. New ships, crew, skills and refits should change the next decision at sea.
 
-## 四港、六条航道 · Four ports and six lanes
+## 主线四港 · Campaign ports
 
 | 港口 · Port | 特产 · Cargo | 青标 · Survey | 潮印 · Relic | 可能发现的遗址 · Possible ruins |
 | --- | --- | --- | --- | --- |
@@ -94,7 +94,7 @@ Dispatching a free sailor builds experience. Practice requires using the talent.
 
 - **操帆与炮战。** 留意[天气](src/sim/weather.mjs)和洋流。大雨、台风或水龙卷靠近时，收帆能减轻索具压力。转舵让船侧对敌，左右炮各自装填。实心弹射程较远，链弹断帆，重炮近射威力强，装填也久。切舰后，原船继续作战。Sea conditions affect steering and rig strain. Reef in storms. Each broadside reloads independently. Use solid shot for reach, chain for sails and heavy rounds up close. Switch ships without resetting the fight.
 - **接舷。** 帆损或船体损伤达到条件后逼近、抛钩。用格挡争取反击时机，闪避躲开重击。取胜能获得俘获奖励。终战夺取黑帆号还能找回航图原版。Close and grapple a disabled enemy. Guard, counter or dodge in the [duel](src/sim/duel.mjs). Boarding the Black Sail recovers the original chart.
-- **海上奇遇。** [发现录](src/sim/discoveries.mjs)有八处奇迹、四艘沉船和四处遗址。海上地点沿航道分布，优先抽未发现的地点。探险、瞭望台和同行者影响发现机会。遇见时要点调查或打捞。遗址提示可能在取宝回船后出现。沉船和遗址还有机会给舱位或甲板模块图纸。Look for eight wonders, four wrecks and four ruins. Tap to inspect or salvage. Watch for ruins on returning from a successful expedition. Wrecks and ruins may grant fitting plans.
+- **海上奇遇。** [发现录](src/sim/discoveries.mjs)有 30 处奇迹、24 艘沉船和 28 处遗址。海上地点沿航道分布，优先抽未发现的地点。探险、瞭望台和同行者影响发现机会。遇见时要点调查或打捞。遗址提示可能在取宝回船后出现。沉船和遗址还有机会给舱位或甲板模块图纸。Look for 30 wonders, 24 wrecks and 28 ruins. Tap to inspect or salvage. Watch for ruins on returning from a successful expedition. Wrecks and ruins may grant fitting plans.
 - **四岛潮印。** 探险航线上先勘察青标，再进入[三维岛屿](src/sim/shore.mjs)步行。找到两处线索，在潮沟开箱。涨潮可以先抛钩等水退。抵港读信后记入潮印，首次得 86 银，重访得 24 银。每港固定的潮印与随机出现的遗址分别记录。Survey the teal beacon, land and trace two clues to a tidal chest. At high water, hook the chest and wait nearby. On delivery the first seal at a port pays 86 silver and a repeat pays 24. Random ruins and the four campaign seals have separate records.
 
 ## 两卷的选择 · Consequences across two books
@@ -109,12 +109,16 @@ Dispatching a free sailor builds experience. Practice requires using the talent.
 
 - [白鹭引擎 · Egret 7.6.0](https://github.com/cnedwin/Egret_rebuild) 使用仓库共享副本，版本见 [inventory](engine-files.json)。引擎许可与第三方声明见 [LICENSE](vendor/LICENSE) 和 [NOTICE](vendor/NOTICE)。The gallery shares the engine snapshot listed in the inventory. Retain its licence and notices.
 - [航海研究](RESEARCH.md)记录《大航海时代》系列、ATLAS、帆航与海事博物馆资料的出处和研究范围。本作的案件、船员、委托、商团及规则由本项目创作。The research notes distinguish reference material from original writing, characters, rules and world design.
-- 海图底图 `assets/straits.jpg` 使用 [Natural Earth 公有领域数据](https://www.naturalearthdata.com/about/terms-of-use/)离线绘制。坐标与港史来源见[航道](ROUTES.md)及[四港档案](STORY.md)。The chart uses public-domain Natural Earth geography. The route and story notes document port coordinates and historical sources.
-- 船只、港镇、海面、岛屿和人物网格由[场景代码](src/view/)生成。角色绘像 `crew.jpg` 与面部材质图集 `complexion.jpg`、`companions.jpg` 为本作生成。Ships, towns, sea, islands and character meshes are procedural. The portrait and face texture atlases were created for this project.
+- 海图底图 `assets/straits.jpg` 与 `assets/earth.jpg` 使用 [Natural Earth 公有领域数据](https://www.naturalearthdata.com/about/terms-of-use/)离线绘制。坐标与港史来源见[航道](ROUTES.md)及[四港档案](STORY.md)。The chart uses public-domain Natural Earth geography. The route and story notes document port coordinates and historical sources.
+- 船只、港镇、海面、岛屿和人物网格由[场景代码](src/view/)生成。角色绘像 `crew.jpg`、`harbour-folk.jpg` 与面部材质图集 `complexion.jpg`、`companions.jpg` 为本作生成。Ships, towns, sea, islands and character meshes are procedural. The portrait and face texture atlases were created for this project.
 - [音乐与音效](src/audio.mjs)为本作使用 Sound 生成的航行主题 `sail.m4a`、炮响 `fire.m4a` 和兵刃声 `steel.m4a`。Sound generated the sailing theme, cannon fire and blade effects for this game.
 
-## 后续题材 · Future ideas
+## 环球志 · World atlas
 
-可进一步研究马来群岛造舟者、安第斯纺织匠、加勒比沿岸的领航家庭、北欧渔船与地中海港口工坊。扩展前需核对当地称谓、纹样和历史语境。当前可玩航区限于上述四港。
+[航道表](ROUTES.md)把 28 个港口连为 48 条双向直航线。海岸为现代 Natural Earth 数据，港位含 GeoNames 地名资料，归属及许可见表。海图按跨日期变更线的最短经差连续展开。近岸采用程序化地形和浓缩地标，海战用压缩距离。经过港口与实际靠港分开，长程贸易补助每件上限 18 银。游戏季节影响海外天气抽样。
 
-Future research could include Malay shipbuilders, Andean weavers, Caribbean pilots, Nordic fishing fleets and Mediterranean workshops. The playable region currently covers the four ports above.
+12 个海外航区各有一对港口和一支虚构的海盗团。商团沿航线相遇，海盗在双港间巡航。海外护航优先迎击当地舰队。若其巡航点远离玩家时，玩家受托在局部战场迎击。失利或弃航不会结算出航收益。原四港查案保留独立的契约和潮印记录。
+
+每份船图都按现有龙骨制作，帆饰、索具与上装随航区变化，速度、舵效、耐久、齐射及射程有不同取舍。向导和船图不会改变原有船员的成长记录。两套新图集仅在首次打开环球海图和海外人物卡时按需读取。游戏存档从 v5 升到 v6，价格矩阵逐港迁移，六项旧纪录位于快船榜开头的六个存档位置。
+
+The [world routes](ROUTES.md) use modern coastlines, with landmarks, ships and trades drawn from several historical eras. See [port sources and fictional elements](CULTURES.md). The world clock advances at sea. Local 3D scenes use compressed distances. A regional escort can take the player to a bounty encounter outside the direct track. New sails and rigging use the existing hulls, with reversible handling changes. Maps and guide portraits load on demand.

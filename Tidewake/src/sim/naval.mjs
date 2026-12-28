@@ -101,17 +101,39 @@ export function createVoyage(fleet, seed = 7, mission = 'escort') {
 
 // Escort is the player's choice to engage a patrol along the passage.
 // Encounter distance is compressed to the local tactical scene.
+import { plans, yardTypes } from './overseas.mjs';
 export function patrol(v, risk, name) {
   const i = v.ships.findIndex((s) => s.enemy);
   if (i < 0 || v.t !== 0 || !risk) return;
   const tier = Math.min(6, Math.max(0, Math.round((risk.strength - 8) / 7)));
-  const ship = makeShip({ kind: tier < 2 ? 'sloop' : tier < 4 ? 'brig' : 'galleon', name }, i, 1);
-  const hp = 66 + tier * 10;
+  const local = risk.id - 3,
+    plan = plans[local];
+  const ship = makeShip(
+    {
+      kind: plan
+        ? ['sloop', 'brig', 'fluyt', 'galleon', 'spanish'][yardTypes[local]]
+        : tier < 2
+          ? 'sloop'
+          : tier < 4
+            ? 'brig'
+            : 'galleon',
+      name,
+    },
+    i,
+    1,
+  );
+  if (plan) {
+    ship.livery = local;
+    ship.helm *= 1 + plan[1] / 100;
+    ship.topSpeed *= 1 + plan[0] / 100;
+    ship.rangeBonus += plan[4];
+  }
+  const hp = 66 + tier * 10 + Math.round((plan?.[2] ?? 0) * 0.45);
   Object.assign(ship, {
     raider: true,
     hp,
     maxHp: hp,
-    volley: 12 + tier,
+    volley: 12 + tier + Math.round((plan?.[3] ?? 0) * 0.5),
     reload: 4.7 - 0.12 * tier,
     assist: 0.48 + 0.03 * tier,
   });

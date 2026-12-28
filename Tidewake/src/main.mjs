@@ -25,8 +25,10 @@ import { paint } from './screens.mjs';
 import { words } from './i18n.mjs';
 import { openSave } from './saves.mjs';
 import { challenge, assistSail, createVoyage, stepVoyage } from './sim/naval.mjs';
-import { createWeather } from './sim/weather.mjs';
+import { createWeather, forecast } from './sim/weather.mjs';
 import { createDuel, stepDuel } from './sim/duel.mjs';
+import { commissionLocal } from './sim/overseas.mjs';
+import { culture } from './sim/cultures.mjs';
 import { patrol } from './sim/naval.mjs';
 import { beginTraffic, sailTraffic } from './sim/traffic.mjs';
 import { applySailing, speedReport } from './sim/sailing.mjs';
@@ -173,6 +175,15 @@ async function main() {
     if (page === 'yard' && a.pageBeforeRig !== true) a.keel = c.line[0];
     a.pageBeforeRig = false;
     if (page === 'sailcloth') a.canvasId = c.rig.fitted[a.keel];
+    if (page === 'times') a.racePage = 0;
+    if (page === 'market') {
+      a.stockPage = 0;
+      a.stock = [...new Set([c.port, ...c.cargo.flatMap((n, i) => (n ? [i] : [])), a.dest, ...c.cargo.keys()])];
+    }
+    if (page === 'globe') {
+      a.receipt = '';
+      a.place = c.port >= 4 ? c.port : a.dest >= 4 ? a.dest : 4;
+    }
     if (page === 'fleets') {
       a.house ??= 0;
       a.bulletin = 0;
@@ -202,7 +213,7 @@ async function main() {
     mod: 0,
     person: 0,
     keel: 0,
-    dest: (c.port + 1) % 4,
+    dest: c.port >= 4 ? c.port ^ 1 : (c.port + 1) % 4,
     route: 0,
     auto: false,
     v: null,
@@ -211,7 +222,7 @@ async function main() {
     offer: null,
     ammoIndex: 0,
     forecast() {
-      return ['fair', 'rain', 'typhoon', 'spout'][(a.dest - c.port + 3 + c.day) % 4];
+      return forecast(c, a.dest);
     },
     get ammo() {
       return ['solid', 'chain', 'heavy'][a.ammoIndex];
@@ -278,6 +289,7 @@ async function main() {
       if (o.raid) patrol(a.v, o.raid, o.world.pirates[o.raid.id][c.lang]);
       commission(c, a.v.ships);
       applySailing(c, a.v.ships);
+      commissionLocal(c, a.v.ships);
       commandFleet(c, a.v);
       a.auto = false;
       a.hunt = false;
@@ -307,7 +319,11 @@ async function main() {
       shoreView = null;
       island = null;
       go('sea');
-      if (a.offer.island) notice(seals[a.dest][c.lang === 'en' ? 1 : 0] + L('  ·  抵港交付', ' · Deliver at port'));
+      if (a.offer.island)
+        notice(
+          (a.dest >= 4 ? words(c.lang).wonders[a.dest] : seals[a.dest][c.lang === 'en' ? 1 : 0]) +
+            L('  ·  抵港交付', ' · Deliver at port'),
+        );
     },
     abort() {
       if (a.shore) a.leaveShore();
@@ -433,14 +449,22 @@ async function main() {
       const prizes = r.finds.ids
         .map((id) => describeFind(id, c.lang).name)
         .concat(r.finds.blueprints.map((m) => w.mods[m] + L('图纸', ' plan')));
+      if (r.local.letter) prizes.push(culture(c.port, c.lang).ship + L(' · 船图已解锁', ' · Plan unlocked'));
       if (r.premium) prizes.push(L('借风 +', 'Trim +') + r.premium);
       if (r.bounty) prizes.push(L('悬赏 +', 'Bounty +') + r.bounty);
       const progress =
         (prizes.length ? ' · ' + prizes.join(' / ') : '') +
         (t.used ? '  ·  ' + talentText(t.id, c.lang, t.rank).name + L('实践 +1', ' +1') : '') +
         (away >= 0 ? '  ·  ' + w.names[away] + L('出差归来', ' returned') : '');
-      c.history = [...c.history, r.result, report, ...(progress ? [progress.trim()] : [])].slice(-8);
-      a.dest = (c.port + 1) % 4;
+      c.history = [
+        ...c.history,
+        r.result,
+        report,
+        ...prizes,
+        ...(t.used ? [w.names[t.id] + L(' · 实践 +1', ' · Practice +1')] : []),
+        ...(away >= 0 ? [w.names[away] + L('出差归来', ' returned')] : []),
+      ].slice(-8);
+      a.dest = c.port >= 4 ? c.port ^ 1 : (c.port + 1) % 4;
       a.abort();
       if (o.finale) {
         go('epilogue');
@@ -454,7 +478,18 @@ async function main() {
           : ready
             ? w.names[t.id] + L(' 可以提升特长 · 前往船员志', ' can advance · Crew')
             : report + progress;
-      a.save(wasOpen && c.tales.ending ? r.result : growth);
+      if (c.port >= 4) {
+        a.place = c.port;
+        a.receipt = r.result;
+        go('region');
+        a.save(
+          r.local.letter
+            ? c.seas.award
+              ? L('十二航区通航 · 环球奖章', 'All seas charted')
+              : culture(c.port, c.lang).ship + L(' · 船图解锁', ' · Plan unlocked')
+            : report,
+        );
+      } else a.save(wasOpen && c.tales.ending ? r.result : growth);
     },
   };
   const ui = createInk(game, a, fail);
@@ -463,6 +498,8 @@ async function main() {
     get state() {
       return {
         page: a.page,
+        dest: a.dest,
+        place: a.place,
         frames,
         ready,
         clock,
@@ -617,13 +654,13 @@ async function main() {
     const i = ['yard', 'sailcloth'].includes(a.page) ? a.keel : c.line[0],
       s = c.fleet[i];
     const fabric = a.page === 'sailcloth' ? a.canvasId : c.rig.fitted[i];
-    const key = [i, s.deck, s.room, fabric, ...c.cargo, ...c.line, s.tier[4], s.staff[4]].join('/');
+    const key = [i, c.seas.refits[i], s.deck, s.room, fabric, ...c.cargo, ...c.line, s.tier[4], s.staff[4]].join('/');
     if (key !== snapshot) {
       snapshot = key;
       shipView = createVoyage([{ kind: hulls[i], mods: [modules[s.deck], modules[s.room]] }], 7, 'trade');
       shipView.wind = 0.85;
       const { draft, sailId } = speedReport(c, i, fabric);
-      Object.assign(shipView.ships[0], { draft, sailId });
+      Object.assign(shipView.ships[0], { draft, sailId, livery: c.seas.refits[i] });
     }
     return shipView;
   }

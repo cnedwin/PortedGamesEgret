@@ -3,6 +3,7 @@
 import { createGeometry3D, linearColor3D, Mesh3D } from '@egret/engine/world3d';
 
 import { buildPortTown } from './port-towns.mjs';
+import { addLandmark, buildForeignTown, foreignHeadland, foreignRegions, harbours } from './world-harbours.mjs';
 import { noiseField } from './sea-sky.mjs';
 
 const tau = Math.PI * 2;
@@ -14,6 +15,7 @@ const regions = [
   [0xae8065, 0xead095, 0x397377, 0x497032, 0x9fb94e, 0x9f4c2a, 0x713a28, 0xffe2a7],
   [0x384150, 0x687179, 0x35485a, 0x385849, 0x9e893e, 0x313f50, 0x392c2b, 0xe4e2d8],
   [0x654c4d, 0xb99676, 0x3b5353, 0x28563a, 0x91aa55, 0x734631, 0x6a2a1e, 0xf4ba40],
+  ...foreignRegions,
 ];
 const timber = 0x613a29,
   gold = 0xf3ad43,
@@ -134,9 +136,9 @@ function builder(seed, material, port, quay, leafMaterial) {
       return t * t * (3 - 2 * t);
     };
     const deep = linearColor3D(0x214963);
-    const shells = linearColor3D([0xffe4b6, 0xfff2cb, 0xe7d7b7, 0xf2da9f][port]);
-    const ledge = linearColor3D([0x776c61, 0xc27353, 0x504951, 0x895949][port]);
-    const meadow = linearColor3D([0x37664d, 0x4d833d, 0x36554b, 0x366238][port]);
+    const shells = linearColor3D([0xffe4b6, 0xfff2cb, 0xe7d7b7, 0xf2da9f][port] ?? sand);
+    const ledge = linearColor3D([0x776c61, 0xc27353, 0x504951, 0x895949][port] ?? rock);
+    const meadow = linearColor3D([0x37664d, 0x4d833d, 0x36554b, 0x366238][port] ?? leaf);
     const outer = [42, 49, 60, 83, 119];
     for (let row = 0; row <= 94; row++) {
       const z = row < 6 ? mix(94, 11, row / 6) : row > 88 ? -194 - (row - 88) * 16 : 11 - (row - 6) * 2.5;
@@ -303,13 +305,14 @@ function tern(b, x, y, z, s) {
 }
 
 function tree(b, x, y, z, h, port) {
+  const habit = harbours[port - 4]?.[2] ?? port;
   const [, , , leaf, tip] = regions[port];
   const phase = x * 5 + z * 17,
     dx = (b.rand() - 0.5) * h * 0.3;
-  const trunk = h * (port === 1 ? 0.033 : 0.041);
+  const trunk = h * (habit === 1 ? 0.033 : 0.041);
   b.column(x, y - h * 0.15, z, trunk * 1.17, h * 0.66, timber, trunk * 0.72, 6, dx * 0.41);
   b.column(x + dx * 0.41, y + h * 0.505, z, trunk * 0.78, 0.31 * h, timber, trunk * 0.4, 5, dx * 0.59);
-  if (port === 1) {
+  if (habit === 1) {
     for (let i = 0; i < 11; i++) {
       const a = i * 2.39996 + phase,
         span = h * (0.35 + 0.11 * sin(i * 19));
@@ -327,20 +330,27 @@ function tree(b, x, y, z, h, port) {
       for (let j = 0; j < 3; j++) {
         const l = j / 3,
           k = (j + 1) / 3;
-        b.spray([point(l, -1), point(k, -1), point(k, 1), point(l, 1)], 4, i % 3 === 1 ? 0x92ac49 : 0x51a453, 1.06, l, k);
+        b.spray(
+          [point(l, -1), point(k, -1), point(k, 1), point(l, 1)],
+          4,
+          port === 1 ? (i % 3 === 1 ? 0x92ac49 : 0x51a453) : i % 3 === 1 ? tip : leaf,
+          1.06,
+          l,
+          k,
+        );
       }
     }
     return;
   }
-  if (port === 3)
+  if (habit === 3)
     for (let i = 0; i < 7; i++) {
       const a = (tau * i) / 7,
         u = h * 0.21 * cos(a),
         v = h * 0.21 * sin(a);
       b.column(x + u, y - h * 0.18, z + v, 0.029 * h, h * 0.62, timber, 0.015 * h, 4, -u + dx * 0.39, -v);
     }
-  const fir = port === 2,
-    mango = port === 3;
+  const fir = habit === 2,
+    mango = habit === 3;
   const count = fir ? 15 : 10;
   // The smaller branchlets turn around each main limb; the texture only
   // describes the twig tips. The silhouette therefore holds up from above.
@@ -526,6 +536,12 @@ function floor(b, x, y, z, w, d, h, p, street = false) {
   }
 }
 
+export function buildHarbourIcon(port, material) {
+  const b = builder(73 + port, material, port, true);
+  addLandmark(b, port, crag);
+  return b.mesh(harbours[port - 4][0]);
+}
+
 export function buildQuay(port, material, leafMaterial) {
   const b = builder(73 + port, material, port, true, leafMaterial);
   const [rock, sand, , leaf, , , frame] = regions[port];
@@ -591,67 +607,70 @@ export function buildQuay(port, material, leafMaterial) {
     b.block(x + span / 2, 2.14, -16.85, span, 0.075, 0.07, timber);
     if (x > X + 1.8 && x - 2.28 < X + 1.8) b.block((x + X + 1.8) / 2, 2.14, -16.85, x - X - 1.8, 0.075, 0.07, timber);
   }
-  // Keep sight lines open through the rows to the inlet and port skyline.
-  for (let i = 0; i < 16; ++i) {
-    const x = i * 5.25 - 40;
-    const y = 2 + b.rand() * 3,
-      z = -31 - b.rand() * 5;
-    crag(b, x, -1, z, 10, y * 1.12 + 1.5, 9, rock, leaf);
-    if (i % 4 === 0) {
-      floor(b, x, y, z, 4.5, 3.8, 2.5, port);
-      floor(b, x, y + 2.5, z, 3.36, 3.21, 1.91, port);
-      roof(b, x, y + 4.41, z, 4.5, 4.25, 1.35, port);
-    } else if (i % 4 !== 2) {
-      floor(b, x, y, z, 4.5, 3.8, 2.5, port);
-      roof(b, x, y + 2.5, z, 5.7, 5.16, 1.6, port);
-    } else {
-      tree(b, x, y, z, 3.5 + b.rand() * 4.9, port);
+  if (port >= 4) buildForeignTown(b, port, tree, crag);
+  else {
+    // Keep sight lines open through the rows to the inlet and port skyline.
+    for (let i = 0; i < 16; ++i) {
+      const x = i * 5.25 - 40;
+      const y = 2 + b.rand() * 3,
+        z = -31 - b.rand() * 5;
+      crag(b, x, -1, z, 10, y * 1.12 + 1.5, 9, rock, leaf);
+      if (i % 4 === 0) {
+        floor(b, x, y, z, 4.5, 3.8, 2.5, port);
+        floor(b, x, y + 2.5, z, 3.36, 3.21, 1.91, port);
+        roof(b, x, y + 4.41, z, 4.5, 4.25, 1.35, port);
+      } else if (i % 4 !== 2) {
+        floor(b, x, y, z, 4.5, 3.8, 2.5, port);
+        roof(b, x, y + 2.5, z, 5.7, 5.16, 1.6, port);
+      } else {
+        tree(b, x, y, z, 3.5 + b.rand() * 4.9, port);
+      }
+      tree(b, x + 2.46, y, z + 2, 2 + b.rand() * 4, port);
+      if ((x > 4 && x < 15) || Math.abs(x) < 3 || (port === 1 && x === -3.25)) continue;
+      if ((i + port) % 6 === 2) {
+        tree(b, x, 1.44, -20, 5.4, port);
+        b.block(x, 1.44, -18.8, 2.89, 0.33, 1.34, sand);
+        for (let j = 0; j < 5; j++) b.grass(x - 1.35 + j * 0.62, 1.73, -18.8, 1.47, 0.79 + 0.37 * sin(j * 84), 2, 0x7f9a42);
+        continue;
+      }
+      const w = 3.81 + b.rand(),
+        h = 2.31 + b.rand() * 2.17,
+        u = -20.9 - b.rand() * 3;
+      floor(b, x, 1.44, u, w, 4, h, port, true);
+      // Timber lintel, suspended harbour lights and a faded awning face the quay.
+      const front = u + 2.12,
+        sill = 1.44 + 0.73 * h;
+      b.block(x, 1.46, front, w + 0.1, 0.27, 0.28, timber);
+      b.block(x, sill, front, w + 0.35, 0.16, 0.32, frame, 0.84);
+      if (i % 3) {
+        const c = port === 0 ? 0x8d311d : port === 1 ? 0xe7b250 : 0x694968;
+        b.face(
+          [
+            [x - w * 0.39, sill, front],
+            [x + w * 0.39, sill, front],
+            [x + w * 0.39, sill - 0.45, front + 1.16],
+            [x - w * 0.39, sill - 0.45, front + 1.16],
+          ],
+          c,
+        );
+        b.block(x, sill - 0.55, front + 1.12, w * 0.78, 0.15, 0.1, c);
+      }
+      for (let s = -1; s <= 1; s += 2) {
+        const tx = x + s * w * 0.435;
+        b.column(tx, sill - 0.52, front + 0.3, 0.021, 0.51, dark);
+        b.column(tx, sill - 0.74, front + 0.3, 0.154, 0.29, port === 0 ? 0xff5219 : lamp, 0.146, 6, 0, 0, 2.3);
+        b.column(tx, sill - 0.81, front + 0.3, 0.077, 0.072, gold);
+      }
+      if (i % 5 === 1) {
+        const v = 1.44 + h;
+        b.block(x, v, u, w + 0.51, 0.19, 4.72, timber);
+        floor(b, x, v + 0.17, u, w * 0.94, 3.85, 1.64, port);
+        roof(b, x, v + 1.81, u, w + 1.02, 4.96, 1.34, port);
+      } else roof(b, x, 1.44 + h, u, w + 1.13, 5.28, 1.31, port);
+      if (i % 2) tree(b, x + 2.42, 1.36, u + 1, 2.6 + b.rand() * 3, port);
     }
-    tree(b, x + 2.46, y, z + 2, 2 + b.rand() * 4, port);
-    if ((x > 4 && x < 15) || Math.abs(x) < 3 || (port === 1 && x === -3.25)) continue;
-    if ((i + port) % 6 === 2) {
-      tree(b, x, 1.44, -20, 5.4, port);
-      b.block(x, 1.44, -18.8, 2.89, 0.33, 1.34, sand);
-      for (let j = 0; j < 5; j++) b.grass(x - 1.35 + j * 0.62, 1.73, -18.8, 1.47, 0.79 + 0.37 * sin(j * 84), 2, 0x7f9a42);
-      continue;
-    }
-    const w = 3.81 + b.rand(),
-      h = 2.31 + b.rand() * 2.17,
-      u = -20.9 - b.rand() * 3;
-    floor(b, x, 1.44, u, w, 4, h, port, true);
-    // Timber lintel, suspended harbour lights and a faded awning face the quay.
-    const front = u + 2.12,
-      sill = 1.44 + 0.73 * h;
-    b.block(x, 1.46, front, w + 0.1, 0.27, 0.28, timber);
-    b.block(x, sill, front, w + 0.35, 0.16, 0.32, frame, 0.84);
-    if (i % 3) {
-      const c = port === 0 ? 0x8d311d : port === 1 ? 0xe7b250 : 0x694968;
-      b.face(
-        [
-          [x - w * 0.39, sill, front],
-          [x + w * 0.39, sill, front],
-          [x + w * 0.39, sill - 0.45, front + 1.16],
-          [x - w * 0.39, sill - 0.45, front + 1.16],
-        ],
-        c,
-      );
-      b.block(x, sill - 0.55, front + 1.12, w * 0.78, 0.15, 0.1, c);
-    }
-    for (let s = -1; s <= 1; s += 2) {
-      const tx = x + s * w * 0.435;
-      b.column(tx, sill - 0.52, front + 0.3, 0.021, 0.51, dark);
-      b.column(tx, sill - 0.74, front + 0.3, 0.154, 0.29, port === 0 ? 0xff5219 : lamp, 0.146, 6, 0, 0, 2.3);
-      b.column(tx, sill - 0.81, front + 0.3, 0.077, 0.072, gold);
-    }
-    if (i % 5 === 1) {
-      const v = 1.44 + h;
-      b.block(x, v, u, w + 0.51, 0.19, 4.72, timber);
-      floor(b, x, v + 0.17, u, w * 0.94, 3.85, 1.64, port);
-      roof(b, x, v + 1.81, u, w + 1.02, 4.96, 1.34, port);
-    } else roof(b, x, 1.44 + h, u, w + 1.13, 5.28, 1.31, port);
-    if (i % 2) tree(b, x + 2.42, 1.36, u + 1, 2.6 + b.rand() * 3, port);
+    buildPortTown(b, port, roof);
   }
-  buildPortTown(b, port, roof);
   // The signal stair and the crane leave gaps in the repetitive seawall.
   if (!piles && port !== 2) {
     for (let i = 0; i < 10; i++) b.block(X, 0.207 * i - 0.056, -13.63 - 0.43 * i, 3.52 - i * 0.082, 0.27, 0.52, sand);
@@ -700,7 +719,8 @@ export function buildQuay(port, material, leafMaterial) {
     );
   }
   return b.mesh(
-    ['Quanzhou • twin towers', 'Melaka • harbour gate', 'Nagasaki • copper quay', 'Hội An • covered bridge'][port],
+    ['Quanzhou • twin towers', 'Melaka • harbour gate', 'Nagasaki • copper quay', 'Hội An • covered bridge'][port] ??
+      harbours[port - 4][0],
   );
 }
 
@@ -840,7 +860,7 @@ function mountains(b, p, side) {
     const row = [];
     for (let j = 0; j < 5; j++) {
       const range = [0, 0.27, 0.66, 0.91, 1][j];
-      const h = range * (elevation + (noise(u * 21, q + j) - 0.5) * 5) - 1.3;
+      const h = range * ((harbours[p - 4]?.[1] ?? 1) * elevation + (noise(u * 21, q + j) - 0.5) * 5) - 1.3;
       const d = 74 + range * 51 + noise(u * 19, q + j) * 7;
       row.push(side ? [side * d, h, along - 92] : [along, h, -143 - d]);
     }
@@ -858,6 +878,7 @@ export function buildCoasts(port, material, leafMaterial) {
   const [rock, sand, , leaf, tip] = regions[port];
   // Sample spread, scour and slope at the original 25 stations per coast,
   // before that coast's ridges, so the seeded islands keep their silhouettes.
+  const dry = port === 8 || port === 9 || port === 23;
   const profiles = [];
   for (const s of [-1, 1]) {
     profiles.push(Array.from({ length: 25 }, () => [b.rand(), b.rand(), b.rand()]));
@@ -866,7 +887,7 @@ export function buildCoasts(port, material, leafMaterial) {
       const z = 40 - i * 21;
       if (s === -1 && Math.abs(z + 75) < 21) continue;
       if (i % 4 === 2) continue;
-      const h = 4 + b.rand() * 11;
+      const h = (4 + b.rand() * 11) * (harbours[port - 4]?.[1] ?? 1);
       const base = 41 + b.rand() * 9;
       crag(b, s * (base + 18), -2, z, 18, h, 24, rock, leaf, 17);
       crag(b, s * (base + 26), -2, z - 4, 22, h * 1.28, 22, rock, leaf, 14);
@@ -876,7 +897,7 @@ export function buildCoasts(port, material, leafMaterial) {
         const v = s * (base + 18 + sin(i * 16 + z) * 3);
         const summit = h * (0.71 + 0.22 * cos(u * 0.42));
         crag(b, v, summit - 2.4, u, 3.4 + h * 0.11, 3 + h * 0.18, 5.2, rock, leaf, 6);
-        b.grass(v, summit - 0.64, u, 8.26, 2 + sin(u) * 0.83, 2, 0x759849);
+        if (!dry) b.grass(v, summit - 0.64, u, 8.26, 2 + sin(u) * 0.83, 2, port >= 4 ? tip : 0x759849);
       }
       for (let j = 0; j < 7; j++) {
         const w = 2 + b.rand() * 5,
@@ -890,7 +911,7 @@ export function buildCoasts(port, material, leafMaterial) {
             b.column(x + cos(v) * w * 0.33, -1, u + sin(v) * w * 0.3, w * 0.32, rise * 2.66 * r, rock, w * 0.285, 6);
           }
         } else crag(b, x, -0.64, u, w, rise, w, rock, sand);
-        if (j % 2)
+        if (j % 2 && !dry)
           tree(
             b,
             x + (port === 2 ? 0.33 * w : 0),
@@ -905,13 +926,14 @@ export function buildCoasts(port, material, leafMaterial) {
               Z = u + c * 0.47 * w;
             crag(b, X, 0.27 * rise - 0.7, Z, w * 0.46, rise * 0.57, w * 0.39, leaf, tip, 5);
           }
-        b.grass(x - s * w * 0.58, 0.35 * rise - 0.78, u, 3.3, 1.24 + 0.5 * sin(x * 7), 5, 0x9baf4f);
+        if (!dry) b.grass(x - s * w * 0.58, 0.35 * rise - 0.78, u, 3.3, 1.24 + 0.5 * sin(x * 7), 5, 0x9baf4f);
         if (port === 1 || port === 3)
           crag(b, s * (31 + 8 * b.rand()), -2.6, u, 2, 1.42, 2, sand, port === 1 ? 0xe78060 : tip, 6);
       }
     }
   }
-  landmark(b, port, -47, -76);
+  if (port < 4) landmark(b, port, -47, -76);
+  else foreignHeadland(b, port, tree, crag);
   mountains(b, port, 0);
   b.seabed(profiles);
   return b.mesh('Sailing lane • shore, reefs and arch');
