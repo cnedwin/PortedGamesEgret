@@ -57,3 +57,25 @@ test('the trail lamp reacts at the exact seal thresholds and clears off the deto
   paintPaceLamp(lamp.graphics, trailPace(false, 36));
   assert.equal(lamp.width, 0);
 });
+
+test('removing the dashboard releases cruise, pedals and steering without resuming a paused drive', async t => {
+  const {createEngine}=await import('@egret/engine');
+  const {driveGate}=await import('../src/ui/hud.mjs');
+  const engine=await createEngine({host:{surface:{},start(){},stop(){},async close(){},setTimeout(){return()=>{};}}});
+  t.after(()=>engine.dispose());
+  const root = engine.stage.addChild(new Sprite());
+  const controls = { steer: 0, brake: 0, throttle: 0, holdSpeed: false };
+  const pedal = { setEnabled(value) { this.enabled = value; } };
+  const gate = driveGate(root,[pedal],controls);
+  gate.setDriving(true);
+  Object.assign(controls,{ steer: -.5, throttle: 1, holdSpeed: true });
+  engine.stage.removeChild(root);
+  assert.deepEqual(controls,{steer:0,brake:0,throttle:0,holdSpeed:false});
+  assert.equal(pedal.enabled,false);
+  gate.setDriving(false);
+  engine.stage.addChild(root);
+  assert.equal(pedal.enabled,false);
+  gate.setDriving(true);
+  assert.equal(pedal.enabled,true);
+  gate.dispose();
+});

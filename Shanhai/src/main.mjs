@@ -1,3 +1,4 @@
+import { observeDisplay } from '@egret/engine/display';
 import {Scene3D,createPerspectiveCamera3D,createGradientCubeTexture3D} from '@egret/engine/world3d';
 import {createWebGL2Renderer3D,loadGltfFromUrl3D,play3dAttached} from '@egret/engine/webgl2/world3d';
 import {browserSaveStorage} from '@egret/engine/web/kit';
@@ -701,6 +702,9 @@ async function run(){
       hud=createHud(game);
       menus=accessibility(game,hud,command);
       input=controls(game,hud,command,f=>eye.magnify(f),playing,view,(u,v)=>eye.aim(u,v,s.player));
+      // Detaching the HUD cancels queued attacks and movement independently
+      // of page visibility. Model streaming keeps the same HUD and left thumb.
+      game.scope.use({dispose:observeDisplay(game.ui,{removedFromStage:input.reset})});
       const hidden=()=>{if(document.hidden&&playing())command('pause')};
       const pagehide=()=>{input.reset();if(!title)checkpoint()};
       document.addEventListener('visibilitychange',hidden);

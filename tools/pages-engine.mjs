@@ -7,24 +7,23 @@ import {
 import { dirname, join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { planJyClient } from './pages-jy.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
-const reviewed = new Map([
-  // Only enable a snapshot after checking its dependency graph and the source-mode games.
-  ['cb6e72e1a232a1fc286035f053b1d065e3c8ed68', 'ca1afefa8ef307c4bb4248bb3b7d1cfb75a0551b6e96d3d93003b548a1d7a455'],
-  ['bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8', 'dbf297c386a2ef1acb06134b6b1e7e0302a78ff04eaaf7d8bb8fce693324f6b7'],
-]);
+// Review both the dependency graph and the source-mode games before updating.
+export const pagesEngine = Object.freeze({
+  revision: 'ebe0a1984fa517f1a98365ffd75a57297c5d5c45',
+  fingerprint: '77fd9fec4fc328d48655f3041e08023caee18f27379e707284d8b21efa3f3378',
+});
+const reviewed = new Map([[pagesEngine.revision, pagesEngine.fingerprint]]);
 const nodeLauncherHash = '2fe5b1ecc55ce86bf582056fdaabf89c90cd89f8b9bc40feb9d7fcdf055af1fd';
-const localOnly = new Map([
-  ['JY', 'game-local preload lists and custom loader'],
-]);
 const read = path => readFileSync(path, 'utf8');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
-// The reviewed 7.5 loader builds its worker from a Blob. Both transcoder URLs
+// The reviewed 7.6 loader builds its worker from a Blob. Both transcoder URLs
 // resolve against the document, so moving this exact module cannot move them.
 function reviewedWorker(revision, name, bytes) {
-  return revision === 'cb6e72e1a232a1fc286035f053b1d065e3c8ed68' &&
+  return revision === 'ebe0a1984fa517f1a98365ffd75a57297c5d5c45' &&
     name === 'engine/dist/web/ktx2/BrowserKtx2.js' &&
     sha256(bytes) === '432ef3d58911c2ecc304924444329f4c6850a74a69c319766853fb1dbf5c7ce0';
 }
@@ -80,6 +79,17 @@ function rewriteMap(html, vendor, revision, modules) {
   return html.slice(0, at) + after + html.slice(at + raw.length);
 }
 
+function planPage(folder, vendor, revision, modules) {
+  const index = join(folder, 'index.html');
+  const html = read(index);
+  const updated = rewriteMap(html, vendor, revision, modules);
+  if (!updated) return;
+  return () => {
+    writeFileSync(index, updated);
+    return Buffer.byteLength(html) - Buffer.byteLength(updated);
+  };
+}
+
 // The reviewed egret/ tree serves only the Node CLI, guide and pngjs verifier.
 // Keep every license. Leave unrecognized launchers and their files intact.
 function omitNodeTools(vendor, files) {
@@ -133,18 +143,13 @@ export function compactPagesEngine(directory, source = repository, pins = review
       continue;
     }
     const modules = new Set(files.filter(name => !name.startsWith('egret/') && name.endsWith('.js')));
-    const index = join(folder, 'index.html');
-    const html = read(index);
-    const updated = !localOnly.has(game) && rewriteMap(html, vendor, revision, modules);
-    if (!updated && !localOnly.has(game)) {
+    const update = game === 'JY' ? planJyClient(folder, revision, modules)
+      : planPage(folder, vendor, revision, modules);
+    if (!update) {
       skipped[game] = 'unsupported page base, loader or import map';
       continue;
     }
     saved += omitNodeTools(vendor, files);
-    if (localOnly.has(game)) {
-      skipped[game] = localOnly.get(game);
-      continue;
-    }
     const dest = 'shared/egret/' + revision + '/';
     for (const name of [...modules, 'LICENSE', 'NOTICE', 'robust-predicates/LICENSE']) {
       const path = join(vendor, name);
@@ -167,8 +172,7 @@ export function compactPagesEngine(directory, source = repository, pins = review
       saved += bytes.length - Buffer.byteLength(forward);
       forwards++;
     }
-    writeFileSync(index, updated);
-    saved += Buffer.byteLength(html) - Buffer.byteLength(updated);
+    saved += update();
     games++;
   }
   return { games, forwards, shared: shared.size, saved, skipped };
@@ -189,8 +193,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(summary);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
     for (const [game, reason] of Object.entries(skipped)) {
-      const warning = localOnly.get(game) === reason ? '' : '::warning::';
-      console.log(warning + 'Kept local: ' + game + ' (' + reason + ')');
+      console.log('::warning::Kept local: ' + game + ' (' + reason + ')');
     }
   }
 }

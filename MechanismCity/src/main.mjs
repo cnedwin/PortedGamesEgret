@@ -35,6 +35,9 @@ const game = await createBrowserGame({
   backend: params.get('backend') ?? 'webgl2',
   pixelRatio: matchMedia('(pointer: coarse)').matches ? Math.min(window.devicePixelRatio || 1, 1.5) : undefined,
   effects: true,
+  // The title uses the whole portrait design. Puzzle scenes keep the
+  // original 16:9 playfield and the separate large controls below it.
+  portrait: { width: 480, height: 900 },
   fit: 'contain',
   fitTo: document.querySelector('#playfield'),
   clearColor: 0x0d1418,
@@ -68,7 +71,10 @@ const sound = await createSound(scope, save.data.settings);
 
 // The semantic tree: one for the whole game, projected into the page for screen readers and for tests.
 const semantics = createUiSemantics();
-const projection = scope.use(createBrowserSemantics({ semantics, canvas, width: WIDTH, height: HEIGHT, label: tr('千机巧匠 · Mechanism City', 'Mechanism City'), onError: (cause) => console.warn('semantics', cause) }));
+const projection = scope.use(createBrowserSemantics({ semantics, canvas, width: game.screen.width, height: game.screen.height, label: tr('千机巧匠 · Mechanism City', 'Mechanism City'), onError: (cause) => console.warn('semantics', cause) }));
+
+// Project the same logical bounds that Egret uses for input after a turn.
+scope.use({ dispose: game.onScreenChange(({ width, height }) => projection.sync({ width, height })) });
 
 // Named actions over keys and gamepads, read each frame. A key a focused control took (Space on a button, the
 // arrows on the slider) presses no action as well.
@@ -147,12 +153,12 @@ async function show(name, options) {
   const old = screen;
   screen = null;
   old?.dispose();
+  frameHost.dataset.screen = name;
   screen = await SCREENS[name](app, options);
   screen.name = name;
   app.hasEntered = true;
   lastFocus = '';
   canvas.dataset.screen = name;
-  frameHost.dataset.screen = name;
   semantics.publish();
   screen.focusFirst?.();
 }

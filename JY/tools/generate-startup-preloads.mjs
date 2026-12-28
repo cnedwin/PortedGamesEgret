@@ -1,23 +1,31 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import { SourceTextModule } from 'node:vm';
-import { makeGameImports, shippedGameFile } from '../src/browser-imports.mjs';
+import { browserEngineRoot, makeGameImports, shippedGameFile } from '../src/browser-imports.mjs';
 
-const folder = new URL('../', import.meta.url);
+// During a Pages build inspect the staged modules without executing staged code.
+// Re-parse after bundling so only the actual static graph becomes a preload.
+const pages = process.argv[2] === '--pages';
+const folder = pages ? pathToFileURL(process.argv[3] + '/') : new URL('../', import.meta.url);
 const mount = new URL('https://jy.invalid/JY/');
+const engineRoot = pages ? '../shared/egret/' + process.argv[4] + '/' : browserEngineRoot;
+if (pages && !/^[a-f0-9]{40}$/.test(process.argv[4])) throw Error('Expected Pages engine revision');
+const engine = new URL(engineRoot, mount);
 const virtualPlay = new URL('play/', mount);
 const output = new URL('src/browser-startup-modules.mjs', folder);
 const homeManifest = new URL('web/jyx2/home3d/scene.json', folder);
 const manifests = JSON.parse(await readFile(new URL('vendor/importmap.json', folder), 'utf8'));
 const imports = makeGameImports(manifests,
-  (name, file) => new URL(`vendor/${name}/${file}`, mount).href,
+  (name, file) => new URL(`${name}/${file}`, engine).href,
   name => new URL(`third-party/${name}/index.js`, mount).href);
 
 async function moduleGraph(entry, alreadyLoaded = new Set()) {
   const pending = [new URL(entry, virtualPlay)];
   const paths = new Set();
   for (const url of pending) {
-    if (!url.href.startsWith(mount.href)) throw Error('Unexpected startup dependency ' + url.href);
-    const path = url.href.slice(mount.href.length);
+    const path = url.href.startsWith(engine.href) ? engineRoot + url.href.slice(engine.href.length)
+      : url.href.startsWith(mount.href) ? url.href.slice(mount.href.length) : undefined;
+    if (!path || pages && path.startsWith('vendor/')) throw Error('Unexpected startup dependency ' + url.href);
     if (paths.has(path) || alreadyLoaded.has(path)) continue;
     paths.add(path);
     const file = path.startsWith('play/') ? shippedGameFile(path.slice('play/'.length)) : path;

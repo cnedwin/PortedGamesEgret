@@ -7,6 +7,7 @@ import {createWorld} from './world.mjs';
 import {createPress} from './press.mjs';
 import {createTrail} from './trail.mjs';
 import {createFox} from './fox.mjs';
+import {watchFlightClock} from './flight-clock.mjs';
 import {createControls} from './input.mjs';
 import {createScore} from './audio/score.mjs';
 import {openSave,bindResult,unlocked} from './saves.mjs';
@@ -273,6 +274,7 @@ async function boot(){
   if(event.persisted)return;
   dispose();
  });
- startWorld3DLoop(engine,fail);
+ watchFlightClock(engine.clock,canvas,scope,()=>{if(live())dispatch('pause');});
+ scope.use(startWorld3DLoop(engine,fail));
 }
 boot().catch(fail);

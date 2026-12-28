@@ -203,3 +203,19 @@ test('quick keyboard item taps survive a long frame, without triggering a drift'
   browser.dispatchEvent(new Event('blur'));
   assert.equal(input.poll(.1).drift, false);
 });
+
+test('removing a race control clears only its own hold and no action leaks into the next HUD', async t => {
+  const { input, buttons, targets, begin, end } = await setup(t);
+  const drift = begin('drift', 1), left = begin('left', 2);
+  const parent = targets.drift.parent;
+  parent.removeChild(targets.drift);
+  assert.equal(buttons.drift.held, false);
+  assert.equal(input.poll(.1).drift, false);
+  assert.equal(input.poll(.1).steer, -1);
+  parent.addChild(targets.drift);
+  end(drift);
+  const next = begin('drift', 3);
+  assert.equal(input.poll(.1).drift, true);
+  end(next);
+  end(left);
+});

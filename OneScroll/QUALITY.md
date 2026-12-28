@@ -1,5 +1,11 @@
 # 墨印徽州 · 样片验收
 
+## 7.6.0 · 2026-12-28 · 落笔中断与续读 / Interrupted strokes and bookmarks
+
+Mac 上 96 项 Node 测试通过。Edge 159、Apple M4 Pro Metal、400 × 860 模拟触控完成中文三幕，20 项验收通过。临时切离舞台或丢失焦点时，行走和未完成的笔画一起清空。双指取消、抬手落笔和跨页续读通过。封面和人物近景与原参考图相差 1.29% 和 0.67%。本轮未测手机。
+
+All 96 Node tests and 20 Chinese browser checks passed on Mac with Edge 159, Apple M4 Pro Metal and a 400 × 860 emulated touch screen. Losing focus or leaving the stage clears queued movement and the unfinished stroke. The three districts, second-finger cancellation, ink on release and bookmark restoration passed. The cover differed by 1.29% and the portrait by 0.67% from the original references. No phone run.
+
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
 白鹭 7.5.0 本地发布包，Node 89/89。Windows Chrome 159 无头模式，WebGL2、RTX 5090 Laptop，400×860 触控模拟。中文路线 18/18，原封面和人物近景差异 1.90% 与 1.61%，未替换基线。英文路线 16/16。两版走完三幕、传拓、煎豆腐、错印重试、朱砂版、石坊、校勘和合卷，跨页续读和另起一卷保留旧印谱。收卷时评定文字、落款图和按钮各有独立区域。

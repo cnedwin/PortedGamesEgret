@@ -279,7 +279,7 @@ See [training verification](docs/COURT.md#verification) for repeatable checks. T
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 [`cb6e72e1a232a1fc286035f053b1d065e3c8ed68`](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68)，见 [vendor/SOURCE.md](vendor/SOURCE.md)。 · Engine commit `cb6e72e1`.
+- 引擎提交 [`ebe0a1984fa517f1a98365ffd75a57297c5d5c45`](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45)，见 [vendor/SOURCE.md](vendor/SOURCE.md)。 · Engine commit `ebe0a198`.
 - 生成命令（在引擎仓库里）· Made with, in the engine repository:
 
 ```sh

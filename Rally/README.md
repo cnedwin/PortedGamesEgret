@@ -252,9 +252,9 @@ The race rules (handling, rival driving, items, laps and places) can run a whole
 
 After editing sources or updating Egret, rebuild from the repository root with `node tools/field-bundle.mjs Rally` (esbuild 0.28.2), then run `node --test tools/field-bundle.test.mjs`. Use `?modules=1` for a direct source comparison.
 
-`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0); see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
+`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `ebe0a1984fa517f1a98365ffd75a57297c5d5c45` (v7.6.0); see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
 
 官方生成命令（从引擎 8ef4cf3a 的检出目录运行，入口以 SOURCE.md 为准）：
 

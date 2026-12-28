@@ -1,5 +1,11 @@
 # 品质验收 · Quality — 钢铁狂潮：重装战区 · Ironclad Blitz
 
+## 7.6.0 · 2026-12-28 · 按钮离台与画面对照 / Button release and visual comparison
+
+Mac 上 35 项 Node 测试通过。屏幕切换时，离台按钮会解除按下状态，旧触点抬起时不再触发操作。Chromium 153 SwiftShader 浏览器验收通过 15 项，机库标题与原参考图相差 4.08%，超过 2% 阈值。用同一台 Mac 复跑提交 `5c479e2b` 的 7.5.0，两个版本的机库截图逐字节一致。原参考图没有当前关卡的星级任务说明。保留该图和阈值。7.6.0 的设置和战场差异分别为 1.55% 和 0.44%。本轮未测手机。
+
+All 35 Node tests passed on Mac. Leaving the stage now disarms a held button before the old contact lifts. Chromium 153 SwiftShader passed 15 browser checks. The hangar differed by 4.08% from its reference against a 2% limit. Replaying 7.5.0 at `5c479e2b` on the same Mac yielded a byte-identical hangar screenshot. The reference predates the stage objectives. We kept the reference and limit unchanged. On 7.6.0 the settings and combat captures differed by 1.55% and 0.44%. No phone run.
+
 ## 玩家反馈 · 装甲、弹道与火力星 / Armor, sights and stars
 
 Mac 上 34 项 Node 测试和引擎检查通过，通用核验零引擎警告。Edge Metal 下核对了低装甲、双发轨迹、伤害、装填和破钢说明。战场新增车顶装甲条，审阅新旧截图后更新战场参考图，复测差异 0.44%。SwiftShader 验收 15/16，机库旧图未显示勋章目标，差异 4.08%。修改前后同机拍摄的机库图逐字节相同，保留原参考图和 2% 阈值。本轮没有手机实测。

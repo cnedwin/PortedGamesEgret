@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
   <title>天穹轰炸：奥术铁砧 · Skyforge Blitz</title>
-  <meta name="description" content="基于白鹭引擎 7.5.0 的欧美潮玩风格 2.5D 立体破坏弹道射击游戏：角度力度风偏博弈、CT 行动队列、三叉戟挖坑秒杀与巨型机械熔岩龙首领战。">
+  <meta name="description" content="基于白鹭引擎 7.6.0 的欧美潮玩风格 2.5D 立体破坏弹道射击游戏：角度力度风偏博弈、CT 行动队列、三叉戟挖坑秒杀与巨型机械熔岩龙首领战。">
   <meta name="theme-color" content="#0b1222">
 <!-- egret-launch -->
 <script>(function launch(zh, en, base, glow, light, folder) {
@@ -135,8 +135,8 @@
     "@egret/runtime/ui": "./vendor/runtime/dist/ui/index.js",
     "@egret/runtime/paragraph": "./vendor/runtime/dist/paragraph/index.js",
     "@egret/engine/ui": "./vendor/engine/dist/ui/index.js",
-    "robust-predicates": "./vendor/robust-predicates/index.js",
     "#egret-textured-frame-state": "./vendor/engine/dist/internal/texturedFrameState.js",
+    "robust-predicates": "./vendor/robust-predicates/index.js",
     "@egret/runtime/text": "./vendor/runtime/dist/text/index.js",
     "@egret/engine/text": "./vendor/engine/dist/text.js",
     "@egret/runtime/input": "./vendor/runtime/dist/input/index.js",
@@ -158,7 +158,9 @@
     "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js",
     "@egret/engine/web/gestures": "./vendor/engine/dist/web/gestures.js",
     "@egret/engine/web/hover": "./vendor/engine/dist/web/hover.js",
-    "@egret/engine/web/text": "./vendor/engine/dist/web/text.js"
+    "@egret/engine/web/text": "./vendor/engine/dist/web/text.js",
+    "#egret-display": "./vendor/engine/dist/display.js",
+    "@egret/engine/display": "./vendor/engine/dist/web/display.js"
   }
 }
   </script>
@@ -189,7 +191,7 @@
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     const source = query.has('source') || (local && !query.has('bundle'));
     try {
-      await import(source ? './src/main.mjs' : './bundle/game.mjs?v=2d6e81e7c6421195');
+      await import(source ? './src/main.mjs' : './bundle/game.mjs?v=efe6f2ac6fe74140');
     } catch (error) {
       globalThis.egretLaunch?.fail();
       console.warn('Launch failed', error);

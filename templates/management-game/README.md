@@ -41,4 +41,8 @@ The ferry family waits on the path by the bridge. Choose a marked site with a mo
 
 ## 引擎副本 · Engine copy
 
-模板预览共享桃溪的公开引擎副本。生成工程会获得独立副本和来源说明。The preview shares the Peach Creek engine copy. Generated games have their own vendor directory and provenance. Preview commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`.
+预览使用《桃溪县令》的白鹭 7.6.0 引擎入口。首次检出时在仓库根目录运行 `node tools/engine-files.mjs hydrate --game PeachCreek`。新建项目会在自己的 `vendor/` 中获得完整副本、许可和工具。
+
+The preview uses Peach Creek’s Egret 7.6.0 entries. On a fresh checkout run `node tools/engine-files.mjs hydrate --game PeachCreek` at the repository root. A newly created game gets its own engine, licenses and tools in `vendor/`.
+
+[引擎来源 · Engine source](../../PeachCreek/vendor/SOURCE.md) · `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`

@@ -33,9 +33,9 @@ Tab 在按钮之间移动焦点，空格或回车按下；选关时方向键换�
 
 Tab moves between the buttons and Space or Enter presses them; on the level list the arrows choose and Enter starts. On a gamepad the d-pad turns the bow and sets the power, A fires, Y shows the whole city and B goes back.
 
-手机竖屏时，可在棋盘下方用大按钮推进对白、发射、看全景、重来和打开设置，也可以直接在棋盘上拉弦。
+竖屏标题使用 480 × 900 的逻辑舞台，设置和语言按钮随屏幕方向重新排布。进入关卡后保留 16:9 棋盘，可在棋盘下方用大按钮推进对白、发射、看全景、重来和打开设置，也可以直接在棋盘上拉弦。
 
-In portrait on a touch device, use the controls below the board to advance dialogue, fire, zoom out, restart or open settings. Pull back on the board to aim and fire.
+The portrait title uses a 480 × 900 logical stage. Puzzles retain the 16:9 board. On a portrait touch device, use the controls below the board to advance dialogue, fire, zoom out, restart or open settings. Pull back on the board to aim and fire.
 
 - **弹丸**：铁丸（常规）、沉丸（更大更沉，撞得更狠）、雷丸（撞上就炸开，掀开周围的东西、炸断绳子）。每关给的弹丸有限，写在左上角。
 - **机关**：木块会被打翻；木箱打得够狠会碎；绳子被弹丸擦过就断，吊着的东西落下；跷跷板一头挨打，另一头上的东西被抛起来；弹簧把落上去的东西弹高；踏板压住时闸门升起。
@@ -160,8 +160,8 @@ The tests replay the recorded solution of every level in Node through the same s
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `ebe0a1984fa517f1a98365ffd75a57297c5d5c45` (v7.6.0), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
 
 入口 · Entries: `@egret/engine`, `@egret/engine/physics2d`, `@egret/engine/tilemap`, `@egret/engine/camera`, `@egret/engine/particles`, `@egret/engine/bitmapfont`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/web/semantics`, `@egret/engine/kit`, `@egret/engine/web/kit`, `@egret/engine/audio`, `@egret/engine/web/audio`, `@egret/engine/web/video`, `@egret/engine/web/game`, `@egret/engine/web/hover`, `@egret/engine/text`, `@egret/engine/web/text`.

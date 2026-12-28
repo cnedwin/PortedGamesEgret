@@ -29,44 +29,34 @@ const options={
   plugins:[{name:'local-egret',setup(build){
     build.onResolve({filter:/^(@egret\/|#egret-|robust-predicates$)/},({path})=>{
       if(!Object.hasOwn(imports,path))throw Error('Unmapped engine import '+path);
-      return {path:resolve(imports[path])};
+      return build.initialOptions.external && path.startsWith('@egret/')
+        ? {path,external:true} : {path:resolve(imports[path])};
     });
   }}],
 };
-const workers=await esbuild.build({...options,splitting:false,entryNames:'[name]-[hash]',
-  entryPoints:{surfaces:'src/surface-worker.mjs',shadow:'src/shadow-worker.mjs'}});
+// Keep the engine out of both the document chunks and the worker bodies.
+// The separately hashed worker module can also run in a local static copy.
+const world = await esbuild.build({ ...options, entryNames: '[name]', entryPoints: { 'worker-world3d': 'tools/worker-world3d.mjs' } });
+const workerImports = [{ name: 'worker-world3d', setup(build) {
+  build.onResolve({ filter: /^@egret\/engine\/world3d$/ }, () => ({ path: './worker-world3d.mjs', external: true }));
+} }];
+const workers=await esbuild.build({...options,plugins:workerImports,splitting:false,entryNames:'[name]-[hash]',
+  entryPoints:{surfaces:'src/surface-worker.mjs',shadow:'src/shadow-worker.mjs',panels:'src/panels-worker.mjs'}});
 const workerName=prefix=>basename(workers.outputFiles.find(file=>basename(file.path).startsWith(prefix+'-')).path);
 const workerFile=workerName('surfaces'),shadowWorkerFile=workerName('shadow');
-// Panel geometry uses World3D on both threads. Split these entries together so a
-// worker gets the same engine chunks without its own copy or a URL-table request.
-const panelToken='./__PANEL_WORKER__.mjs';
-const result=await esbuild.build({...options,entryPoints:{game:'src/main.mjs',panels:'src/panels-worker.mjs'},entryNames:'[name]-[hash]',
-  define:{STATION_WORKER:JSON.stringify('./'+workerFile),SHADOW_WORKER:JSON.stringify('./'+shadowWorkerFile),PANEL_WORKER:JSON.stringify(panelToken)}});
-const graph=result.metafile.outputs;
-const findEntry=source=>Object.keys(graph).find(file=>graph[file].entryPoint===source);
-const mainPath=findEntry('src/main.mjs'),panelPath=findEntry('src/panels-worker.mjs');
-const panelWorkerFile=basename(panelPath);
-function dependencies(file,seen=new Set()){
-  if(seen.has(file))return seen;
-  seen.add(file);
-  for(const part of graph[file].imports)if(!part.external&&part.kind==='import-statement')dependencies(part.path,seen);
-  return seen;
-}
-const mainModules=dependencies(mainPath);
-const panelSharedChunks=[...dependencies(panelPath)].filter(file=>mainModules.has(file)&&
-  Object.keys(graph[file].inputs).some(input=>input.startsWith('vendor/engine/'))).map(file=>basename(file));
-if(!panelSharedChunks.length)throw Error('Expected panel worker and game to share engine chunks');
+const panelWorkerFile=workerName('panels');
+const result=await esbuild.build({...options,external:['@egret/*'],entryPoints:{game:'src/main.mjs'},entryNames:'[name]-[hash]',
+  define:{STATION_WORKER:JSON.stringify('./'+workerFile),SHADOW_WORKER:JSON.stringify('./'+shadowWorkerFile),PANEL_WORKER:JSON.stringify('./'+panelWorkerFile)}});
+const mainPath=Object.keys(result.metafile.outputs).find(file=>result.metafile.outputs[file].entryPoint==='src/main.mjs');
 const inputs={},outputs={};
-const sources=new Set(['vendor/importmap.json','tools/bundle.mjs',...Object.keys(workers.metafile.inputs),...Object.keys(result.metafile.inputs)].map(k=>k.split('?')[0]));
+const sources=new Set(['vendor/importmap.json','vendor/SOURCE.md','tools/bundle.mjs',...Object.keys(world.metafile.inputs),...Object.keys(workers.metafile.inputs),...Object.keys(result.metafile.inputs)].map(k=>k.split('?')[0]));
 for(const name of [...sources].sort())inputs[name]=sha(await text(name));
 await mkdir('bundle',{recursive:true});
-for(const file of [...workers.outputFiles,...result.outputFiles]){
-  let name=basename(file.path),data=file.contents;
+for(const file of [...world.outputFiles,...workers.outputFiles,...result.outputFiles]){
+  let name=basename(file.path);
+  const data=file.contents;
   if(name===basename(mainPath)){
-    // The worker filename is known only after splitting. Hash the bytes that will
-    // actually ship, so changing just the worker also updates the HTML entry.
-    if(!file.text.includes(panelToken))throw Error('PANEL_WORKER must be referenced in the game entry');
-    data=file.text.replaceAll(panelToken,'./'+panelWorkerFile);
+    // Keep the published entry addressed by its exact bytes.
     name='game-'+sha(data).slice(0,16).toUpperCase()+'.mjs';
   }
   outputs[name]=sha(data);
@@ -77,7 +67,7 @@ const engine=JSON.parse(await text('engine-files.json')).revision;
 const page=(await text('index.html')).replace(/'\.\/bundle\/game-[A-Z0-9]+\.mjs'/g,"'./bundle/"+entry+"'");
 if(!entry||!page.includes("'./bundle/"+entry+"'"))throw Error('Missing production entry in index.html');
 await writeFile('index.html',page);
-await writeFile('bundle/manifest.json',JSON.stringify({engine,esbuild:esbuild.version,entry,workerFile,shadowWorkerFile,panelWorkerFile,panelSharedChunks,models,detail,inputs,outputs},null,2)+'\n');
+await writeFile('bundle/manifest.json',JSON.stringify({engine,esbuild:esbuild.version,entry,workerFile,shadowWorkerFile,panelWorkerFile,models,detail,inputs,outputs},null,2)+'\n');
 for(const name of await readdir('bundle')){
   if(/^(chunk|game|surfaces|shadow|panels)-[A-Z0-9]+\.mjs$/.test(name)&&!(name in outputs))await unlink('bundle/'+name);
 }

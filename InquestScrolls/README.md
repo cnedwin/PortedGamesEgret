@@ -82,6 +82,7 @@ On LAN HTTP, browsers without `crypto.subtle.digest` use engine labels for parag
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `observeDisplay`, `setZIndex` (7.6) | 关闭卷片时归还图片租约。关闭卷宗也会取消尚在加载的老秦指引。 · Closing a card releases its picture. Closing a dossier cancels any pending lesson from Old Qin. | `src/view/pictures.mjs`, `src/view/casebook.mjs` |
 | `@egret/engine/play` · `game.browser.prepareTextures` | 开卷时优先准备底画和场上人物、物件，证物特写等打开卷片时再绘制 · Prepare the panorama and its figures and props when a case opens. Evidence close-ups can wait for their cards | `src/view/pictures.mjs`, `src/view/casebook.mjs` |
 | `@egret/engine` · `beginRadialGradientFill` | 提示在证物落点留一道空心金圈，随长卷平移缩放，圈宽保持不变 · A hollow gold halo tracks the clue pin and stays the same screen size while zooming | `src/view/scene.mjs` |
 | `@egret/engine/play` · `play` | 画布、舞台、帧循环；横屏 1280×720、竖屏 720×1280 两套布局，`fit: expand` 与 `arrange` 重排；键盘、指针、手柄、`onTap`、`tween`、`after` · canvas, stage and loop; the wide and tall layouts, reflowed on rotation; keys, pointer, pad, taps, tweens, timers | [src/main.mjs](src/main.mjs) |
@@ -157,10 +158,10 @@ On LAN HTTP, browsers without `crypto.subtle.digest` use engine labels for parag
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
 The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit
-`cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0), copied by the engine's `tools/vendor-game.mjs`; see
+`ebe0a1984fa517f1a98365ffd75a57297c5d5c45` (v7.6.0), copied by the engine's `tools/vendor-game.mjs`; see
 [vendor/SOURCE.md](vendor/SOURCE.md).
 
 ```sh

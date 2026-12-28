@@ -1,3 +1,4 @@
+import { setSortableChildren, setZIndex } from '@egret/engine/display';
 // 各个画面：标题、开场短片、选关、关卡、结算、结局。每个画面是一个作用域，离开时一起回收。
 // The screens: the title, the opening film, choosing a level, a level, its result and the end. Each screen
 // has a scope of its own and is let go whole when the game moves on.
@@ -63,7 +64,14 @@ export async function titleScreen(app) {
     kit = createScreenKit(game, scope, { semantics, sound: app.sound, prefix: 'title' });
   const cover = await app.art.cover();
   const ui = game.stage.addChild(scope.use(new DisplayObjectContainer()));
-  placeIllustration(ui, scope, cover);
+  const panorama = placeIllustration(ui, scope, cover);
+  const tower = placeIllustration(ui, scope, cover, { width: 480, height: 900, focusX: .79 });
+  // Reveal the gate on the right side of the painting, with the title
+  // against its sky and the two rows of controls against the foreground.
+  const mist = ui.addChild(scope.use(new Sprite()));
+  mist.graphics.beginLinearGradientFill(0, 0, 0, 900, stops([0, 0x071c21, .93], [.23, 0x102225, .69],
+    [.41, 0x112427, .04], [.5, 0x0e2122, .06], [.68, 0x0a1b1e, .84], [1, 0x061317, 1]))
+    .drawRect(0, 0, 480, 900).endFill();
   const shade = ui.addChild(scope.use(new Sprite()));
   shade.graphics.beginLinearGradientFill(0, 0, 650, 0, stops([0, 0x08191d, 0.94], [0.35, 0x091c21, 0.72], [0.7, 0x092023, 0.22], [1, 0x07191b, 0]))
     .drawRect(0, 0, 960, 540).endFill();
@@ -100,7 +108,26 @@ export async function titleScreen(app) {
   // In a narrow letterbox, arrange the same controls in two rows. Scaling
   // the roots keeps art, hit areas, focus rings and semantic bounds together.
   const original = buttons.map(({ root }) => [root.x, root.y]);
-  function arrange({ scale }) {
+  function arrange({ width, height, scale }) {
+    const tall = height > width;
+    tower.visible = mist.visible = tall;
+    panorama.visible = shade.visible = rule.visible = !tall;
+    titleBox.x = tall ? (english ? -9 : -14) : 0;
+    titleBox.scaleX = titleBox.scaleY = tall && english ? .86 : 1;
+    if (tall) {
+      const startWidth = 394;
+      const minorScale = Math.max(1.4, Math.min(1.65, 44 / scale / 51));
+      const second = 818 - minorScale * 51;
+      buttons.forEach(({ root }, i) => {
+        root.scaleX = root.scaleY = i ? minorScale : startWidth / 280;
+        root.x = i === 0 ? (width - startWidth) / 2 : i % 2 ? width / 2 - 9 - 133 * minorScale : width / 2 + 9;
+        root.y = i === 0 ? second - minorScale * 51 - 126 : i < 3 ? second - minorScale * 51 - 16 : second;
+      });
+      credit.display.x = (width - credit.display.width) / 2;
+      credit.display.y = 851;
+      semantics.publish();
+      return;
+    }
     const compact = 51 * scale < 44;
     const h = Math.min(134, Math.max(70, Math.ceil(47 / scale)));
     const top = Math.max(238, Math.min(264, 512 - 2 * h));
@@ -303,7 +330,10 @@ export async function selectScreen(app, { focus } = {}) {
   track.x = thumb.x = VIEW.x;
   track.y = thumb.y = VIEW.y + VIEW.height + 22;
   track.graphics.beginFill(0x000000, 0.4).drawRoundRect(0, -4, VIEW.width, 8, 4, 4).endFill();
-  ui.setChildIndex(thumb, ui.numChildren - 1);
+  // Keep the drag target above its track without changing keyboard or logical order.
+  setSortableChildren(ui, true);
+  setZIndex(thumb, 1);
+  track.touchEnabled = false;
   thumb.touchEnabled = true;
   const scroll = kit.own(
     createScrollControl({
@@ -324,7 +354,7 @@ export async function selectScreen(app, { focus } = {}) {
     const { start, length } = scroll.thumb;
     thumb.graphics.clear();
     thumb.graphics.lineStyle(1.5, INK, 1).beginLinearGradientFill(0, 0, 0, 14, stops([0, 0xf6d88a], [1, 0xb07c34])).drawRoundRect(start, -7, length, 14, 7, 7).endFill().lineStyle(0);
-    thumb.hitArea = { x: start - 6, y: -14, width: length + 12, height: 28 };
+    thumb.hitArea = { x: start - 8, y: -22, width: length + 16, height: 44 };
   }
   function reveal(index) {
     const x = cards[index].card.x;

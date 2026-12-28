@@ -51,16 +51,23 @@ test('published chunks, engine, source and artwork have one consistent version',
     assert.ok(outputs.includes(file));
     assert.ok(entry.includes('./'+file),'missing relative worker URL for '+file);
   }
-  assert.ok(manifest.panelSharedChunks.length,'panel generation must reuse Egret');
-  for(const file of [manifest.entry,manifest.panelWorkerFile]){
-    const modules=new Set([file]);
-    for(const module of modules){
-      const code=await text('bundle/'+module);
-      for(const [,part] of code.matchAll(/\b(?:from|import)\s*["']\.\/(chunk-[A-Z0-9]+\.mjs)["']/g))modules.add(part);
-    }
-    for(const part of manifest.panelSharedChunks){
-      assert.ok(outputs.includes(part) && modules.has(part),file+' must import '+part);
-    }
+  assert.ok(manifest.outputs['worker-world3d.mjs']);
+  // Each named binding used in a worker must exist both in the standalone
+  // static copy and in the public module forwarded by the Pages export.
+  await import('../vendor/node-register.mjs');
+  const localWorld = await import('../bundle/worker-world3d.mjs');
+  const contract = await import('../tools/worker-world3d.mjs');
+  const publicWorld = await import('@egret/engine/world3d');
+  assert.deepEqual(Object.keys(localWorld), Object.keys(contract));
+  for (const key of Object.keys(contract)) {
+    assert.equal(typeof localWorld[key], 'function', key);
+    assert.equal(contract[key], publicWorld[key], key);
+  }
+  assert.match(entry,/from\s*["']@egret\/engine/);
+  for(const worker of [manifest.workerFile,manifest.shadowWorkerFile,manifest.panelWorkerFile]){
+    const code=await text('bundle/'+worker);
+    if(worker!==manifest.shadowWorkerFile)assert.ok(code.includes('./worker-world3d.mjs'));
+    assert.doesNotMatch(code,/from\s*["'](?:@egret\/|#egret-|\.\/chunk-)/,'workers have no document import map');
   }
   for(const name of outputs){
     const code=await text('bundle/'+name);

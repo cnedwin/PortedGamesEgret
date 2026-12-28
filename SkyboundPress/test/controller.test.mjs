@@ -61,3 +61,40 @@ test('extra HID buttons and axes are irrelevant to a standard jump and steering'
   pad.buttons[0]={pressed:false,value:0};
   assert.equal(poll().held,false);
 });
+
+test('hidden flights survive long RAF gaps and overlapping graphics loss without resuming another pause',async t=>{
+  const {watchFlightClock}=await import('../src/flight-clock.mjs');
+  const {createEngine}=await import('@egret/engine');
+  const {startWorld3DLoop}=await import('@egret/engine/webgl2/world3d');
+  setup(t,()=>[]);
+  let frame,pauses=0;
+  for(const [name,impl] of Object.entries({requestAnimationFrame:fn=>{frame=fn;return 1;},cancelAnimationFrame:()=>{frame=null;}})){
+    const old=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{configurable:true,value:impl});
+    t.after(()=>{if(old)Object.defineProperty(globalThis,name,old);else delete globalThis[name];});
+  }
+  const engine=await createEngine({host:{surface:{},start(){},stop(){},async close(){},setTimeout(){return()=>{};}}});
+  t.after(()=>engine.dispose());
+  const scope=engine.createScope(),canvas=new EventTarget(),clock=engine.clock;
+  watchFlightClock(clock,canvas,scope,()=>pauses++);
+  scope.use(startWorld3DLoop(engine,assert.fail));
+  const visibility=hidden=>{document.hidden=hidden;document.dispatchEvent(new Event('visibilitychange'));};
+  frame(0);frame(16);
+  const time=clock.elapsedSeconds;
+  visibility(true);
+  canvas.dispatchEvent(new Event('webglcontextlost'));
+  frame(5000);visibility(false);frame(5016);
+  assert.equal(clock.state,'paused');
+  assert.equal(clock.elapsedSeconds,time);
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  frame(5020);frame(5036);
+  assert.ok(clock.elapsedSeconds>time&&clock.elapsedSeconds-time<.02);
+  clock.pause();visibility(true);visibility(false);
+  assert.equal(clock.state,'paused');
+  assert.equal(pauses,1);
+  scope.dispose();
+  assert.equal(frame,null);
+  clock.resume();visibility(true);
+  assert.equal(clock.state,'running');
+  assert.equal(pauses,1);
+});

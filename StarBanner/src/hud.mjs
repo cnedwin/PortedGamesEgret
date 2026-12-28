@@ -2,6 +2,7 @@ import { createScratchCanvas } from './ui/scratch-canvas.mjs';
 // The battle HUD: native Egret controls, atlas labels, portraits and pooled world markers.
 // The rules and action order live in play.mjs; this layer only draws them and forwards orders.
 import { Sprite } from '@egret/engine';
+import { setSortableChildren, setZIndex } from '@egret/engine/display';
 import { createShader2D, createShaderMaterial2D } from '@egret/engine/shader2d';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { t, say } from './i18n.mjs';
@@ -66,6 +67,14 @@ const wounded = createShader2D({
 
 export function portraitInjury(hp, hidden = false) {
   return hidden || !Number.isFinite(hp) ? 0 : clamp(1 - hp / 50, 0, 1);
+}
+
+// Damage and healing labels share a pool with a much longer-lived layer
+// of unit badges. A newly borrowed label always leads, even from slot zero.
+export function showBattleNumber(sprite, order) {
+  setSortableChildren(sprite.parent, true);
+  setZIndex(sprite, order);
+  sprite.visible = true;
 }
 
 export function createHud(host, { onButton, touch = false }) {
@@ -542,6 +551,7 @@ export function createHud(host, { onButton, touch = false }) {
 
   const floatColors = { dmg: 0xffe9e4, big: 0xffd37a, heal: 0xb7ffbf, crit: 0xffb25a };
   const MAX_FLOATS = 40;
+  let floatOrder = 0;
   function borrowFloat() {
     let slot = floatPool.find((entry) => !entry.active);
     if (!slot && floatPool.length >= MAX_FLOATS) slot = floatPool.reduce((a, b) => a.start <= b.start ? a : b);
@@ -562,7 +572,7 @@ export function createHud(host, { onButton, touch = false }) {
     const width = Math.max(44, Array.from(text).length * (kind === 'big' ? 19 : 15) + 10);
     slot.back.setRect(rect(-width / 2, -15, width, 30));
     slot.text.setRect(rect(-width / 2, -15, width, 30));
-    slot.sprite.visible = true;
+    showBattleNumber(slot.sprite, ++floatOrder);
     slot.timer = after(slot.duration, () => { slot.active = false; slot.sprite.visible = false; host.requestPublish?.(); });
     tickEffects();
   }

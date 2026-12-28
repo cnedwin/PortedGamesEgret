@@ -26,3 +26,14 @@ test('snow caps and granite stay in separate cells on every triangle of the ston
     }
   }
 });
+
+test('the equipment decoder extracted by the native SDK includes surface selection', async () => {
+  const source = await readFile(new URL('../src/view/models.mjs', import.meta.url), 'utf8');
+  // These are the two boundaries used by runtime-sdk/examples/snowtemple/prepare.mjs.
+  const start = source.indexOf('    const n = info.count;');
+  const end = source.indexOf('    models[name] = geometry;');
+  assert.ok(start >= 0 && end > start);
+  const decoder = source.slice(start, end);
+  assert.match(decoder, /const textured = hasPropSurface\(name\);[\s\S]*uvs = textured \? null/);
+  assert.match(decoder, /createGeometry3D\(textured \? propSurfaceGeometry/);
+});

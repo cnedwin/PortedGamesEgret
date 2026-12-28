@@ -2,11 +2,11 @@
 
 **[进入游戏展示库](https://cnedwin.github.io/PortedGamesEgret/) · [Browse and play the games](https://cnedwin.github.io/PortedGamesEgret/?lang=en)**
 
-引擎能力矩阵基准 · Matrix baseline [Egret Rebuild 7.5.0](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.5.0) ([`cb6e72e1`](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
+引擎能力矩阵基准 · Matrix baseline [Egret Rebuild 7.6.0](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.6.0) ([`ebe0a198`](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
 
-《江湖侠客梦》使用白鹭引擎 7.6.0，其余 28 款游戏使用 7.5.0。仓库按引擎提交保存[共享快照](shared/egret/README.md)。各游戏使用的模块和引擎版本见[版本清单](CAPABILITIES.md)和各目录的 `vendor/SOURCE.md`。
+29 款游戏共用一份[白鹭引擎 7.6.0 快照](shared/egret/README.md)。展示站按需加载共享模块，各游戏的入口、资源和存档保持独立。查看[逐款适配记录](docs/EGRET-7.6.md)和[能力矩阵](CAPABILITIES.md)。
 
-A Wuxia Dream uses Egret 7.6.0. The other 28 games use 7.5.0. The repository stores one [shared snapshot](shared/egret/README.md) per engine revision. See the [version list](CAPABILITIES.md) and each game's `vendor/SOURCE.md` for the pinned modules.
+All 29 games use one [Egret 7.6.0 snapshot](shared/egret/README.md). The gallery loads shared modules on demand. Each game keeps its own entry point, assets and saves. See the [per-game migration notes](docs/EGRET-7.6.md) and [capability matrix](CAPABILITIES.md).
 
 [逐款查看 7.4 和 7.5 新能力的使用场景与实现 · Explore the 7.4 and 7.5 changes in each game](docs/EGRET-7.5.md)
 

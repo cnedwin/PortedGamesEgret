@@ -20,7 +20,7 @@ const closure=names=>{
     if(seen.has(name))return;
     assert.ok(manifest.graph[name],'Generated module exists: '+name);
     seen.add(name);
-    for(const i of manifest.graph[name].imports)if(i.kind==='import-statement')visit(i.path);
+    for(const i of manifest.graph[name].imports)if(!i.external&&i.kind==='import-statement')visit(i.path);
   }
   names.forEach(visit);
   return [...seen].sort();
@@ -32,7 +32,7 @@ const entryOf=source=>{
 };
 
 test('launch bundle matches the exact readable inputs, official engine and generated outputs',()=>{
-  assert.equal(manifest.schema,1);
+  assert.equal(manifest.schema,2);
   assert.equal(manifest.esbuild,'0.28.2');
   assert.equal(JSON.parse(read('tools/launch-bundle/package-lock.json')).packages['node_modules/esbuild'].version,manifest.esbuild);
   assert.deepEqual(manifest.buildOptions,{format:'esm',platform:'browser',target:'es2022',splitting:true,minify:true,keepNames:true});
@@ -45,23 +45,34 @@ test('launch bundle matches the exact readable inputs, official engine and gener
   for(const [name,digest] of Object.entries(manifest.outputs))assert.equal(hash(read('bundle/'+name)),digest,'Generated '+name);
   assert.deepEqual(readdirSync(join(root,'bundle')).sort(),['manifest.json',...Object.keys(manifest.outputs)].sort());
   assert.deepEqual(Object.keys(manifest.graph).sort(),Object.keys(manifest.outputs).sort());
-  for(const [name,meta] of Object.entries(manifest.graph))for(const target of meta.imports)
-    assert.ok(Object.hasOwn(manifest.outputs,target.path),'Bundled ESM dependency '+name+' → '+target.path);
+  const {imports}=JSON.parse(read('vendor/importmap.json'));
+  const mapped=new Set();
+  for(const [name,meta] of Object.entries(manifest.graph))for(const target of meta.imports){
+    if(target.external){
+      assert.match(target.path,/^@egret\//);
+      assert.ok(manifest.inputs[imports[target.path].slice(2)],target.path);
+      assert.ok(read('bundle/'+name).includes(JSON.stringify(target.path)));
+      mapped.add(target.path);
+    }else assert.ok(Object.hasOwn(manifest.outputs,target.path),'Bundled ESM dependency '+name+' → '+target.path);
+  }
+  assert.ok(mapped.has('@egret/engine/display') && mapped.has('@egret/engine/webgl2/world3d'));
+  assert.ok(!manifest.inputs['vendor/runtime/dist/DisplayObject.js']);
 });
 
-test('HTML preloads the real critical native renderer and text chunks, without the unused optional backends',()=>{
-  const core=closure([manifest.entry,entryOf('vendor/engine/dist/web/world3d/WebGL2Renderer3D.js'),
-    entryOf('vendor/engine/dist/web/webgl2.js'),entryOf('vendor/engine/dist/web/text.js')]);
-  assert.deepEqual([...manifest.startupPreloads].sort(),core);
-  const gpu=entryOf('vendor/engine/dist/web/world3d/WebGPURenderer3D.js');
-  const optional=closure([gpu]).filter(name=>!core.includes(name));
-  assert.deepEqual([...manifest.webgpuPreloads].sort(),optional);
-  assert.ok(!core.includes(gpu),'default path does not preload the optional 3D WebGPU renderer');
-  assert.ok(!core.includes(entryOf('vendor/engine/dist/web/webgpu.js')),'2D overlay remains WebGL2');
+test('HTML preloads the mapped renderer and text modules without a second engine or an unused backend',()=>{
+  assert.deepEqual([...manifest.startupPreloads].sort(),closure([manifest.entry]));
   const html=read('index.html');
+  const {imports}=JSON.parse(read('vendor/importmap.json'));
+  const world=new URL(imports['@egret/engine/webgl2/world3d'],'https://example.test/game/');
+  const mapped=paths=>paths.map(path=>new URL(path,world).pathname.slice('/game/'.length));
+  assert.deepEqual(mapped(manifest.enginePreloads),['vendor/engine/dist/web/world3d/WebGL2Renderer3D.js',
+    'vendor/engine/dist/web/webgl2.js','vendor/engine/dist/web/text.js']);
+  assert.deepEqual(mapped(manifest.webgpuPreloads),['vendor/engine/dist/web/world3d/WebGPURenderer3D.js']);
+  for(const file of mapped([...manifest.enginePreloads,...manifest.webgpuPreloads]))assert.ok(manifest.inputs[file]);
   assert.deepEqual([...html.matchAll(/<link rel="modulepreload" href="\.\/bundle\/([^"]+)">/g)].map(m=>m[1]),manifest.startupPreloads);
-  assert.match(html,/get\('backend'\) === 'webgpu'/);
-  assert.ok(html.includes('for (const file of '+JSON.stringify(manifest.webgpuPreloads)+')'),'Optional WebGPU preloads match manifest');
+  assert.ok(html.includes("const world = new URL(map['@egret/engine/webgl2/world3d'], document.baseURI)"));
+  assert.ok(html.includes('const files = '+JSON.stringify(manifest.enginePreloads)+';'));
+  assert.ok(html.includes("get('backend') === 'webgpu') files.push(..."+JSON.stringify(manifest.webgpuPreloads)+")"));
   assert.ok(html.includes("await import('./bundle/"+manifest.entry+"')"),'HTML points to the content-hashed game entry');
   assert.doesNotMatch(html,/<script[^>]*src="src\/main\.mjs"/);
 });

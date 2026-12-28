@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -6,6 +7,8 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { hydrateEngineFiles } from './engine-files.mjs';
 import { compactPagesEngine, inspectSnapshot } from './pages-engine.mjs';
+import { finalizeJyClient } from './pages-jy.mjs';
+import { engineIdentityFiles } from '../JY/src/browser-imports.mjs';
 import { checkSiteSize } from './pages-release.mjs';
 
 const revision = 'a'.repeat(40);
@@ -56,7 +59,7 @@ async function site(t, names = ['First', 'Second']) {
 }
 
 test('the reviewed Blob worker cannot authorize a new module, a changed URL or a different revision', async t => {
-  const pin = 'cb6e72e1a232a1fc286035f053b1d065e3c8ed68';
+  const pin = 'ebe0a1984fa517f1a98365ffd75a57297c5d5c45';
   const file = 'engine/dist/web/ktx2/BrowserKtx2.js';
   const original = read(new URL('../shared/egret/' + pin + '/' + file, import.meta.url));
   const { source } = await site(t);
@@ -105,7 +108,7 @@ test('only import map targets change, with one module instance across old and ne
   assert.throws(compact, /fresh Pages/);
 });
 
-test('shares the game with bundled workers and preserves custom preloads, unsupported pages and unreviewed pins', async t => {
+test('shares the game with bundled workers and preserves unsupported pages and unreviewed pins', async t => {
   const games = ['JY', 'Base', 'Loader', 'Other', 'Modified', 'Ordinary', 'TeaHorseRoad'];
   const { root, compact } = await site(t, games);
   put(join(root, 'Base/index.html'), '<base href="../">' + html);
@@ -144,4 +147,91 @@ test('refuses checkouts and links before touching staged modules', async t => {
   symlinkSync(source, join(root, 'link'), 'junction');
   assert.throws(compact, /symbolic link/);
   assert.equal(read(join(root, 'First/vendor', entry)), files[entry]);
+});
+
+async function jySite(t) {
+  const { root, compact } = await site(t, ['JY']);
+  const file = path => join(root, 'JY', path);
+  const page = '<script src="./vendor/importmap.js"></script>';
+  const map = { '@egret/engine': './vendor/' + entry };
+  const loader = read(new URL('../JY/vendor/importmap.js', import.meta.url))
+    .replace(/const imports = (\{[\s\S]*?\});/, 'const imports = {"@egret/engine":"./' + entry + '"};');
+  put(file('index.html'), page);
+  put(file('cast.html'), page);
+  put(file('vendor/importmap.json'), JSON.stringify({ imports: map }));
+  put(file('vendor/importmap.js'), loader);
+  put(file('src/browser-imports.mjs'), read(new URL('../JY/src/browser-imports.mjs', import.meta.url)));
+  put(file('src/browser-startup-modules.mjs'), '');
+  put(file('web/main.mjs'), "import { token } from '@egret/engine';");
+  put(file('web/jyx2/scene/native-home-view.mjs'), "import './cast.mjs';");
+  put(file('web/jyx2/scene/cast.mjs'), "import { token } from '@egret/engine';");
+  put(file('web/jyx2/home3d/scene.json'), '{"modulePreloads":[]}');
+  put(file('data/offline-client.json'), '[]');
+  put(file('browser/offline-generation.mjs'), '');
+  mkdirSync(file('third-party'));
+  return { root, compact, file };
+}
+
+test('JY classic maps, virtual play, lazy dependencies and offline hashes follow the same Pages graph', async t => {
+  const { root, file, compact } = await jySite(t);
+  const before = await checkSiteSize(root);
+  const result = compact();
+  assert.equal(result.games, 1);
+  assert.equal(result.saved, before - await checkSiteSize(root));
+  const prefix = '../' + shared;
+  const loader = read(file('vendor/importmap.js'));
+  const imports = JSON.parse(/const imports = (\{[\s\S]*?\});/.exec(loader)[1]);
+  for (const base of ['https://egret.com/Demo/', 'https://example.org/PortedGamesEgret/']) {
+    const src = base + 'JY/vendor/importmap.js';
+    assert.equal(new URL(imports['@egret/engine'], src).href, base + shared + entry);
+  }
+  assert.ok(read(file('src/browser-imports.mjs')).includes("'" + prefix + "'"));
+  const hints = () => read(file('src/browser-startup-modules.mjs'));
+  assert.ok(hints().includes(prefix + state));
+  assert.ok(!hints().includes('vendor/'));
+  assert.deepEqual(JSON.parse(read(file('web/jyx2/home3d/scene.json'))).modulePreloads,
+    ['play/jyx2/scene/cast.mjs']);
+
+  // Replace the source module with a bundled entry, one static chunk and
+  // a lazy one. Neither the old internal path nor unused chunks are needed.
+  const chunk = 'chunks/current.js', lazy = 'chunks/lazy.js', other = 'chunks/other.js';
+  const graph = new Map();
+  for (const path of [...Object.values(engineIdentityFiles), 'engine/dist/web/webgpu.js', chunk, lazy, other]) {
+    put(join(root, shared, path), 'export const token = {};');
+    graph.set(path, { static: [], dynamic: [] });
+  }
+  put(join(root, shared, entry), "export { token } from '../../chunks/current.js'; export const load = () => import('../../chunks/lazy.js');");
+  graph.set(entry, { static: [chunk], dynamic: [lazy] });
+  const prebundle = await checkSiteSize(root);
+  const saved = finalizeJyClient(root, revision, graph);
+  assert.equal(saved, prebundle - await checkSiteSize(root));
+  assert.ok(hints().includes(prefix + chunk));
+  assert.ok(!hints().includes(lazy) && !hints().includes(state));
+  const index = read(file('data/offline-client.json'));
+  const client = new Map(JSON.parse(index));
+  assert.ok(client.has(prefix + lazy) && client.has(prefix + chunk));
+  assert.ok(!client.has(prefix + state) && !client.has(prefix + other) && !client.has('vendor/' + entry));
+  const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+  for (const [path, digest] of client) assert.equal(sha256(read(file(path)).replaceAll('\r\n', '\n')), digest, path);
+  assert.ok(read(file('browser/offline-generation.mjs')).includes(sha256(index)));
+  graph.get(entry).dynamic.push('../foreign.js');
+  assert.throws(() => finalizeJyClient(root, revision, graph), /invalid JY engine dependency/);
+});
+
+test('JY keeps the original offline kit and loader when the gallery has an unexpected base', async t => {
+  const { compact, file } = await jySite(t);
+  put(file('cast.html'), '<base href="../">' + read(file('cast.html')));
+  assert.equal(compact().games, 0);
+  assert.equal(read(file('vendor/' + entry)), files[entry]);
+  assert.equal(read(file('data/offline-client.json')), '[]');
+  assert.ok(!read(file('vendor/importmap.js')).includes('../shared/'));
+});
+
+test('JY refuses a modified classic loader even if its import map literal still matches', async t => {
+  const { compact, file } = await jySite(t);
+  const loader = file('vendor/importmap.js');
+  put(loader, read(loader).replace('document.currentScript.src', 'document.baseURI'));
+  assert.equal(compact().games, 0);
+  assert.equal(read(file('vendor/' + entry)), files[entry]);
+  assert.equal(read(file('data/offline-client.json')), '[]');
 });

@@ -1,4 +1,4 @@
-import { engineIdentityFiles } from '../src/browser-imports.mjs';
+import { browserEngineRoot, engineIdentityFiles } from '../src/browser-imports.mjs';
 import { readTextureOffsets } from '../src/kys-texture-offsets.mjs';
 import { isBattleParty, packMap } from './pack-data.mjs';
 import { createBrowserNativeSaveCodec } from './pack-native-save.mjs';
@@ -136,7 +136,7 @@ async function engineIdentity(transport) {
   const source = await transport(new URL('../vendor/SOURCE.md', import.meta.url));
   const revision = source.ok ? (await source.text()).match(/\b[0-9a-f]{40}\b/i)?.[0] ?? null : null;
   const hashes = await Promise.all(Object.entries(engineIdentityFiles).map(async ([key, path]) => {
-    const response = await transport(new URL('../vendor/' + path, import.meta.url));
+    const response = await transport(new URL('../' + browserEngineRoot + path, import.meta.url));
     if (!response.ok) return [key, null];
     const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
     return [key, Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')];

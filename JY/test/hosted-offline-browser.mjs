@@ -1,4 +1,4 @@
-// node test/hosted-offline-browser.mjs /path/to/evidence
+// node test/hosted-offline-browser.mjs /path/to/evidence [packed-pages-root]
 // Each run uses a new Playwright context, loopback origin and throwaway DB.
 // A frozen slot writer creates the old-format fixture. The game still reads
 // the slot and the scene through its ordinary startup and service worker.
@@ -70,7 +70,7 @@ async function offlineReload(base) {
   }
 }
 try {
-  server = await serve();
+  server = await serve(process.argv[3] ? { root:resolve(process.argv[3]) } : {});
   proxy = createServer((req,res) => {
     if (offline) { res.destroy(); return; }
     const url = new URL(req.url,server.url);

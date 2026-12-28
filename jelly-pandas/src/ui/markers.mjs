@@ -1,3 +1,4 @@
+import { setSortableChildren, setZIndex } from '@egret/engine/display';
 // Native World3D overlay markers. Every number and rescue sign borrows one
 // immutable glyph page; a hit only updates a bounded, retained display.
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
@@ -21,6 +22,7 @@ export async function createJellyMarkers(overlay,camera,sceneCanvas) {
   // The native helper continues to place the rescue markers above those labels.
   const hits=game.stage.addChild(own(new DisplayObjectContainer()));
   hits.touchEnabled=hits.touchChildren=false;
+  setSortableChildren(hits,true);
   const layer=createOverlayScreenMarkers3D({overlay,sceneCanvas,camera});
   let next=0,visible=false,closed=false,dirty=false,screen=game.screen,shortSide=400;
   const mark=()=>{dirty=true;};
@@ -106,6 +108,9 @@ export async function createJellyMarkers(overlay,camera,sceneCanvas) {
       }
       used++;
       const e=damage[next++%damage.length];
+      // Pool indices wrap during a burst. The last impact stays in front,
+      // below the independent rescue layer, until the next impact arrives.
+      setZIndex(e.art,next);
       e.began=now;e.expires=now+LIFE;e.crit=!!ev.crit;
       if(shown(e))mark();
       e.text.text=String(ev.amount);e.text.color=e.crit?0xffe05c:0xfff5cd;

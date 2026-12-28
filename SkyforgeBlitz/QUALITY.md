@@ -1,5 +1,15 @@
 # 品质验收 · Quality — 天穹轰炸：奥术铁砧 · Skyforge Blitz
 
+## 7.6.0 · 中断蓄力 / Interrupted shots
+
+macOS，Chromium 153，SwiftShader。35 项 Node 测试和浏览器验证通过。引擎检查 0 错误，12 条测试依赖未扫描提示。对打包入口的世界画布触发 WebGL 上下文丢失后松开空格，恢复时仍在瞄准，没有开火和新增弹坑。未测手机真机。
+
+验收流程的交互通过，标题、战斗与仓库基线相差 3.58%、2.61%，超出 2% 限制。保留基线与阈值。同机对照 5c479e2b 的 7.5.0 启动包，按原像素容差计算，标题和设置均为 0%，战斗画面在 7.6.0 源码入口相差 0.89%，在启动包相差 1.42%。
+
+On macOS with Chromium 153 and SwiftShader, all 35 Node tests and browser verification passed. Engine checks reported zero errors and 12 unscanned test dependencies. On the bundled entry we lost the world canvas WebGL context while charging and released Space. Recovery returned to aim with no shot or new crater. No physical phone run.
+
+The interaction checks passed. Title and battle differed from the repository references by 3.58% and 2.61%, above the unchanged 2% limit. The references were kept. Against the 7.5.0 bundle from 5c479e2b on this machine, the same pixel tolerance gave 0% on title and settings. Battle differences were 0.89% for 7.6.0 source and 1.42% for its bundle.
+
 ## 7.5.0 · 单向蓄力 / Single-pass charge
 
 macOS，33 项 Node 测试、引擎检查、浏览器验证、触控取消和精准接力通关均通过。键盘与触屏蓄满后再等 450 毫秒，松手只开火一次，力度 100。未测手机真机。Chromium 软件渲染的验收流程有两项截图超出 2% 阈值，标题 3.58%，战斗 2.32%。同机单独对照 d2070c09 与本次打包入口，标题图片哈希相同，战斗与基线偏差分别为 2.42% 和 2.30%。保留原基线和阈值。

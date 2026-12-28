@@ -11,6 +11,7 @@ import {
   isTexture,
   createSharedMaterial2D,
 } from '@egret/engine';
+import { observeDisplay } from '@egret/engine/display';
 import { play } from '@egret/engine/play';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
 
@@ -52,6 +53,14 @@ export class Pic {
     this.lease = null;
     this.token = 0;
     this.dead = false;
+    // During navigation a whole parent can be retired while an illustration
+    // is decoding. Reparenting a live portrait must keep its texture.
+    observeDisplay(this.node, { disposed: () => {
+      this.dead = true;
+      this.token++;
+      this.lease?.release();
+      this.bitmap = this.lease = null;
+    } });
   }
 
   /**
@@ -59,12 +68,13 @@ export class Pic {
    * unit. A `key` names a picture that can be reused; without one the picture is unique.
    */
   async show(canvas, res = 1, key) {
+    if (this.dead) return;
     const token = ++this.token;
     let lease;
     try {
       lease = await this.stage.texture(canvas, key);
     } catch (error) {
-      this.stage.fail(error);
+      if (!this.dead && token === this.token) this.stage.fail(error);
       return;
     }
     if (token !== this.token || this.dead) {
@@ -107,10 +117,7 @@ export class Pic {
   }
 
   destroy() {
-    this.dead = true;
-    this.clear();
-    this.node.parent?.removeChild(this.node);
-    this.node.dispose();
+    if (!this.dead) this.node.dispose();
   }
 }
 

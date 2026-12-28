@@ -8,8 +8,8 @@
     "@egret/runtime/ui": "./vendor/runtime/dist/ui/index.js",
     "@egret/runtime/paragraph": "./vendor/runtime/dist/paragraph/index.js",
     "@egret/engine/ui": "./vendor/engine/dist/ui/index.js",
-    "robust-predicates": "./vendor/robust-predicates/index.js",
     "#egret-textured-frame-state": "./vendor/engine/dist/internal/texturedFrameState.js",
+    "robust-predicates": "./vendor/robust-predicates/index.js",
     "@egret/runtime/text": "./vendor/runtime/dist/text/index.js",
     "@egret/engine/text": "./vendor/engine/dist/text.js",
     "@egret/runtime/input": "./vendor/runtime/dist/input/index.js",
@@ -33,6 +33,8 @@
     "@egret/engine/web/text": "./vendor/engine/dist/web/text.js",
     "@egret/engine/web/screen": "./vendor/engine/dist/web/screen.js",
     "@egret/engine/web/pointer": "./vendor/engine/dist/web/pointer.js",
-    "@egret/engine/webgl2": "./vendor/engine/dist/web/webgl2.js"
+    "@egret/engine/webgl2": "./vendor/engine/dist/web/webgl2.js",
+    "#egret-display": "./vendor/engine/dist/display.js",
+    "@egret/engine/display": "./vendor/engine/dist/web/display.js"
   }
 }

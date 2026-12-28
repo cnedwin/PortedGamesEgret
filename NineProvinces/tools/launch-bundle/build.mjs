@@ -28,11 +28,13 @@ const result=await build({
   absWorkingDir:root,entryPoints:['src/main.mjs'],outdir:output,bundle:true,splitting:true,
   format:'esm',platform:'browser',target:'es2022',minify:true,write:false,metafile:true,
   outExtension:{'.js':'.mjs'},entryNames:'[name]-[hash]',chunkNames:'chunk-[hash]',legalComments:'inline',
-  banner:{js:'// Generated ESM from NineProvinces and its vendored Egret sources. See vendor/LICENSE and vendor/NOTICE.'},
+  external:['@egret/*'],
+  banner:{js:'// Generated NineProvinces ESM. Egret is resolved through the document import map.'},
   plugins:[{name:'resolve-vendored-entries',setup(plugin){
     plugin.onResolve({filter:/^(?:@egret\/|#egret-|robust-predicates$)/},({path})=>{
       const target=imports[path];
-      return target&&owned(target)?{path:resolve(root,target)}:{errors:[{text:'Missing declared import '+path}]};
+      if(!target||!owned(target))return {errors:[{text:'Missing declared import '+path}]};
+      return path.startsWith('@egret/')?{path,external:true}:{path:resolve(root,target)};
     });
   }}]
 });
@@ -44,24 +46,25 @@ const ordered=record=>Object.fromEntries(Object.entries(record).sort(([a],[b])=>
 const graph=ordered(Object.fromEntries(Object.entries(result.metafile.outputs).map(([path,item])=>{
   const name=posix(relative(output,resolve(root,path)));
   if(!Object.hasOwn(artifacts,name))throw Error('Unknown output: '+name);
-  const dependencies=item.imports.map(i=>{
+  const engineImports=[];
+  const dependencies=item.imports.filter(i=>{
+    if(!i.external)return true;
+    if(!i.path.startsWith('@egret/')||!Object.hasOwn(imports,i.path))throw Error('Unexpected external import: '+i.path);
+    engineImports.push({specifier:i.path,kind:i.kind});
+    return false;
+  }).map(i=>{
     const file=posix(relative(output,resolve(root,i.path)));
-    if(i.external||!Object.hasOwn(artifacts,file))throw Error('Unexpected external chunk: '+i.path);
+    if(!Object.hasOwn(artifacts,file))throw Error('Unexpected external chunk: '+i.path);
     return {file,kind:i.kind};
   });
-  return [name,{entry:item.entryPoint?posix(item.entryPoint):null,dependencies}];
+  return [name,{entry:item.entryPoint?posix(item.entryPoint):null,dependencies,engineImports}];
 })));
 const entryFor=path=>Object.keys(graph).find(name=>graph[name].entry===path);
 const entry=entryFor('src/main.mjs');if(!entry)throw Error('Missing launch entry');
 const startup=new Set();function visit(name){if(!name||startup.has(name))return;startup.add(name);for(const link of graph[name].dependencies)if(link.kind==='import-statement')visit(link.file);}
 visit(entry);
-// These dynamic imports are needed by the existing WebGL2/attached Play title,
-// not by a later action. Preload them alongside the main graph (never execute
-// them early); WebGPU is selected separately and remains conditional.
-for(const path of ['vendor/engine/dist/web/webgl2.js','vendor/engine/dist/web/text.js','vendor/engine/dist/web/world3d/WebGL2Renderer3D.js']){
-  const module=entryFor(path);if(!module)throw Error('Missing launch preload '+path);
-  visit(module);
-}
+// Modulepreload follows the document's engine map. Preload only generated
+// game chunks here so both local and shared engine URLs remain usable.
 const preload=[entry,...[...startup].filter(name=>name!==entry).sort()];
 let html=canonical(source('index.html')).toString();
 function block(id,contents){const begin=`  <!-- launch-${id}:start -->`,end=`  <!-- launch-${id}:end -->`,a=html.indexOf(begin),b=html.indexOf(end);if(a<0||b<a||html.indexOf(begin,a+1)!==-1||html.indexOf(end,b+1)!==-1)throw Error('Missing or duplicate launch block '+id);html=html.slice(0,a+begin.length)+'\n'+contents+'\n'+html.slice(b);}

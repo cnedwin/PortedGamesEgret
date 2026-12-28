@@ -148,3 +148,34 @@ test('a taller touch toolbar does not cover the loft beam in the final case', as
   assert.ok(y >= topH + 20);
   assert.equal(scene.spotAt(...scene.toScene(x, y)).id, 'beam');
 });
+
+test('case pictures retain their lease while moved, then release on card or scope disposal', async t => {
+  const { createEngine, createAssetType, createAssetRef, createTexture, createImageData2D, isTexture } = await import('@egret/engine');
+  const { createPictures } = await import('../src/view/pictures.mjs');
+  const engine = await createEngine({ host: { surface: {}, start(){}, stop(){}, async close(){}, setTimeout(){ return () => {}; } } });
+  t.after(() => engine.dispose());
+  const image = createAssetType('picture-fixture', isTexture);
+  engine.assets.register(image, {
+    load: async () => createTexture(createImageData2D({ width: 1, height: 1, pixels: new Uint8Array(4) })),
+    dispose: texture => texture.dispose()
+  });
+  for (const step of ['card', 'scope', 'late']) {
+    const lease = await engine.assets.acquire(createAssetRef(image, step));
+    const scope = engine.createScope(), layer = new Sprite();
+    const pictures = createPictures({ scope, engine: { assets: { register(){}, acquire: async () => lease } } });
+    const loading = pictures.image(step, { layer });
+    if (step === 'late') scope.dispose();
+    const holder = await loading;
+    if (step === 'late') assert.equal(holder.numChildren, 0);
+    else {
+      layer.removeChild(holder);
+      layer.addChild(holder);
+      assert.ok(lease.value);
+      if (step === 'card') layer.dispose();
+      else scope.dispose();
+    }
+    assert.throws(() => lease.value, { code: 'ASSET_LEASE_RELEASED' });
+    scope.dispose();
+    layer.dispose();
+  }
+});

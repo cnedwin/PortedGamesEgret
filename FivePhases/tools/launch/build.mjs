@@ -42,7 +42,8 @@ const result = await build({
       if (!Object.hasOwn(aliases, path)) throw new Error('Not in the import map: ' + path);
       const file = resolve(root, aliases[path]);
       if (!pathOf(file).startsWith('vendor/')) throw new Error('Nonlocal engine entry');
-      return {path:file};
+      // Keep the licensed Spine runtime lazy. Share Egret through the page map.
+      return /^@egret\/spine(?:\/|$)|^@esotericsoftware\//.test(path) ? {path:file} : {path,external:true};
     });
   }}],
 });
@@ -52,19 +53,16 @@ for (const file of result.outputFiles) {
   if (!owned.test(name)) throw new Error('Unexpected output: ' + name);
   files.set(name, file.text);
 }
-// Preload the static graph and the selected WebGL2 host. Optional runtime,
-// fallback backends and compiler remain lazy.
+// Only the game graph belongs here. The gallery warms shared Egret entries
+// separately. Portraits and optional backends stay lazy.
 const modules = result.metafile.outputs;
 const preload = new Set();
 function visit(file) {
   if (preload.has(file)) return;
   preload.add(file);
-  for (const edge of modules[file].imports) if (edge.kind === 'import-statement') visit(edge.path);
+  for (const edge of modules[file].imports) if (!edge.external && edge.kind === 'import-statement') visit(edge.path);
 }
 visit(out+'/main.mjs');
-for (const [key,output] of Object.entries(modules)) {
-  if (output.entryPoint === 'vendor/engine/dist/web/webgl2.js') visit(key);
-}
 const links = [...preload].filter(file => files.get(file).length >= 10000)
   .map(file => '  <link rel="modulepreload" href="./' + file + '">');
 const region = /  <!-- launch imports -->[\s\S]*?  <!-- end launch imports -->/;
@@ -82,4 +80,4 @@ for (const [name, text] of files) writeFileSync(join(root,name),text);
 if (page !== html) writeFileSync(join(root,'index.html'),page);
 for (const name of checked) if (!files.has(name)) unlinkSync(join(root,name));
 writeFileSync(receipt, JSON.stringify({schema:1,engine,inputs,outputs},null,2)+'\n');
-console.log('FivePhases: ' + files.size + ' modules, ' + preload.size + ' static and WebGL2, ' + links.length + ' preloaded');
+console.log('FivePhases: ' + files.size + ' modules, ' + preload.size + ' static, ' + links.length + ' preloaded');

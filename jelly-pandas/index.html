@@ -156,8 +156,8 @@
         "@egret/runtime/ui": "./vendor/runtime/dist/ui/index.js",
         "@egret/runtime/paragraph": "./vendor/runtime/dist/paragraph/index.js",
         "@egret/engine/ui": "./vendor/engine/dist/ui/index.js",
-        "robust-predicates": "./vendor/robust-predicates/index.js",
         "#egret-textured-frame-state": "./vendor/engine/dist/internal/texturedFrameState.js",
+        "robust-predicates": "./vendor/robust-predicates/index.js",
         "@egret/runtime/text": "./vendor/runtime/dist/text/index.js",
         "@egret/engine/text": "./vendor/engine/dist/text.js",
         "@egret/runtime/input": "./vendor/runtime/dist/input/index.js",
@@ -174,7 +174,9 @@
         "@egret/engine/ui/semantics": "./vendor/engine/dist/semantics.js",
         "@egret/engine/web/semantics": "./vendor/engine/dist/web/semantics.js",
         "@egret/engine/ui/testing": "./vendor/engine/dist/ui/testing.js",
-        "@egret/engine/input": "./vendor/engine/dist/input.js"
+        "@egret/engine/input": "./vendor/engine/dist/input.js",
+        "#egret-display": "./vendor/engine/dist/display.js",
+        "@egret/engine/display": "./vendor/engine/dist/web/display.js"
       }
     }
   </script>
@@ -190,7 +192,7 @@
     const zh = new URLSearchParams(location.search).get('lang') === 'zh' ||
       (!new URLSearchParams(location.search).has('lang') && navigator.language.toLowerCase().startsWith('zh'));
     document.documentElement.lang = zh ? 'zh-CN' : 'en';
-    try { await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=b798eccb7f0b393f'); }
+    try { await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=8acd49e7f6b19d9c'); }
     catch (error) {
       globalThis.egretLaunch?.fail();
       // The engine itself may not have loaded. There is no UI host yet.

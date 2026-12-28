@@ -1,3 +1,4 @@
+import { observeDisplay } from '@egret/engine/display';
 // 五行牌阵 · 入口：把逻辑层的事件表翻译成演出。
 //
 // 这一层只做四件事：
@@ -784,8 +785,8 @@ function isNeighbour(a, b) {
 function bindTouch(game) {
   const hit = game.world.addChild(game.scope.use(new Sprite()));
   const side = BOARD.cell * BOARD.size;
-  // A nearly-transparent native hit area, never a DOM overlay.
-  hit.graphics.beginFill(0xffffff, .001).drawRect(BOARD.x, BOARD.y, side, side).endFill();
+  // The whole board accepts swipes, including gaps between the painted tiles.
+  hit.hitArea = { x: BOARD.x, y: BOARD.y, width: side, height: side };
   hit.touchEnabled = true;
   boardInput = createBoardInput({
     cellAt: (x,y) => view?.cellAt(x,y) ?? -1,
@@ -795,6 +796,8 @@ function bindTouch(game) {
     inspect: cell=>preview(cell), preview,
     swap: runSwap, unlock: audio.unlock
   });
+  const cancel = () => { boardInput.cancel(); clearSelection(); };
+  game.scope.use({ dispose: observeDisplay(hit, { removedFromStage: cancel }) });
   const stop = game.browser.pointer.observe(boardInput.contact);
   game.scope.use({ dispose: stop });
 }

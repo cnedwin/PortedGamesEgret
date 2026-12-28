@@ -4,6 +4,7 @@
 // turns it into textures, registered as a kind of asset in the engine's asset manager. A picture is decoded once and
 // its texture is destroyed when its last lease goes; backgrounds above the 2D image limit are scaled down to it.
 import { Bitmap, Sprite, createAssetRef, createAssetType, isTexture } from '@egret/engine';
+import { observeDisplay } from '@egret/engine/display';
 import { createBrowserImageTextureProvider } from '@egret/engine/web/kit';
 
 export function createPictures(game) {
@@ -36,11 +37,19 @@ export function createPictures(game) {
       console.warn('picture', url, cause?.message ?? cause);
       return holder;
     }
-    if (holder.isDisposed) {
-      lease.release?.();
+    if (holder.isDisposed || scope.signal.aborted) {
+      lease.release();
       return holder;
     }
-    const bmp = scope.use(new Bitmap(lease));
+    // Each placement borrows its own lease in addition to the case group.
+    // A closed card can retire before its case, while panning may reparent it.
+    const bmp = new Bitmap(lease);
+    const retire = () => bmp.dispose();
+    scope.signal.addEventListener('abort', retire, { once: true });
+    observeDisplay(bmp, { disposed() {
+      scope.signal.removeEventListener('abort', retire);
+      lease.release();
+    } });
     const own = { w: bmp.width, h: bmp.height };
     const sx = width ? width / own.w : height ? height / own.h : 1;
     const sy = height ? height / own.h : sx;

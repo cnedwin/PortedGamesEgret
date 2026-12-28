@@ -1,3 +1,4 @@
+import { observeDisplay } from '@egret/engine/display';
 // Original lettering, press marks and compartment inlays. Play owns all text,
 // focus, scroll and input. This layer has no hit areas or external images.
 import { Sprite } from '@egret/engine';
@@ -171,18 +172,30 @@ function journey(g,r,{total,at,seal}){
   }
 }
 export function createMenuArt(layer){
-  let node, last, scroll;
+  let node, last, scroll, stop;
+  function reset() { last=scroll=null; }
   function clear(){
+    stop?.();
+    stop=null;
     if(node?.parent)node.parent.removeChild(node);
-    last=node=scroll=null;
+    node?.dispose();
+    node=null;
+    reset();
   }
   function update(view,page,lang){
     if(!layer||!view?.visible||!page||!(page.kind==='title'&&!page.help||page.kind==='career'||page.journey)){if(node)clear();return null;}
     const offset=view.scroll?.('page-scroll')?.offset??0;
     if(view===last&&scroll===offset)return node;
     const clip=view.visibleRect('page-scroll');
-    if(!clip)return null;
-    if(!node){node=new Sprite();node.touchEnabled=false;node.name='court-engraving';layer.addChild(node);}
+    if(!clip){clear();return null;}
+    if(!node){
+      node=new Sprite();
+      node.touchEnabled=false;
+      node.name='court-engraving';
+      layer.addChild(node);
+      // Reproject the clip on re-entry even when scroll and page are unchanged.
+      stop=observeDisplay(node,{removedFromStage:reset,disposed(){reset();node=stop=null;}});
+    }
     // visibleRect is already in Stage units. The UI layer is translated
     // when Play expands a phone viewport. Apply that offset exactly once.
     const origin=layer.globalToLocal(0,0);

@@ -88,7 +88,7 @@ export function transformSource(relative,original,{compact=false,backpressure=fa
       if(s.includes('ui.refresh()')) {
         s=s.replace(/\bui(?:\?\.|\.)refresh\(\)/g,()=> "__lpMeasure('demo.ui.refresh',()=>ui?.refresh())");
         s=one(s,"state.stickAxis=input.stickState().shift; state.heldActions=input.heldActions(); __lpMeasure('demo.ui.refresh',()=>ui?.refresh());","state.stickAxis=input.stickState().shift; state.heldActions=input.heldActions(); __lpMeasure('demo.ui.refresh',()=>ui?.refresh());\n  if (globalThis.__lanternDenseProfile?.mode==='native-off' && playing) { for(const view of Object.values(ui.views)) if(view?.visible) view.hide(); }");
-        s=one(s,"backend:query.get('backend')==='webgpu' && navigator.gpu?'webgpu':'webgl2',","backend:query.get('backend')==='webgpu' && navigator.gpu?'webgpu':'webgl2',\n    blendSpace: globalThis.__lanternProfileBlend==='linear' || query.get('profileBlend')==='linear'?'linear':'srgb',");
+        s=one(s,"backend:stageBackend(query.get('backend')),","backend:stageBackend(query.get('backend')),\n    blendSpace: globalThis.__lanternProfileBlend==='linear' || query.get('profileBlend')==='linear'?'linear':'srgb',");
       }
       if(compact) {
         if(s.includes("fit:'expand'")) {

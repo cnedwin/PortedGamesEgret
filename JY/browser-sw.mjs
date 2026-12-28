@@ -1,4 +1,4 @@
-import { makeGameImports, shippedGameFile } from './src/browser-imports.mjs';
+import { browserEngineRoot, makeGameImports, shippedGameFile } from './src/browser-imports.mjs';
 import { startupModules } from './src/browser-startup-modules.mjs';
 import { createPackData } from './browser/pack-data.mjs';
 import { createPackFetch } from './browser/pack-api.mjs';
@@ -9,6 +9,7 @@ import { openPackStore } from './browser/pack-import.mjs';
 
 const root = new URL('./', self.location.href);
 const play = new URL('play/', root);
+const engine = new URL(browserEngineRoot, root);
 const library = 'third-party/spessasynth_lib/spessasynth_processor.min.js';
 const preloads = startupModules.map(path => `<link rel="modulepreload" href="${new URL(path, root).href}">`).join('');
 let gameImports;
@@ -87,7 +88,7 @@ function importedModules() {
     if (!response.ok) throw Error('Cannot load the engine import map.');
     return response.json();
   }).then(manifests => makeGameImports(manifests,
-    (folder, name) => new URL(`vendor/${folder}/${name}`, root).href,
+    (folder, name) => new URL(`${folder}/${name}`, engine).href,
     name => new URL(`third-party/${name}/index.js`, root).href)).catch(error => {
     gameImports = undefined;
     throw error;
@@ -201,8 +202,13 @@ self.addEventListener('fetch', event => {
     }));
     return;
   }
-  if (url.pathname.startsWith(root.pathname) && /^(?:(?:vendor|third-party|web)\/|cast\.html$)/.test(url.pathname.slice(root.pathname.length))
-    && request.method === 'GET' && !request.headers.has('Range')) {
+  const client = url.pathname.startsWith(root.pathname) &&
+    /^(?:(?:vendor|third-party|web)\/|cast\.html$)/.test(url.pathname.slice(root.pathname.length));
+  // Never claim an entire shared directory. Only this build's engine modules
+  // are public client resources, under the same cache keys as offline setup.
+  const module = !url.search && url.pathname.startsWith(engine.pathname) &&
+    /^(?:engine|contracts|runtime|robust-predicates|chunks)\/[a-zA-Z0-9_./-]+\.js$/.test(url.pathname.slice(engine.pathname.length));
+  if ((client || module) && request.method === 'GET' && !request.headers.has('Range')) {
     const key = new URL(url);
     if (key.pathname.endsWith('/cast.html')) key.search = '';
     event.respondWith(publicAsset(key, () => fetch(request), event));

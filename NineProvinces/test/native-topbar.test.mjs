@@ -51,3 +51,25 @@ test('Actual engine planner keeps all visible campaign controls at least 44 CSS 
   }
  }
 });
+
+test('resizing a campaign tablet keeps its logical content order and the inlay behind it', async () => {
+  const {Sprite} = await import('@egret/engine');
+  const {getDrawOrder} = await import('@egret/engine/display');
+  const {inlay} = await import('../src/ui/lacquer.mjs');
+  const node = new Sprite(), label = node.addChild(new Sprite());
+  const game = {
+    sprite(paint, parent) {
+      const art = parent.addChild(new Sprite());
+      paint(art.graphics);
+      return art;
+    },
+    remove(art) { art.parent.removeChild(art); }
+  };
+  for(const width of [120, 190, 190]){
+    inlay(game, { get:()=>node, rect:()=>({width,height:44}) }, {home:'tab'});
+    assert.equal(node.numChildren,2);
+    assert.ok(node.getChildAt(0)===label);
+    assert.ok(getDrawOrder(node).at(-1)===label);
+    assert.equal(getDrawOrder(node)[0].touchEnabled,false);
+  }
+});

@@ -22,10 +22,12 @@ export async function openSettings(game, { semantics, sound, settings, onChange,
     parts = {},
     owned = [];
   // A veil over the screen behind the card: presses on it close the card.
+  const { width, height } = game.screen;
+  const origin = { x: (width - WIDTH) / 2, y: (height - 300) / 2 - 10 };
   const veil = game.stage.addChild(scope.use(new Sprite()));
-  veil.graphics.beginFill(0x05080c, 0.62).drawRect(0, 0, 960, 540).endFill();
+  veil.graphics.beginFill(0x05080c, 0.62).drawRect(0, 0, width, height).endFill();
   veil.touchEnabled = true;
-  veil.hitArea = { x: 0, y: 0, width: 960, height: 540 };
+  veil.hitArea = { x: 0, y: 0, width, height };
 
   /**
    * A leaf of the column, made in the leaf's own scope when the root prepares: a sprite that can be pressed, and
@@ -54,7 +56,7 @@ export async function openSettings(game, { semantics, sound, settings, onChange,
     scope,
     id: 'settings',
     viewport: { width: WIDTH, height: 300 },
-    origin: { x: (960 - WIDTH) / 2, y: 110 },
+    origin,
     density: 1,
     input: game.pointer,
     keyboard: keyboard ? { input: keyboard, idPrefix: 'settings' } : undefined,
@@ -74,8 +76,8 @@ export async function openSettings(game, { semantics, sound, settings, onChange,
   });
   // The card's paper, drawn behind the column on the stage.
   const card = game.stage.addChildAt(scope.use(new Sprite()), game.stage.getChildIndex(veil) + 1);
-  card.x = (960 - WIDTH) / 2;
-  card.y = 110;
+  card.x = origin.x;
+  card.y = origin.y;
   paintPanel(card.graphics, WIDTH, 300);
   card.alpha = 0;
   animate(game.engine, scope, card).to({ alpha: 1 }, 0.2, 'quadOut').start();
@@ -175,6 +177,11 @@ export async function openSettings(game, { semantics, sound, settings, onChange,
   );
   const stopVeil = veil.on(game.pointer.events.tap, close);
   owned.push({ dispose: stopVeil });
+  // Retire this modal if the logical stage changes shape. Settings already
+  // persist per switch, so rotation cannot roll them back.
+  owned.push({ dispose: game.onScreenChange(next => {
+    if (next.width !== width || next.height !== height) close();
+  }) });
   keyboard?.focus('settings-effects', { visible: false });
   return { close, repaint: () => painters.forEach((paint) => paint()), get open() { return !closed; } };
 }

@@ -1,3 +1,5 @@
+// Relative to the game root. The Pages exporter changes only the staged copy.
+export const browserEngineRoot = 'vendor/';
 export const musicPackages = ['spessasynth_lib', 'spessasynth_core', 'fflate', 'stb-vorbis'];
 export const enginePackages = ['engine', 'runtime', 'contracts', 'robust-predicates'];
 // Both /api/engine implementations fingerprint the same shipped renderer files.

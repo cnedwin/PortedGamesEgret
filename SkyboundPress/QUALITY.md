@@ -1,5 +1,15 @@
 # 云上活字局 · 质量记录
 
+## 7.6.0 · 暂停和恢复 / Pause and recovery
+
+macOS 27.2.1，96 项 Node 测试通过，白鹭检查 0 错误，14 条测试依赖未扫描提示。使用打包入口开跑，触发真实 WebGL 上下文丢失和恢复。丢失期间场景帧数停在第 8 帧，恢复后保留暂停菜单和 0.10 秒的关卡时间，按 Escape 继续。未测手机真机。
+
+Edge 159、Apple M4 Pro Metal 下的 42 项验收通过。7.6.0 源码与 5c479e2b 的 7.5.0 启动包各跑一次，两次卷首、首跳与基线的差异均为 0.324%、1.217%。Chromium 153 SwiftShader 的卷首差异为 0.154%，首跳时计时和提示层与基准不一致，差异 11.129%，该流程停在这一步。基线和 2% 上限均保留。两种渲染环境下白鹭 verify 均通过，没有引擎或控制台警告。
+
+On macOS 27.2.1, all 96 Node tests passed. Engine checks reported zero errors and 14 unscanned test dependencies. A WebGL context loss on the bundled entry stopped the world at frame 8. Restoration kept the pause menu open and the run clock at 0.10 seconds until Escape resumed the run. No physical phone run.
+
+All 42 checks passed in Edge 159 on Apple M4 Pro Metal. The 7.6.0 source entry and the 7.5.0 bundle from 5c479e2b both differed from the title and first jump references by 0.324% and 1.217%. With Chromium 153 SwiftShader, the title differed by 0.154%. The timer and help layer differed at the first jump, where the 11.129% difference stopped that run. The references and 2% threshold are unchanged. Egret verify passed in both environments with no engine or console warnings.
+
 ## 7.5.0 · 独显复查 / Hardware follow-up
 
 提供原生菜单的读屏名称与焦点，转屏清理旧语义节点。题签失败时可用备用画面继续，也可重载。

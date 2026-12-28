@@ -8,6 +8,7 @@ const sha = data => createHash('sha256').update(data).digest('hex');
 test('Canal Watch production, lazy World3D scene, score worker and artwork match their sources',async()=>{
   const m=JSON.parse(await text('bundle/manifest.json'));
   assert.equal(m.engine,JSON.parse(await text('engine-files.json')).revision);
+  assert.match(await text('bundle/' + m.entry), /from\s*['"]@egret\/engine/);
   assert.equal(m.esbuild,'0.28.2');
   const host=await text('index.html');
   assert.ok(host.includes("'./bundle/"+m.entry+"'"));

@@ -1,3 +1,4 @@
+import { setSortableChildren, setZIndex } from '@egret/engine/display';
 // 可动场景：将规则坐标与事件画成塔、敌船、闸门和战斗反馈。
 // The moving scene: place the towers, raiders, gates and feedback from the simulation.
 import { GATES, PLOTS, RAIDERS, TOWERS, WIDTH } from './sim/data.mjs';
@@ -313,6 +314,9 @@ export function createView(game, { sound, parent = game.world, current = () => n
   const reach = game.sprite(undefined, parent), landing = game.sprite(undefined, parent),
     layers = { gates: game.sprite(undefined, parent), towers: game.sprite(undefined, parent), status: game.sprite(undefined, parent), raiders: game.sprite(undefined, parent),
       bars: game.sprite(undefined, parent), shots: game.sprite(undefined, parent), accents: game.sprite(undefined, parent), words: game.sprite(undefined, parent) };
+  // On the flat map the near bank can cross the far lane. Only sort the
+  // moving rigs; health bars and hit text retain their independent layers.
+  setSortableChildren(layers.raiders, true);
   reach.visible = landing.visible = false;
   let reachKey = '', landingKey = '';
   const towers = new Map(), raiders = new Map(), shots = new Map();
@@ -503,6 +507,7 @@ export function createView(game, { sound, parent = game.world, current = () => n
         const entry = raiderSprite(raider);
         entry.body.x = raider.x;
         entry.body.y = raider.y;
+        setZIndex(entry.body, raider.y);
         entry.body.rotation = entry.boat ? (raider.angle * 180) / Math.PI : 0;
         if (entry.hp > raider.hp && hits?.some((event) => {
           if (event.id === raider.id) return true;

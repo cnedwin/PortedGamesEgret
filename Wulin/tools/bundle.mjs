@@ -36,7 +36,7 @@ async function bundle(){
     write:false,legalComments:'none',metafile:true,
     banner:{js:'/*! Wulin / Egret Rebuild (Apache-2.0). Original modules, licenses and notices in src/ and vendor/. */'},
     plugins:[{name:'wulin-page',setup(builder){
-      builder.onResolve({filter:/^[^./]/},a=>a.kind==='entry-point'?undefined:imports[a.path]?{path:at(imports[a.path])}:{errors:[{text:'Unmapped module '+a.path}]});
+      builder.onResolve({filter:/^[^./]/},a=>a.kind==='entry-point'?undefined:imports[a.path]?{path:a.path,external:true}:{errors:[{text:'Unmapped module '+a.path}]});
       // Preserve every URL relative to the authoring module when moving it into build/.
       builder.onLoad({filter:/\.mjs$/},a=>{
         const source=fs.readFileSync(a.path,'utf8');
@@ -62,7 +62,7 @@ async function bundle(){
   function collect(name){
     if(preload.has(name))return;
     preload.add(name);
-    for(const c of output.metafile.outputs[name].imports)if(c.kind==='import-statement')collect(c.path);
+    for(const c of output.metafile.outputs[name].imports)if(!c.external&&c.kind==='import-statement')collect(c.path);
   }
   collect('build/main.js');
   // The module and its dependencies use the same URL for preload and import.

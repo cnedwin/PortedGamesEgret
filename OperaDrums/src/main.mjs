@@ -13,6 +13,7 @@ import { play } from '@egret/engine/play';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { browserLanguages, browserSaveStorage, prefersReducedMotion } from '@egret/engine/web/kit';
+import { watchPad } from './ui/pad-contact.mjs';
 import { STROKE_SOUND, createSound } from './audio/sound.mjs';
 import { getLanguage, onLanguage, setLanguage, startLanguage, t } from './i18n.mjs';
 import { SPEEDS, openSave, recordRun } from './saves.mjs';
@@ -267,8 +268,7 @@ function padBuilt(made) {
     const node = made.get(p.name),
       held = contacts.get(p.hand),
       input = game.browser.pointer;
-    held.clear();
-    app.hud.padsDown[p.hand] = 0;
+    watchPad(node, held, app, p.hand);
     node.on(input.events.begin, (event) => {
       const contact = event.payload;
       if (app.screen !== 'play') return;
@@ -313,12 +313,17 @@ window.addEventListener(
   },
   true
 );
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'hidden') return;
+function interruptPerformance() {
   sound.endPreview?.();
   releasePads();
   if (app.screen === 'play') openMenu();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') interruptPerformance();
 });
+// The audio clock can keep running while WebGL rebuilds its programs.
+game.canvas.addEventListener('webglcontextlost', interruptPerformance);
+game.scope.use({ dispose: () => game.canvas.removeEventListener('webglcontextlost', interruptPerformance) });
 
 // ---- Each frame: the song's time from the sound, the notes missed, the stage and the page's numbers. ----
 function frame(seconds) {

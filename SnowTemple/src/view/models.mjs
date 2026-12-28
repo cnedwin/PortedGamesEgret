@@ -23,10 +23,11 @@ export async function loadModels(assets, level = 'high', replacementBodies, sign
       signal?.throwIfAborted();
       deadline = performance.now() + sliceMs;
     }
-    const textured = hasPropSurface(name);
     const { bin, offset } = spans.find(({ bin, offset }) =>
       info.offset >= offset && info.offset + info.bytes <= offset + bin.byteLength);
+    // The SDK also extracts this decoder from the vertex count onward.
     const n = info.count;
+    const textured = hasPropSurface(name);
     let at = info.offset - offset;
     const take = (Type, length) => {
       const view = new Type(bin, at, length);

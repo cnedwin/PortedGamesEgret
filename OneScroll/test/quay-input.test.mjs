@@ -56,3 +56,26 @@ test('changing desktop size adjusts the sharpness cap without raising the touch 
   assert.equal(sceneRatio(800,1600,true),1.45);
   assert.equal(sceneRatio(390,844,false),1.45);
 });
+
+test('leaving the stage interrupts both tap walking and a pending ink release', async t=>{
+  const {createEngine,Sprite}=await import('@egret/engine');
+  const {watchWalk}=await import('../src/walk-input.mjs');
+  const engine=await createEngine({host:{surface:{},start(){},stop(){},async close(){},setTimeout(){return()=>{};}}});
+  t.after(()=>engine.dispose());
+  const target=engine.stage.addChild(new Sprite()),walk=createWalkInput();
+  const browser=new EventTarget();
+  let interruptions=0;
+  const stop=watchWalk(target,browser,walk,()=>interruptions++);
+  walk.go({x:2,z:3});
+  engine.stage.removeChild(target);
+  assert.equal(walk.target,null);
+  engine.stage.addChild(target);
+  const drag={x:150,y:410,totalX:0,totalY:-110};
+  assert.equal(walk.drag({...drag,phase:'start'},true),true);
+  browser.dispatchEvent(new Event('blur'));
+  assert.equal(walk.drag({...drag,phase:'end'},true),false);
+  assert.equal(interruptions,2);
+  stop();
+  browser.dispatchEvent(new Event('pagehide'));
+  assert.equal(interruptions,2);
+});

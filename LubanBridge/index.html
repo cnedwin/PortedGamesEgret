@@ -144,8 +144,8 @@ globalThis.egretLaunch.withUiFallback = function withUiFallback(play) {
         "@egret/engine": "./vendor/engine/dist/index.js",
         "@egret/engine/kit": "./vendor/engine/dist/kit.js",
         "@egret/engine/input/gamepad": "./vendor/engine/dist/gamepad.js",
-        "robust-predicates": "./vendor/robust-predicates/index.js",
         "#egret-textured-frame-state": "./vendor/engine/dist/internal/texturedFrameState.js",
+        "robust-predicates": "./vendor/robust-predicates/index.js",
         "@egret/runtime/text": "./vendor/runtime/dist/text/index.js",
         "@egret/engine/text": "./vendor/engine/dist/text.js",
         "@egret/runtime/input": "./vendor/runtime/dist/input/index.js",
@@ -169,7 +169,9 @@ globalThis.egretLaunch.withUiFallback = function withUiFallback(play) {
         "@egret/engine/web/view": "./vendor/engine/dist/web/view.js",
         "@egret/engine/ui/testing": "./vendor/engine/dist/ui/testing.js",
         "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js",
-        "@egret/engine/shader2d": "./vendor/engine/dist/web/shader2d.js"
+        "@egret/engine/shader2d": "./vendor/engine/dist/web/shader2d.js",
+        "#egret-display": "./vendor/engine/dist/display.js",
+        "@egret/engine/display": "./vendor/engine/dist/web/display.js"
       }
     }
   </script>
@@ -177,6 +179,6 @@ globalThis.egretLaunch.withUiFallback = function withUiFallback(play) {
 <body>
   <p id="loading">备料中 · Gathering timber</p>
   <noscript>这个游戏需要 JavaScript · This game needs JavaScript.</noscript>
-  <script type="module">await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=6987ec1028c510dd');</script>
+  <script type="module">await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=853c5ea78abd8e57');</script>
 </body>
 </html>

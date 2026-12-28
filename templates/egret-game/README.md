@@ -71,16 +71,12 @@ motion (reduced already when the system asks for it) and switch the language.
 | `src/saves.mjs`, `src/audio/sound.mjs` | 存档、声音 · the save, the sound |
 | `test/*.test.mjs` | Node 测试 · Node tests |
 | `test/accept.mjs`, `test/baseline/` | 浏览器验收和截图基线 · browser acceptance and baselines |
-| `vendor/` | 引擎副本 · the engine copy |
+| `../../SandScroll/vendor/` | 引擎入口和工具 · engine entries and tools |
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`，由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+预览使用《沙画江山》的白鹭 7.6.0 引擎入口。首次检出时在仓库根目录运行 `node tools/engine-files.mjs hydrate --game SandScroll`。新建项目会在自己的 `vendor/` 中获得完整副本、许可和工具。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit
-`78a87ea3df23bc607fb483bd08fbf842ba49afab`, copied by the engine's `tools/vendor-game.mjs`; see
-[vendor/SOURCE.md](vendor/SOURCE.md).
+The preview uses Sand Scroll’s Egret 7.6.0 entries. On a fresh checkout run `node tools/engine-files.mjs hydrate --game SandScroll` at the repository root. A newly created game gets its own engine, licenses and tools in `vendor/`.
 
-```sh
-node tools/vendor-game.mjs <this folder> @egret/engine @egret/engine/ui @egret/engine/ui/semantics @egret/engine/web/semantics @egret/engine/kit @egret/engine/web/kit @egret/engine/web/game @egret/engine/audio @egret/engine/web/audio @egret/engine/text @egret/engine/web/text
-```
+[引擎来源 · Engine source](../../SandScroll/vendor/SOURCE.md) · `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`

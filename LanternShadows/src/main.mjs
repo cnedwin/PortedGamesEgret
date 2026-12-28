@@ -27,7 +27,7 @@ import { createUiTester } from '@egret/engine/ui/testing';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { prepareGrates, ventHeat } from './vent-light.mjs';
 import { createLanternUi } from './native-ui.mjs';
-import { createInput } from './input.mjs';
+import { createInput, stageBackend } from './input.mjs';
 import { createPictures, readJson, watchReading } from './pictures.mjs';
 import { prepareClones } from './clone-cache.mjs';
 import { createPuppet, loadPuppets } from './puppets.mjs';
@@ -161,7 +161,7 @@ try {
   play=await enginePlay({
     parent:booth,fontFamily:'Times New Roman, sans-serif',width:STAGE.width,height:STAGE.height,background:0x2a1208,fit:'expand',audio:false,semantics,
     pixelRatio:initialPixelRatio(),
-    backend:query.get('backend')==='webgpu' && navigator.gpu?'webgpu':'webgl2',
+    backend:stageBackend(query.get('backend')),
     setup(made) {
       play=made; game=made.browser; canvas=made.canvas; canvas.id='stage'; canvas.tabIndex=0; made.world.visible=false;
       ui=createLanternUi(made,state,callbacks);
@@ -1157,6 +1157,11 @@ function playPauseCue() {
 }
 addEventListener('keydown',event=>{if(staged && playing && act.state==='play' && !event.repeat && (event.code==='KeyP'||event.code==='Escape')){event.preventDefault(); playPauseCue();}},true);
 addEventListener('blur', () => pause(true));
+// Device recovery rebuilds the stage. Keep the act paused until the player
+// can see the cloth and deliberately resumes, even across a second loss.
+const suspendAct = () => pause(true);
+canvas.addEventListener('webglcontextlost', suspendAct);
+scope.use({ dispose: () => canvas.removeEventListener('webglcontextlost', suspendAct) });
 
 
 /** Puts the act back to its beginning. */

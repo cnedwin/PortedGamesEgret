@@ -1,4 +1,5 @@
 import { english, words } from './language.mjs';
+import { watchWalk } from './walk-input.mjs';
 import { createGestures } from '@egret/engine/web/gestures';
 import { Sprite } from '@egret/engine';
 import { createWebGL2Renderer3D, play3dAttached, createCustomPost3D, loadTexture3D } from '@egret/engine/webgl2/world3d';
@@ -464,15 +465,18 @@ async function start() {
       globalThis.egretLaunch?.stage('ui');
       Promise.all([cover.settled, ui.titleReady]).then(() => { titleReady = true; }).catch(fail);
       game.scope.use(soundscape);
-      const visibility = () => {
-        walk.clear();
+      const stopGesture = () => {
+        traceStroke({ phase: 'cancel' });
         stroke = 0;
         movementNeedsRelease = true;
+      };
+      game.scope.use({ dispose: watchWalk(dragWorld, window, walk, stopGesture) });
+      const visibility = () => {
+        walk.clear();
+        stopGesture();
         soundscape.setMuted(document.hidden || muted);
       };
       document.addEventListener('visibilitychange', visibility);
-      window.addEventListener('blur', walk.clear);
-      game.scope.use({ dispose: () => window.removeEventListener('blur', walk.clear) });
       game.scope.use({ dispose: () => document.removeEventListener('visibilitychange', visibility) });
       if (document.hidden) visibility();
       stick = game.touchStick({ radius: 49, floating: { area: { x: 0, y: 610, width: 225, height: 232 }, deadZonePx: 8, exclude: () => mode !== 'game' || Boolean(panel()) } });

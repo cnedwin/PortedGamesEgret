@@ -108,3 +108,24 @@ test('one native browser snapshot is consumed once across multiple clock chunks,
  f.input.endFrame();p.pressedButtons=1;p.dx=4;p.dy=0;p.wheel=0;f.pressed.clear();
  const next={...f.input.sample(.016)};assert(next.firePressed&&next.lookYaw!==0,'a distinct browser snapshot admits fresh edges and delta');
 });
+
+test('a detached fire button drops both the held shot and its unsampled pulse, leaving reload intact', async t=>{
+ const {createEngine,Sprite}=await import('@egret/engine');
+ const {watchTouchHold}=await import('../src/ui/touch.mjs');
+ const engine=await createEngine({host:{surface:{},start(){},stop(){},async close(){},setTimeout(){return()=>{};}}});
+ t.after(()=>engine.dispose());
+ const f=fixture('touch');begin(f);
+ const node=engine.stage.addChild(new Sprite());
+ const item={name:'fire',node,available:true,control:{
+   setEnabled(on){if(!on)f.input.hold('fire','fire',false);}
+ }};
+ const stop=watchTouchHold(item,f.input);
+ f.input.hold('fire','fire',true);
+ f.input.hold('reload','reload',true);
+ engine.stage.removeChild(node);
+ const frame=f.step();
+ assert.equal(frame.fire,false);
+ assert.equal(frame.firePressed,false);
+ assert.equal(frame.reload,true);
+ stop();
+});

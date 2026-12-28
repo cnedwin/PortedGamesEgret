@@ -16,21 +16,13 @@ const options={entryPoints:['src/main.mjs'],bundle:true,write:false,platform:'br
   plugins:[{name:'vendored-imports',setup(build){
     build.onResolve({filter:/^(@egret\/|robust-predicates|#egret-)/},args=>{
       if(!Object.hasOwn(imports,args.path))throw Error('Missing import '+args.path);
-      return {path:resolve(imports[args.path])};
+      return build.initialOptions.external && args.path.startsWith('@egret/')
+        ? {path:args.path,external:true} : {path:resolve(imports[args.path])};
     });
   }}]};
-// BrowserGame dynamically imports one of two backends. Keep the unused
-// WebGPU host lazy in our WebGL2 page, even when building a single bundle.
-// Resolve it against the page, since a blob: entry has no relative URL.
-// The source import map and the self-contained edition remain unchanged.
-const alternate={name:'lazy-webgpu',setup(build){
-  build.onLoad({filter:/[\\/]web[\\/]webgpu\.js$/},({path})=>{
-    const file='vendor/engine/dist/web/webgpu.js';
-    if(path!==resolve(file))return;
-    return {contents:`export const {createSharedWebGPUHost}=await import(new URL('./${file}',document.baseURI).href);`};
-  });
-}};
-const build=await esbuild.build({...options,define:{INLINE_MODELS:'false'},plugins:[alternate,...options.plugins]});
+// Both the regular ESM and its gzip/blob transport use the page's import
+// map. Only the optional self-contained edition bundles the engine.
+const build=await esbuild.build({...options,external:['@egret/*'],define:{INLINE_MODELS:'false'}});
 const script=build.outputFiles[0].contents;
 const hash=data=>createHash('sha256').update(data).digest('hex');
 // The normal module and its gzip transport deliver identical JS. Keep both cache keys
@@ -43,7 +35,7 @@ for(const ext of ['gz','mjs'])if(!page.includes('./bundle/chapter.'+ext+'?v='+ve
   throw Error('Missing launch entry for '+ext);
 const creatureIds=[...species,...collectibleIds];
 const beasts=creatureIds.map(k=>'assets/creatures/'+k+'.glb');
-const inputs=Object.keys(build.metafile.inputs).concat([...beasts,...HERO_FILES,'assets/title.ttf','assets/realms.webp','vendor/importmap.json']).sort();
+const inputs=Object.keys(build.metafile.inputs).concat([...beasts,...HERO_FILES,'assets/title.ttf','assets/realms.webp','vendor/importmap.json','vendor/SOURCE.md','tools/bundle.mjs']).sort();
 const digest=createHash('sha256');
 for(const file of inputs)digest.update(file).update(await readFile(file));
 await mkdir('bundle',{recursive:true});

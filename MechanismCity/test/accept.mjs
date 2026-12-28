@@ -12,12 +12,12 @@ let browser, page, step = 'launch';
 
 // Tap through the canvas at the bounds that Egret publishes for screen readers.
 // No direct activation of game callbacks or writes to the simulation or save.
-async function tap(name) {
+async function tap(name, target = page) {
   step = 'tap ' + name;
-  const button = page.getByRole('button', { name, exact: true });
+  const button = target.getByRole('button', { name, exact: true });
   const box = await button.boundingBox();
   if (!box?.width || !box.height) throw new Error('missing projected button bounds');
-  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await target.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
 }
 
 try {
@@ -35,15 +35,29 @@ try {
   const stage = await phone.evaluateHandle(() => window.mechanismCity.app.game);
   for (const [width, height] of [[390, 844], [844, 390], [320, 640]]) {
     await phone.setViewportSize({ width, height });
-    await phone.waitForFunction(() => {
+    await phone.waitForFunction(tall => {
+      const { width, height } = window.mechanismCity.app.game.screen;
+      if (tall !== (height > width)) return false;
       const controls = [...document.querySelectorAll('[role="button"], button')].map(el => el.getBoundingClientRect()).filter(b => b.width && b.height);
       return controls.length === 5 && controls.every((b, i) =>
         b.width >= 43.5 && b.height >= 43.5 && b.left >= 0 && b.right <= innerWidth + 0.5 &&
         b.top >= 0 && b.bottom <= innerHeight + 0.5 && controls.slice(i + 1).every(c =>
           b.right <= c.left || c.right <= b.left || b.bottom <= c.top || c.bottom <= b.top));
-    });
+    }, height > width);
     check(await phone.evaluate(saved => saved === window.mechanismCity.app.game, stage), 'Same title, five reachable actions at ' + width);
   }
+  await tap('设置', phone);
+  await phone.getByRole('button', { name: '关闭设置' }).waitFor();
+  await tap('关闭设置', phone);
+  await until(phone, () => !window.mechanismCity.app.settingsOpen());
+  await tap('开始', phone);
+  await tap('跳过开场短片', phone);
+  await until(phone, () => window.mechanismCity.screen?.name === 'level' && window.mechanismCity.app.game.screen.width === 960);
+  check(await phone.evaluate(() => {
+    const { width, height } = document.querySelector('#stage').getBoundingClientRect();
+    const tray = document.querySelector('#portrait-controls').getBoundingClientRect();
+    return Math.abs(width / height - 16 / 9) < 0.01 && tray.height > 0 && tray.bottom <= innerHeight + 1;
+  }), 'Portrait settings, prologue and puzzle share the projected touch coordinates');
   check(!uncaught.length, 'Missing terrain recovers without an unhandled load error');
   await phone.close();
   page = await openPage(browser, server.url, { width: 640, height: 360, touch: true });

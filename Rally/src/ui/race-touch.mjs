@@ -1,3 +1,4 @@
+import { observeDisplay } from '@egret/engine/display';
 // Native independent held controls keep their own pointer sessions across the edge.
 // A pause action is stricter than driving holds: a swipe/cancellation is never an activation.
 import { createActionControl } from '@egret/engine/ui';
@@ -66,6 +67,13 @@ export function bindRaceAction(host,target,{
   control.setEnabled(false);
   target.touchEnabled=false;
   target.visible=false;
+  // A HUD swap may detach a live target before its pointer-up. Retire only
+  // this hold, leaving steering on the other thumb and same-stage moves intact.
+  function release(){
+    if(available && held){control.setEnabled(false);control.setEnabled(true);}
+    active=undefined;detail=undefined;validRelease=false;
+  }
+  scope.use({dispose:observeDisplay(target,{removedFromStage:release})});
   return {
     control,
     get held(){return held;},
@@ -77,11 +85,7 @@ export function bindRaceAction(host,target,{
       target.visible=next;
       if(!next){active=undefined;detail=undefined;validRelease=false;}
     },
-    release(){
-      // setEnabled(false) is the native non-activating end; a subsequent pointer-up cannot re-fire this hold.
-      if(available){control.setEnabled(false);control.setEnabled(true);}
-      active=undefined;detail=undefined;validRelease=false;
-    },
+    release,
     activate(){if(available){control.press();control.release();}}
   };
 }

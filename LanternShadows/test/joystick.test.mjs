@@ -33,3 +33,12 @@ test('one native pointer session owns the stick until release, cancellation or f
   stick.track(last, 250);
   assert.equal(stick.move, 0);
 });
+
+test('the automatic renderer delegates adapter limits to Egret without changing the usual stage', async () => {
+  await import('../vendor/node-register.mjs');
+  const { stageBackend } = await import('../src/input.mjs');
+  assert.equal(stageBackend(null), 'webgl2');
+  assert.equal(stageBackend('auto'), 'auto');
+  assert.equal(stageBackend('webgl2'), 'webgl2');
+  assert.equal(stageBackend('webgpu'), navigator.gpu ? 'webgpu' : 'webgl2');
+});

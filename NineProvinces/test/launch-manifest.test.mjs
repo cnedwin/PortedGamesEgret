@@ -23,7 +23,14 @@ test('launch preloads close over their actual static chunk graph, with no extern
   assert.ok(html.includes(`./bundle/${manifest.entry}`));
   assert.ok(html.includes(JSON.stringify(manifest.preload)));
   assert.ok(html.includes("await import('./src/main.mjs')"));
+  const imports=JSON.parse(read('vendor/importmap.json')).imports;
+  assert.ok(Object.values(manifest.graph).some(item=>item.engineImports.length));
   for(const [name,item] of Object.entries(manifest.graph)){
+    for(const {specifier} of item.engineImports){
+      assert.match(specifier,/^@egret\//);
+      assert.match(imports[specifier],/^\.\/vendor\//);
+      assert.ok(read('bundle/'+name).toString().includes(specifier));
+    }
     assert.ok(names.has(name));
     for(const link of item.dependencies){assert.ok(names.has(link.file));if(preloaded.has(name)&&link.kind==='import-statement')assert.ok(preloaded.has(link.file),`${name} -> ${link.file}`);}
   }

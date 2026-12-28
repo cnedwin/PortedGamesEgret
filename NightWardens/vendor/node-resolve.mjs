@@ -14,8 +14,8 @@ export const MAP = {
   "@egret/engine/bitmapfont": "./engine/dist/bitmapfont.js",
   "@egret/engine/input/hover": "./engine/dist/hover.js",
   "@egret/engine/web/kit": "./engine/dist/web/kit.js",
-  "robust-predicates": "./robust-predicates/index.js",
   "#egret-textured-frame-state": "./engine/dist/internal/texturedFrameState.js",
+  "robust-predicates": "./robust-predicates/index.js",
   "@egret/runtime/text": "./runtime/dist/text/index.js",
   "@egret/engine/text": "./engine/dist/text.js",
   "@egret/runtime/input": "./runtime/dist/input/index.js",
@@ -33,7 +33,9 @@ export const MAP = {
   "@egret/engine/web/gamepad": "./engine/dist/web/gamepad.js",
   "@egret/engine/webgpu": "./engine/dist/web/webgpu.js",
   "@egret/engine/webgl2": "./engine/dist/web/webgl2.js",
-  "@egret/engine/shader2d": "./engine/dist/web/shader2d.js"
+  "@egret/engine/shader2d": "./engine/dist/web/shader2d.js",
+  "#egret-display": "./engine/dist/display.js",
+  "@egret/engine/display": "./engine/dist/web/display.js"
 };
 export function resolve(specifier, context, next) {
   const file = MAP[specifier];

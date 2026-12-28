@@ -1,3 +1,4 @@
+import { observeDisplay } from '@egret/engine/display';
 // 驾驶时的叠加层：左上是这段路的名字和一条从茶山到高原的进度线；右上是车上还剩几捆茶和暂停键；桌面右下和移动端左下是速度表
 // （位图字体的数字）和里程表；中下是说话的字幕。手机上再加一组触屏控件：左边一条方向滑条（createRangeControl，
 // 松手回中），右边油门、刹车两个踏板和喇叭、视角、扶正几个按钮（createActionControl，按住算踩下）。
@@ -497,6 +498,7 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
     const subtitleScale = Math.min(f, (fits ? gap * f : right - left) / subtitleWidth);
     size(subtitle, textX, textY, subtitleScale);
   }
+  const drive = kit.own(driveGate(root, driveControls, controls));
   kit.onScreenChange(layout);
   return {
     root,
@@ -590,14 +592,31 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
       root.visible = on;
     },
     setDriving(on) {
-      for (const control of driveControls) control.setEnabled(on);
+      drive.setDriving(on);
       if (!on) {
         ticket.draw(null);
         routeHolder.visible = true;
-        controls.steer = controls.throttle = controls.brake = 0;
-        controls.holdSpeed = false;
       }
     },
     focusFirst: () => pause.focus()
   };
+}
+
+// The dashboard can be reattached while the manifest or pause screen owns
+// input. Remember that choice, but never carry a pedal or cruise over a swap.
+export function driveGate(root, actions, controls) {
+  let attached = true, driving = true;
+  function sync() {
+    const enabled = attached && driving;
+    for (const action of actions) action.setEnabled(enabled);
+    if (!enabled) {
+      controls.steer = controls.throttle = controls.brake = 0;
+      controls.holdSpeed = false;
+    }
+  }
+  const dispose = observeDisplay(root, {
+    removedFromStage() { attached = false; sync(); },
+    addedToStage() { attached = true; sync(); }
+  });
+  return { dispose, setDriving(on) { driving = on; sync(); } };
 }
