@@ -1,0 +1,131 @@
+# 航海世家 · House of Sails
+
+## 简介 · Introduction
+
+泉州湾外，高灯引大船进港，低灯只照救生艇能过的浅沟。青瓷船搁浅那夜，两盏灯为什么都亮了白光？选一位船长，带上刻版师沈砚的潮表，驾驶单桅快艇出海。你可以靠贸易养船、登岛寻宝，也可以先追上私掠船，看看是谁拿走了灯罩。
+
+A celadon ship runs aground outside Quanzhou. Both beacons shone white that night, but one should have marked a channel for rescue boats alone. Choose a captain, take Shen Yan’s tide table aboard and earn your way across four ports in this original two-book sailing RPG.
+
+[白鹭引擎 · Egret 7.6.0](https://github.com/cnedwin/Egret_rebuild) · [案例页 · Case study](https://cnedwin.github.io/PortedGamesEgret/#/tidewake) · [合并部署后的试玩地址 · Play URL after deployment](https://cnedwin.github.io/PortedGamesEgret/Tidewake/)
+
+## 玩法与操作 · How to play
+
+### 第一次出航 · First voyage
+
+1. **选船长。** 首次签约可从八人中任选一位。喜欢操舵选阿玛妮，偏爱炮战选伊内丝。以后可让已入队、未外派的伙伴接任，船和货物都留在原存档里。
+2. **展开海图。** 试试从泉州前往马六甲。点港名或切换目的地，看预计天数、天气和货价。想跑商先在贸易行买青瓷。想寻宝就选「探险」，带沈砚同行。
+3. **勘察与登岛。** 按 P 领航，在青标 16 米内收至半帆，按 F 勘察。再按一次 F 登岛。顺金色路标调查两处线索，赶到潮沟旁开宝箱。涨潮时先抛钩，留在箱边等退潮。
+4. **把发现带回港。** 回船后驶向金色航标，抵港读信并选择答复。潮印、银币和实践在这一步入账。通商货物仍在舱内，到贸易行卖出才能拿到货款。
+
+Choose one of eight founding captains. Amani improves steering, while Inés shortens reloads. Try **Set a course → Melaka → Explore** with Shen Yan. Press P for the pilot. Within 16 m of the teal marker, reef to half sail and press F to survey. Press F again to land. Follow the gold trail, inspect two clues and open the tidal chest. At high tide, set the hook and stay nearby. Return to the ship, reach the gold beacon and answer the letter to claim the find. Sell any cargo separately at the market.
+
+| 场景 · Scene | 操作 · Controls |
+| --- | --- |
+| 港口 · Port | 点按按钮，或用方向键选取、Enter 确认 · Tap, or use arrow keys and Enter |
+| 航行 · Sailing | W / S 升降帆，A / D 转舵，P 领航，M 查看海图，C 切舰 · Set sail, steer, toggle pilot, open chart, switch ships |
+| 通商 · Trade | 风带内看准金色区，按 F、手柄 A 或点「借风」提速 · Press F, gamepad A or tap the boost as the needle enters gold |
+| 海战 · Gunnery | Q / E 左右舷开火，R 换弹，F 逼近或抛钩 · Port / starboard broadside, cycle ammunition, close or grapple |
+| 岛上 · Ashore | WASD 或方向键移动，F 调查，Esc 回船 · Move, investigate, return to ship |
+| 接舷 · Duel | WASD 移动，Q 格挡，E 斩击，F 闪避 · Move, guard, cut, dodge |
+| 暂停 · Pause | 航行或决斗时按 Esc · Press Esc at sea or during a duel |
+
+触屏使用画面上的舵、帆、武器与互动按钮。要夺船，先用链弹把敌船帆面打到 65% 以下，或把船体耐久打到 55% 以下。按 F 逼近，距离不超过 11 米时再按 F。安装重炮位后才有第三种弹药。
+
+Touch controls follow the current scene. To board, use chain shot to bring the enemy’s sail condition below 65%, or damage the hull below 55%. Press F to close, then grapple within 11 m. Heavy rounds require the heavy gun fitting.
+
+### 看海图，选航路 · Read the chart
+
+四港之间有六条双向航道。海图标出城市和近海航线。海里数按折线估算，实际操船的水域则经过压缩。先看目的港的收购价，再选这趟的主要目标。
+
+All six sea lanes between the four ports run both ways. The chart estimates nautical miles along offshore routes. Steering and combat take place in a compressed 3D scene. Check the destination’s prices before choosing a job.
+
+| 航线 · Route | 值得留意的事 · What to watch for |
+| --- | --- |
+| 通商 · Trade | 在「海上势力」花 48 银与商团签约。盟友的出发港或目的港与本航线任一端重合时，每件出发港特产多拿 4 银运费，多家不叠加。 · Invest 48 silver in a trading house under **Fleets**. If its route shares either endpoint with yours, earn 4 extra silver per crate of your departure port’s specialty. The bonus applies once. |
+| 探险 · Explore | 装瞭望台、带阿玛妮更容易发现奇遇。海上点「调查」或「打捞」，登岛取宝后也留意遗址提示。抵港打开「航海志 → 发现录」，查阅八处海上奇迹、四艘沉船和四处遗址。 · A crow’s nest and Amani improve the odds of a find. Tap **Inspect** or **Salvage** and look for a ruins prompt after a shore expedition. Check **Logbook → Finds** for eight wonders, four wrecks and four ruins. |
+| 护航 · Escort | 「海上势力」列出五家 AI 商团与三股海盗。红旗标出海盗，离泉州越远，战力越高。击退巡弋的海盗并抵港，可领战力两倍的悬赏，该股海盗休整八天。 · **Fleets** tracks five AI trading houses and three pirate bands. Red flags farther from Quanzhou are stronger. Defeat a patrol and reach port for twice its power in silver and eight days of respite from that band. |
+
+商团会自行选航线、买卖和扩建，彼此可能结盟、交战或停战。「海上快报」会记下最近的动向。到港时行情可能已经变化。
+
+Trading houses choose routes, buy and sell goods, expand their fleets, form alliances, fight and negotiate truces. Check **Dispatches** for recent developments. The price you saw before sailing may change in transit.
+
+### 借风与快船榜 · Catch the wind
+
+从泉州带一件青瓷出发，选「通商」就有资格挑战这条航道的快船纪录。每趟经过三处风带。指针扫入金色区时按 F、手柄 A 或点「借风」，抓住阵风加速。一次航行中成功三次就能点亮金帆。打开「航海志 → 快船榜」查看六条航道的成绩。想刷新纪录，下一趟记得换上当下出发港的特产。
+
+Carry at least one local specialty on a **Trade** run to qualify for that route’s time record. Try celadon from Quanzhou. Each passage has three wind gates. Press F, gamepad A or tap the boost when the needle crosses gold. Catch all three on one run to light the golden sail. The logbook tracks six routes. Race again with local cargo to beat your time.
+
+### 两卷航程 · Two books
+
+- **双灯疑云 · The Twin Lights**　从马六甲、长崎、会安各收一份证词，顺序不限。带齐证词回泉州听审，决定谁保管潮表。Collect testimony in any order at Melaka, Nagasaki and Hội An. Return to Quanzhou to decide who keeps the tide tables.
+- **四海归帆 · The Homecoming**　「四岛远征」记录四方潮印，查案期间即可收集。结案且四印齐备后，挑战黑帆号。击沉或登船夺取旗舰，清除其余敌舰后抵港。首胜时决定公开航图或创办学舍。Collect the four seals as early as Book I. Resolve the case, then sink or capture the Black Sail and clear its escorts. Return to port to publish the chart or found a school.
+
+### 船队与伙伴 · Fleet and crew
+
+- 船坞可收集七种船型，最多三艘同时出航。建造条件取决于资金、指定港口、船厂等级和当地信任。每船各有一个甲板位和一个舱内位。换装要有图纸，同一模块可再扩建两次。驻舱专长和航历提高模块效果。
+- 每航次选一位同行者，可另派一位闲置伙伴出差。同行、驻在出航船上的岗位和出差均可积累航历，同一人一航只计一次。只有同行者实际施展特长才记实践。港口「船员志」会标出可提升的人选。
+- Build seven ship types and sail with up to three. Each hull has one deck fitting and one cabin fitting. Learn plans, upgrade each fitting twice and match crew to stations. A companion, a posted specialist or a dispatched sailor earns one voyage credit on arrival, even when roles overlap. Only a companion who triggers a talent earns practice.
+
+| 升至 · Reach | 累计航历 · Voyages | 累计实践 · Uses | 附加条件 · Requirement |
+| --- | ---: | ---: | --- |
+| 二阶 · 2 | 2 | 1 | 无 · None |
+| 三阶 · 3 | 4 | 2 | 结案后完成个人委托 · Complete the personal commission after Book I |
+| 四阶 · 4 | 6 | 3 | 收到回信并消耗专属信物 · Read the reply and spend the personal keepsake |
+
+### 看懂船速 · Reading the speed estimate
+
+在「船坞 → 帆装」切换帆型，看同一条船空载与装货后的速度差。轻燕帆适合空船赶路，运满舱铜锭可以试试丰载帆，近战抢位可换回旋帆。帆装图纸全船队共用，每艘船单独换装。舱位数限制件数，实际货重、改舱和船体决定吃水与航速。出海后，风向、船长和同行者还会影响实速。
+
+Compare sail plans under **Shipyard → Rigging**. Try Swallow for a light run, Freighter for a full hold of copper, or Tacking sail to turn inside an opponent. Plans are shared across the fleet. Each hull keeps its own sail. Slots limit the number of crates, while weight, fittings and hull shape affect draft and speed. Wind, captain and companion bonuses apply at sea.
+
+## 引擎能力对照表 · Engine capabilities
+
+| 能力 · Feature | 游戏中的用途 · Use | 文件 · File |
+| --- | --- | --- |
+| World3D / WebGL2 | 海面、船坞、接舷与登岛场景 · Sea, shipyard, duels and islands | [main](src/main.mjs), [ocean](src/view/ocean.mjs), [shore](src/view/shore.mjs) |
+| Geometry3D / Mesh3D | 程序化船体、人物与港镇 · Procedural hulls, characters and ports | [ship](src/view/ship.mjs), [sculpt](src/view/sculpt.mjs), [port towns](src/view/port-towns.mjs) |
+| UI / Overlay | 双语面板、海图、触控 · Bilingual menus, chart and touch targets | [ink](src/ink.mjs), [atlas](src/atlas.mjs), [screens](src/screens.mjs) |
+| Kit / Web | 输入映射、存档迁移与校验 · Input actions and save migration | [main](src/main.mjs), [saves](src/saves.mjs) |
+| BrowserAudio | 航行配乐、炮响与兵刃声 · Sailing music, guns and blades | [audio](src/audio.mjs) |
+
+## 已验证 · Verified
+
+规则测试覆盖航路、两卷剧情、八人委托、成长、存档、海战与登岛。桌面浏览器已从本地展示站进入游戏，并分别验证探险、接舷与终战流程。具体环境、版本与覆盖范围见 [QUALITY.md](QUALITY.md)。
+
+The rule suite covers sea lanes, both books, crew commissions, progression, saves, combat and shore expeditions. Desktop runs cover local gallery entry, exploration, boarding and the final encounter. See the quality record for the scope of each run.
+
+## 已知问题 · Known issues
+
+需要 WebGL2。浏览器按来源保存进度，更换站点或清除网站数据会影响读档。出海中的位置与战斗无法中途续存。海图用于游戏，局部场景压缩了距离，不能用于实际导航。
+
+WebGL2 is required. Saves belong to the browser origin. A reload returns to the saved port state. Sea distances are compressed in the playable scene. Never use the game chart for navigation.
+
+## 已解决 · Solved
+
+首航在海图右上角可以免费改签。终战中，僚舰只能将黑帆号压到约 45% 耐久。亲自命中一次可破甲，也可以直接接舷夺船。海上发现提示放在舵帆控件后方，出现和消失不会中断长按操作。
+
+Before sailing, use the chart to choose the free captain. In the final battle, escorts can reduce the Black Sail to about 45% hull. Land one shot to breach its armour or board and capture it. A lookout alert no longer interrupts held controls.
+
+修正了发梢顶点的无效坐标和眨眼时耳部误动。近景与甲板分别使用不同精度的角色网格。抵港先核算原船员，再招募新人。消耗过的信物不会因读档而重发。
+
+Hair tips now have finite coordinates and blinking leaves the ears fixed. Portraits and deck combat use different mesh detail. Arrival credits go to the original crew before recruitment. Reloading preserves spent keepsakes.
+
+## 未完成 · Unfinished
+
+当前航区限于四港和相应的岛屿。没有跨设备同步或多人联机。后续航区的候选题材见 [DESIGN.md](DESIGN.md)。
+
+The current region covers four ports and their islands. Cross-device sync and multiplayer are outside this release. Further regions are design ideas.
+
+## 目录结构 · Layout
+
+- [src/sim](src/sim/) 管理航行、战斗、交易、剧情和成长 · Simulation, combat, trade, narrative and progression.
+- [src/view](src/view/) 生成三维场景与人物 · Procedural scenes and characters.
+- [assets](assets/) 存放海图、人物绘像、纹理及音频，来源见[设计与素材说明](DESIGN.md) · Chart, portraits, textures and audio. See the design notes for credits.
+- [test](test/) 收录规则、网格与浏览器验收 · Rule, geometry and browser checks.
+- [航海研究 · Research](RESEARCH.md) · [四港地理与验证 · Routes](ROUTES.md) · [含剧透的剧情与委托指南 · Story and commissions, with spoilers](STORY.md) · [引擎记录 · Engine notes](ENGINE-NOTES.md)
+
+## 引擎副本 · Engine copy
+
+本作使用仓库共享的白鹭引擎 7.6.0，提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`。从仓库根目录运行 `node tools/engine-files.mjs hydrate --game Tidewake`，再用本地 HTTP 服务访问 `/Tidewake/`。清单见 [engine-files.json](engine-files.json)，许可见 [LICENSE](vendor/LICENSE) 和 [NOTICE](vendor/NOTICE)。
+
+The gallery shares one Egret 7.6.0 snapshot. Hydrate the files listed in the inventory before serving the game over HTTP. Keep the engine licence and third-party notices with standalone exports.

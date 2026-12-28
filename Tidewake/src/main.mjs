@@ -1,0 +1,723 @@
+import { race, catchWind, windGauge } from './sim/regatta.mjs';
+import { planFinds, updateFinds, claimFind, describeFind } from './sim/discoveries.mjs';
+import { setPassage, fraction } from './sim/passage.mjs';
+import { commandFleet, finalOpen, appoint, legacyLine, seals } from './sim/legacy.mjs';
+import { createShore, stepShore } from './sim/shore.mjs';
+import { createShoreView } from './view/shore.mjs';
+import { focus, trigger, talentText, surveyRadius, surveySail } from './sim/talents.mjs';
+import { nextGoal } from './sim/training.mjs';
+import { createEngine } from '@egret/engine';
+import { createInputActions } from '@egret/engine/kit';
+import { bindBrowserInputActions, browserSaveStorage } from '@egret/engine/web/kit';
+import { Scene3D, createPerspectiveCamera3D } from '@egret/engine/world3d';
+import {
+  createWorld3DHost,
+  createWebGL2Renderer3D,
+  createWorld3DOverlay,
+  createWorld3DView,
+  startWorld3DLoop,
+} from '@egret/engine/webgl2/world3d';
+import { createOcean } from './view/ocean.mjs';
+import { createDuelView, createStudy } from './view/duel.mjs';
+import { createSound } from './audio.mjs';
+import { createInk } from './ink.mjs';
+import { paint } from './screens.mjs';
+import { words } from './i18n.mjs';
+import { openSave } from './saves.mjs';
+import { challenge, assistSail, createVoyage, stepVoyage } from './sim/naval.mjs';
+import { createWeather } from './sim/weather.mjs';
+import { createDuel, stepDuel } from './sim/duel.mjs';
+import { patrol } from './sim/naval.mjs';
+import { beginTraffic, sailTraffic } from './sim/traffic.mjs';
+import { applySailing, speedReport } from './sim/sailing.mjs';
+import { manifests, commission, offer, settle, hulls, modules } from './sim/career.mjs';
+
+const canvas = document.querySelector('#stage'),
+  loading = document.querySelector('#loading');
+const params = new URLSearchParams(location.search);
+let ready = false,
+  failure = '';
+globalThis.egretGame = {
+  get ready() {
+    return ready;
+  },
+  get error() {
+    return failure;
+  },
+};
+function fail(cause) {
+  if (failure) return;
+  failure = String(cause?.stack ?? cause);
+  console.error(failure);
+  globalThis.egretLaunch?.fail();
+  loading.style.opacity = 1;
+  loading.hidden = false;
+  loading.style.display = 'grid';
+  loading.querySelector('span').textContent = '载入失败，请重新加载 · Reload to retry';
+}
+const progress = (p) => (loading.querySelector('progress').value = p);
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const clip = (n) => Math.max(-1, Math.min(1, n));
+const binds = {
+  up: ['KeyW', 'ArrowUp', 'Pad:up'],
+  down: ['KeyS', 'ArrowDown', 'Pad:down'],
+  left: ['KeyA', 'ArrowLeft', 'Pad:left'],
+  right: ['KeyD', 'ArrowRight', 'Pad:right'],
+  port: ['KeyQ', 'Pad:leftShoulder'],
+  starboard: ['KeyE', 'Space', 'Pad:rightShoulder'],
+  interact: ['KeyF', 'Pad:a'],
+  ammo: ['KeyR', 'Pad:x'],
+  pilot: ['KeyP', 'Pad:y'],
+  swap: ['KeyC', 'Pad:b'],
+  map: ['KeyM'],
+  collect: ['KeyG', 'Pad:leftTrigger'],
+  back: ['Escape', 'Pad:start'],
+  confirm: ['Enter', 'Pad:a'],
+};
+async function main() {
+  globalThis.egretLaunch?.stage('assets');
+  const engine = await createEngine({ host: createWorld3DHost(canvas) }),
+    scope = engine.createScope();
+  const renderer = scope.use(createWebGL2Renderer3D({ canvas, antialias: true, toneMapping: 'aces' }));
+  Object.assign(renderer.postProcess, {
+    enabled: true,
+    fxaa: true,
+    saturation: 1.02,
+    contrast: 1.04,
+    vignette: 0.13,
+    bloom: true,
+    bloomThreshold: 1.42,
+    bloomIntensity: 0.17,
+    ssao: false,
+  });
+  renderer.shadowsEnabled = true;
+  const scene = new Scene3D();
+  let deck,
+    fightingAs = -1,
+    shoreView,
+    island;
+  const coastEye = createPerspectiveCamera3D({ fov: 46, near: 0.17, far: 120 });
+  const camera = createPerspectiveCamera3D({ fov: 42, near: 0.22, far: 360 });
+  const eye = createPerspectiveCamera3D({ fov: 41, near: 0.1, far: 195 });
+  scene.addChild(camera);
+  globalThis.egretLaunch?.stage('scene');
+  progress(28);
+  const overlay = await createWorld3DOverlay(canvas, {
+    width: 960,
+    height: 540,
+    portrait: { width: 390, height: 760 },
+    fit: 'expand',
+    pixelRatio: Math.min(devicePixelRatio || 1, 2),
+    webgl2Sampling: 'hardware',
+    renderMode: 'on-demand',
+    hover: true,
+    onError: fail,
+  });
+  overlay.canvas.parentElement.style.zIndex = 2;
+  scope.use({
+    dispose: () => {
+      void overlay.dispose();
+    },
+  });
+  const ocean = createOcean(scene),
+    sound = createSound(scope);
+  const game = overlay.game;
+  let problem = false;
+  const store = openSave(browserSaveStorage(), () => {
+    problem = true;
+  });
+  const c = store.data;
+  if (!store.loadedVersion && /^en\b/i.test(navigator.language)) c.lang = 'en';
+  if (['en', 'zh'].includes(params.get('lang'))) c.lang = params.get('lang');
+  document.documentElement.lang = c.lang;
+  const L = (cn, en) => (c.lang === 'zh' ? cn : en);
+  const actions = createInputActions(
+    Object.fromEntries(
+      Object.entries(binds).map(([n, keys]) => [n, { bindings: keys.map((k) => (k.includes(':') ? k : 'Key:' + k)) }]),
+    ),
+  );
+  const browser = scope.use(
+    bindBrowserInputActions(actions, { keyTarget: window, skipPrevented: true, passKeys: ['Tab', 'F5', 'F11', 'F12'] }),
+  );
+  const held = new Set(),
+    taps = new Set();
+  let shipView,
+    snapshot = '',
+    worldView,
+    fightView,
+    clock = 0,
+    bank = 0,
+    updated = -1,
+    lastSize = '',
+    frames = 0;
+  const notice = (message) => {
+    a.notice = message;
+    a.noticeUntil = clock + 2.4;
+    a.dirty = true;
+  };
+  let waitForRelease = false;
+  function go(page) {
+    if (page === 'shore' || page === 'duel') waitForRelease = actions.pressed('interact');
+    if (page === 'captains') a.signFrom = a.page;
+    a.page = page;
+    a.inspect = 0;
+    a.epoch++;
+    a.focus = -1;
+    a.dirty = true;
+    a.notice = '';
+    held.clear();
+    taps.clear();
+    if (page === 'crew' && a.person === undefined) a.person = 0;
+    if (page === 'captains') a.person = c.legacy.captain;
+
+    if (page === 'yard' && a.pageBeforeRig !== true) a.keel = c.line[0];
+    a.pageBeforeRig = false;
+    if (page === 'sailcloth') a.canvasId = c.rig.fitted[a.keel];
+    if (page === 'fleets') {
+      a.house ??= 0;
+      a.bulletin = 0;
+    }
+    if (page === 'records')
+      a.findIndex = Math.max(
+        0,
+        c.discoveries.found.findIndex((x) => x),
+      );
+  }
+  function personal(event, obj) {
+    const t = a.offer.talent;
+    if (!trigger(t, event, obj)) return false;
+    const info = talentText(t.id, c.lang, t.rank);
+    notice(words(c.lang).names[t.id] + '  ·  ' + info.done);
+    return true;
+  }
+  const a = {
+    inform: notice,
+    companion: c.legacy.captain,
+    page: 'home',
+    c,
+    epoch: 0,
+    dirty: true,
+    notice: '',
+    focus: -1,
+    mod: 0,
+    person: 0,
+    keel: 0,
+    dest: (c.port + 1) % 4,
+    route: 0,
+    auto: false,
+    v: null,
+    duel: null,
+    survey: null,
+    offer: null,
+    ammoIndex: 0,
+    forecast() {
+      return ['fair', 'rain', 'typhoon', 'spout'][(a.dest - c.port + 3 + c.day) % 4];
+    },
+    get ammo() {
+      return ['solid', 'chain', 'heavy'][a.ammoIndex];
+    },
+    act(fn) {
+      sound.set(c.sound);
+      fn?.();
+      a.dirty = true;
+    },
+    hold(k, down) {
+      if (down) {
+        held.add(k);
+        taps.add(k);
+      } else held.delete(k);
+    },
+    toggleSound() {
+      c.sound = !c.sound;
+      sound.set(c.sound);
+      a.save();
+    },
+    go,
+    save(message) {
+      document.documentElement.lang = c.lang;
+      store.save(c);
+      a.dirty = true;
+      if (problem) notice(L('存档不可用，本次只保留在内存中', 'Progress is temporary'));
+      else if (message) notice(message);
+    },
+    appoint() {
+      if (!appoint(c, a.person)) return notice(L('需先招募或召回伙伴', 'Recruit or recall this captain'));
+      a.companion = c.legacy.captain;
+      go(a.signFrom === 'chart' ? 'chart' : 'home');
+      a.save(words(c.lang).names[a.person] + L('  ·  接过船舵', ' · Now in command'));
+    },
+    explore(index) {
+      if (index === c.port) return notice(L('从其他港口返航时探索此岛', 'Return from another port to explore'));
+      a.dest = index;
+      a.route = 1;
+      go('chart');
+    },
+    finale() {
+      if (!finalOpen(c)) return notice(legacyLine(c));
+      a.route = 2;
+      a.dest = c.port ? 0 : 1;
+      a.depart(true);
+    },
+    depart(finale = false) {
+      if (finale && !finalOpen(c)) return;
+      if (a.route === 2) {
+        ui.prepareFaces();
+        if (c.legacy.captain) ui.prepareCompanions();
+      }
+      const o = (a.offer = offer(c, a.dest, a.route));
+      a.v = createVoyage(manifests(c, words(c.lang).ships), o.seed, ['trade', 'explore', 'escort'][a.route]);
+      a.v.weather = createWeather(o.seed, a.forecast());
+      const plan = setPassage(a.v, c.port, a.dest);
+      a.v.requireClear = false;
+      if (finale) {
+        o.finale = true;
+        challenge(a.v, c.legacy.victories);
+      }
+      beginTraffic(c, o);
+      if (!a.route) o.race = a.v.race = race(c, o);
+      if (o.raid) patrol(a.v, o.raid, o.world.pirates[o.raid.id][c.lang]);
+      commission(c, a.v.ships);
+      applySailing(c, a.v.ships);
+      commandFleet(c, a.v);
+      a.auto = false;
+      a.hunt = false;
+      a.ammoIndex = 0;
+      a.duel = null;
+      a.survey = a.route === 1 ? { x: a.dest % 2 ? 14 : -14, z: -Math.round(plan.length * 0.44) } : null;
+      a.switchTo = null;
+      bank = 0;
+      go('sea');
+      o.talent = focus(c, c.training.away === a.companion ? 0 : a.companion);
+      o.finds = planFinds(c, a.dest, a.route, o.talent.id);
+      a.spotted = -1;
+      personal('depart', { voyage: a.v, charted: c.found[a.dest], spice: c.cargo[1] > 0 });
+    },
+    collect() {
+      const id = claimFind(a.offer.finds);
+      if (id < 0) return;
+      a.spotted = a.v.spotted = -1;
+      const find = describeFind(id, c.lang);
+      notice(find.name + ' · ' + find.treasure);
+    },
+    leaveShore() {
+      if (!a.shore) return;
+      if (a.shore.done) a.offer.island = true;
+      a.shore = null;
+      shoreView.dispose();
+      shoreView = null;
+      island = null;
+      go('sea');
+      if (a.offer.island) notice(seals[a.dest][c.lang === 'en' ? 1 : 0] + L('  ·  抵港交付', ' · Deliver at port'));
+    },
+    abort() {
+      if (a.shore) a.leaveShore();
+      a.duel = a.v = a.survey = a.offer = null;
+      go('home');
+    },
+    course() {
+      if (a.page === 'sea') go('course');
+      else if (a.page === 'course') go('sea');
+    },
+    pause() {
+      if (a.page === 'pause') go(a.duel ? 'duel' : 'sea');
+      else if (['sea', 'duel'].includes(a.page)) go('pause');
+    },
+    nextTarget() {
+      const q = a.v.ships[a.v.active];
+      let best = null;
+      for (const e of a.v.ships) if (e.enemy && e.hp > 0 && (!best || distance(e, q) < distance(best, q))) best = e;
+      return best;
+    },
+    canBoard() {
+      const e = a.nextTarget(),
+        q = a.v.ships[a.v.active];
+      return !!e && distance(q, e) <= 11 && (e.sailHp < 0.65 || e.hp < e.maxHp * 0.55);
+    },
+    interact() {
+      if (!a.route) {
+        if (!windGauge(a.v).open) return;
+        const hit = catchWind(a.v);
+        notice(
+          hit
+            ? L('帆满风起！加速 3.5 秒', 'Perfect trim · 3.5s burst')
+            : L('错过风口，下个金区再试', 'Missed · try the next gold mark'),
+        );
+        return;
+      }
+      const q = a.v.ships[a.v.active];
+      if (a.survey) {
+        const radius = surveyRadius(a.offer.talent),
+          limit = surveySail(a.offer.talent);
+        if (distance(q, a.survey) > radius || q.sail > limit)
+          return notice(
+            L('距青标 ' + radius + ' 米内，收帆至 ', 'Within ' + radius + ' m, reef to ') +
+              Math.round((limit - 0.01) * 100) +
+              '%',
+          );
+        a.offer.discovery = true;
+        a.survey = null;
+        if (!personal('survey', a.offer)) notice(words(c.lang).wonders[a.dest] + L('  ·  已落图', '  ·  Surveyed'));
+        return;
+      }
+      if (a.route === 1) {
+        if (a.offer.island) return notice(L('遗物已收好，驶往金色航标', 'Relic secured · Sail to gold'));
+        if (!a.offer.discovery) return;
+        island = new Scene3D();
+        a.shore = createShore(a.dest, a.offer.talent.id, c.day, c.legacy.captain);
+        shoreView = createShoreView(island, a.shore);
+        go('shore');
+        return;
+      }
+      if (a.route !== 2) return;
+      const mark = a.nextTarget();
+      if (!a.canBoard() && mark && (mark.sailHp < 0.65 || mark.hp < mark.maxHp * 0.55)) {
+        a.auto = true;
+        a.hunt = true;
+        return notice(L('逼近敌舰，11 米内再按 F 抛钩', 'Closing in · press F within 11 m'));
+      }
+      if (!a.canBoard()) return notice(L('链弹断帆或重创敌舰，靠近至 11 米', 'Damage sails or hull, approach within 11 m'));
+      a.foe = a.nextTarget();
+      a.duel = createDuel(1 - a.foe.sailHp);
+      a.auto = false;
+      a.hunt = false;
+      if (a.foe.boss) {
+        a.duel.boss = true;
+        a.duel.enemyHp += 28;
+      }
+      if (fightingAs !== c.legacy.captain) {
+        fightView?.dispose?.();
+        deck = new Scene3D();
+        fightingAs = c.legacy.captain;
+        fightView = createDuelView(deck, fightingAs);
+      }
+      go('duel');
+      personal('duel', a.duel);
+    },
+    transfer() {
+      const v = a.v;
+      for (let i = 1; i < c.line.length; i++) {
+        const j = (v.active + i) % c.line.length;
+        if (v.ships[j].hp > 0) {
+          a.switchTo = j;
+          a.auto = false;
+          a.ammoIndex = 0;
+          return;
+        }
+      }
+    },
+    pilot() {
+      a.hunt = false;
+      a.auto = !a.auto;
+    },
+    round() {
+      a.ammoIndex = (a.ammoIndex + 1) % (a.v.ships[a.v.active].mods.includes('heavy') ? 3 : 2);
+    },
+    finish(choice) {
+      const beforeCrew = c.xp.slice();
+      const oldReplies = c.tales.replies.slice(),
+        away = c.training.away;
+      const wasOpen = !c.tales.ending;
+      const o = a.offer,
+        r = settle(c, o, choice);
+      if (!r) return;
+      const w = words(c.lang);
+      const report =
+        w.ports[c.port] +
+        '   +' +
+        r.purse +
+        L(' 银', ' S') +
+        (r.learned !== undefined ? '   ·   ' + w.mods[r.learned] + L('图纸', ' plan') : '') +
+        (r.partner >= 0 && beforeCrew[r.partner] < 0 ? '   ·   ' + w.names[r.partner] : '');
+      const t = o.talent,
+        relic = c.tales.replies.findIndex((v, i) => v && !oldReplies[i]);
+      const prizes = r.finds.ids
+        .map((id) => describeFind(id, c.lang).name)
+        .concat(r.finds.blueprints.map((m) => w.mods[m] + L('图纸', ' plan')));
+      if (r.premium) prizes.push(L('借风 +', 'Trim +') + r.premium);
+      if (r.bounty) prizes.push(L('悬赏 +', 'Bounty +') + r.bounty);
+      const progress =
+        (prizes.length ? ' · ' + prizes.join(' / ') : '') +
+        (t.used ? '  ·  ' + talentText(t.id, c.lang, t.rank).name + L('实践 +1', ' +1') : '') +
+        (away >= 0 ? '  ·  ' + w.names[away] + L('出差归来', ' returned') : '');
+      c.history = [...c.history, r.result, report, ...(progress ? [progress.trim()] : [])].slice(-8);
+      a.dest = (c.port + 1) % 4;
+      a.abort();
+      if (o.finale) {
+        go('epilogue');
+        a.save();
+        return;
+      }
+      const ready = nextGoal(c, t.id)?.ready;
+      const growth =
+        relic >= 0
+          ? w.names[relic] + L(' 收到专属信物', ' received a keepsake')
+          : ready
+            ? w.names[t.id] + L(' 可以提升特长 · 前往船员志', ' can advance · Crew')
+            : report + progress;
+      a.save(wasOpen && c.tales.ending ? r.result : growth);
+    },
+  };
+  const ui = createInk(game, a, fail);
+  const buttons = () => ui.hits.map(({ id, name, x, y, w, h }) => ({ id, name, x, y, w, h }));
+  globalThis.tidewake = {
+    get state() {
+      return {
+        page: a.page,
+        frames,
+        ready,
+        clock,
+        buttons: buttons(),
+        screen: game.screen,
+        log: c,
+        sea: a.v,
+        traffic: a.offer?.world,
+        raid: a.offer?.raid,
+        spotted: a.spotted,
+        finds: a.offer?.finds,
+        duel: a.duel,
+        shore: a.shore,
+        finale: !!a.offer?.finale,
+        person: a.person,
+        talent: a.offer?.talent,
+        companion: a.companion,
+        notice: a.notice,
+        survey: a.survey,
+        ammo: a.ammo,
+      };
+    },
+  };
+  function pressed(k) {
+    return held.has(k) || taps.has(k) || (Object.hasOwn(binds, k) && actions.pressed(k));
+  }
+  function handle() {
+    browser.poll();
+    if (!actions.pressed('interact')) waitForRelease = false;
+    const just = (k) => actions.justPressed(k);
+    if (just('back')) {
+      if (a.page === 'course') a.course();
+      else if (['sea', 'duel', 'pause'].includes(a.page)) a.pause();
+      else if (a.page === 'shore') a.leaveShore();
+      else if (a.page === 'captains' && a.signFrom === 'chart') go('chart');
+      else if (a.page === 'training') go('crew');
+      else if (!['result', 'lost'].includes(a.page)) go('home');
+    } else if ((a.page === 'sea' || a.page === 'course') && just('map')) a.course();
+    else if (a.page === 'sea') {
+      if (just('collect') && a.spotted >= 0) a.collect();
+      else if (just('interact')) a.interact();
+      else if (just('ammo')) a.round();
+      else if (just('swap')) a.transfer();
+      else if (just('pilot')) a.pilot();
+    } else if (a.page !== 'duel' && a.page !== 'shore') {
+      const n = ui.hits.length;
+      if (n && (just('up') || just('left') || just('right') || just('down'))) {
+        const dir = just('up') || just('left') ? -1 : 1;
+        a.focus = a.focus < 0 ? (dir === 1 ? 0 : n - 1) : (a.focus + dir + n) % n;
+        a.dirty = true;
+      }
+      if (just('confirm') && n) {
+        const hit = ui.hits[a.focus] ?? ui.hits.find((k) => k.id === 'depart') ?? ui.hits[0];
+        if (hit.epoch === a.epoch) a.act(hit.run);
+      }
+    }
+  }
+  function advance(dt) {
+    const x = +pressed('right') - pressed('left'),
+      z = +pressed('down') - pressed('up');
+    if (a.page === 'shore') {
+      stepShore(a.shore, { x, z, interact: !waitForRelease && pressed('interact') }, dt);
+      if (a.shore.done) a.leaveShore();
+    } else if (a.page === 'duel') {
+      const d = a.duel;
+      stepDuel(
+        d,
+        {
+          x,
+          z,
+          attack: pressed('attack') || pressed('starboard'),
+          guard: pressed('guard') || pressed('port'),
+          dodge: pressed('dodge') || (!waitForRelease && pressed('interact')),
+        },
+        dt,
+      );
+      personal('hurt', d);
+      for (const e of d.events) if (['parry', 'block', 'hit'].includes(e.type)) sound.clang(e.type === 'parry');
+      if (d.status === 'won') {
+        a.foe.hp = 0;
+        a.foe.speed = 0;
+        if (a.foe.raider) a.offer.raid.defeated = true;
+        if (a.foe.boss) {
+          a.offer.flagshipDown = true;
+          a.offer.captured = true;
+        }
+        a.offer.prizes++;
+        a.duel = null;
+        go('sea');
+        notice(L('夺船成功   ·   拖航赏金 +90', 'Prize taken   ·   +90 bounty'));
+      } else if (d.status === 'lost') go('lost');
+    } else if (a.page === 'sea') {
+      const v = a.v,
+        q = v.ships[v.active];
+      const order = {
+        steer: x,
+        sail: -z,
+        fire: +pressed('starboard') - pressed('port'),
+        ammo: a.ammo,
+        switchTo: a.switchTo,
+      };
+      a.switchTo = null;
+      if (x) {
+        a.auto = false;
+        a.hunt = false;
+      }
+      if (a.auto) {
+        if (a.hunt && !a.nextTarget()) a.hunt = false;
+        const target = a.hunt ? a.nextTarget() : (a.survey ?? v.goal);
+        const err = Math.atan2(target.x - q.x, q.z - target.z) - q.yaw;
+        order.steer = clip(2.3 * Math.atan2(Math.sin(err), Math.cos(err)) - 0.75 * q.turnRate);
+        if (!z)
+          order.sail = assistSail(
+            q,
+            a.hunt ? 'pursuit' : a.survey ? 'survey' : 'sailing',
+            distance(q, target),
+            v.weather.reef,
+          );
+      }
+      stepVoyage(v, order, dt);
+      sailTraffic(c, a.offer, v);
+      const seen = updateFinds(a.offer.finds, fraction(v), !!a.offer.island);
+      v.spotted = seen;
+      if (seen !== a.spotted) {
+        a.spotted = seen;
+        a.dirty = true;
+      }
+      ocean.onEvents(v);
+      personal('damage', v.ships[v.active]);
+      for (const e of v.events) {
+        if (e.type === 'fire') sound.volley(e.enemy);
+        if (e.type === 'sink' && e.enemy) {
+          a.offer.kills++;
+          if (v.ships[e.shipIndex].raider) a.offer.raid.defeated = true;
+          if (v.ships[e.shipIndex].boss) a.offer.flagshipDown = true;
+        }
+        if (e.type === 'breach' && c.line.length > 1)
+          notice(L('黑帆号装甲已破 · 僚舰可协同击沉', 'Citadel breached · Escorts can finish the job'));
+        if (e.type === 'rage') notice(L('黑帆号逼近 · 重炮射程 27 米', 'Black Sail closing · Heavy guns 27 m'));
+        if (e.type === 'switch') a.ammoIndex = 0;
+      }
+      if (v.status === 'won') {
+        if (v.race) v.race.elapsed = v.t;
+        go('result');
+      }
+      if (v.status === 'lost') go('lost');
+    }
+    taps.clear();
+  }
+  function preview(redraw) {
+    if (shipView && !redraw) return shipView;
+    const i = ['yard', 'sailcloth'].includes(a.page) ? a.keel : c.line[0],
+      s = c.fleet[i];
+    const fabric = a.page === 'sailcloth' ? a.canvasId : c.rig.fitted[i];
+    const key = [i, s.deck, s.room, fabric, ...c.cargo, ...c.line, s.tier[4], s.staff[4]].join('/');
+    if (key !== snapshot) {
+      snapshot = key;
+      shipView = createVoyage([{ kind: hulls[i], mods: [modules[s.deck], modules[s.room]] }], 7, 'trade');
+      shipView.wind = 0.85;
+      const { draft, sailId } = speedReport(c, i, fabric);
+      Object.assign(shipView.ships[0], { draft, sailId });
+    }
+    return shipView;
+  }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let study,
+    poseStudy,
+    studying = -1;
+  function frame(seconds) {
+    const dt = Math.max(0, Math.min(seconds, 0.1));
+    frames++;
+    clock += dt;
+    handle();
+    bank += dt;
+    while (bank >= 1 / 60) {
+      advance(1 / 60);
+      bank -= 1 / 60;
+    }
+    actions.endFrame();
+    const live = a.page === 'sea' || a.page === 'duel' || a.page === 'shore';
+    const geometry = game.screen,
+      size = geometry.width + '/' + geometry.height;
+    if (a.notice && clock >= a.noticeUntil) {
+      a.notice = '';
+      a.dirty = true;
+    }
+    const redraw = size !== lastSize || a.dirty || (live && clock - updated > 0.08);
+    if (redraw) {
+      lastSize = size;
+      a.dirty = false;
+      updated = clock;
+      paint(ui, a, geometry);
+    }
+    if (a.shore) {
+      worldView.scene = island;
+      worldView.camera = coastEye;
+      coastEye.aspect = canvas.width / canvas.height;
+      shoreView.update(a.shore, coastEye, reduced ? 0 : clock);
+    } else if (['crew', 'training', 'captains'].includes(a.page) && (a.person === 0 ? a.facesReady : a.companionsReady)) {
+      if (studying !== a.person) {
+        poseStudy?.dispose();
+        study = new Scene3D();
+        studying = a.person;
+        poseStudy = createStudy(study, createDuel().player, studying);
+      }
+      worldView.scene = study;
+      worldView.camera = eye;
+      eye.aspect = canvas.width / canvas.height;
+      poseStudy(eye, reduced ? 0 : clock);
+      eye.updateProjectionMatrix();
+    } else if (a.duel) {
+      worldView.scene = deck;
+      worldView.camera = eye;
+      eye.aspect = canvas.width / canvas.height;
+      fightView.update(a.duel, eye);
+      eye.updateProjectionMatrix();
+    } else {
+      worldView.scene = scene;
+      worldView.camera = camera;
+      camera.aspect = canvas.width / canvas.height;
+      const harbor = !a.v;
+      ocean.update(clock, dt, harbor ? preview(redraw) : a.v, harbor, harbor ? c.port : a.dest, camera, renderer, {
+        ammo: a.ammo,
+        survey: a.survey,
+        reduced,
+        wide: camera.aspect >= 1.12,
+        preview: a.page === 'home',
+        inspect: a.page === 'yard' ? a.inspect : 0,
+      });
+    }
+    if (!ready && frames > 2 && !ui.pending && !failure) {
+      ready = true;
+      progress(100);
+      loading.style.display = 'none';
+      globalThis.egretLaunch?.ready();
+      if (problem) notice(L('存档已隔离或无法写入', 'Save unavailable or set aside'));
+    }
+  }
+  function blur() {
+    held.clear();
+    taps.clear();
+    if (a.page === 'sea' || a.page === 'duel') a.pause();
+  }
+  window.addEventListener('blur', blur);
+  scope.use({ dispose: () => window.removeEventListener('blur', blur) });
+  globalThis.egretLaunch?.stage('ui');
+  progress(81);
+  worldView = createWorld3DView(engine, scope, {
+    renderer,
+    scene,
+    camera,
+    maxPixelRatio: 1.65,
+    onUpdate: frame,
+    onError: fail,
+  });
+  startWorld3DLoop(engine, fail);
+}
+main().catch(fail);

@@ -31,6 +31,7 @@ export const MATRIX = {
   "StarBanner": "7.6.0",
   "TaiwanMahjong": "7.6.0",
   "TeaHorseRoad": "7.6.0",
+  "Tidewake": "7.6.0",
   "Wulin": "7.6.0"
  },
  "games": [
@@ -62,6 +63,7 @@ export const MATRIX = {
   "StarBanner",
   "TaiwanMahjong",
   "TeaHorseRoad",
+  "Tidewake",
   "Wulin"
  ],
  "rows": [
@@ -181,6 +183,10 @@ export const MATRIX = {
     {
      "game": "TeaHorseRoad",
      "file": "TeaHorseRoad/src/ui/hud.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/atlas.mjs"
     },
     {
      "game": "Wulin",
@@ -454,6 +460,10 @@ export const MATRIX = {
      "file": "TeaHorseRoad/src/models/truck.mjs"
     },
     {
+     "game": "Tidewake",
+     "file": "Tidewake/src/main.mjs"
+    },
+    {
      "game": "Wulin",
      "file": "Wulin/src/view/arena-effects.mjs"
     }
@@ -519,6 +529,10 @@ export const MATRIX = {
     {
      "game": "TeaHorseRoad",
      "file": "TeaHorseRoad/src/audio/soundscape.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/main.mjs"
     },
     {
      "game": "Wulin",
@@ -760,6 +774,10 @@ export const MATRIX = {
     {
      "game": "TeaHorseRoad",
      "file": "TeaHorseRoad/src/ui/card.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/ink.mjs"
     },
     {
      "game": "Wulin",
@@ -1265,6 +1283,10 @@ export const MATRIX = {
      "file": "TeaHorseRoad/src/play/input.mjs"
     },
     {
+     "game": "Tidewake",
+     "file": "Tidewake/src/main.mjs"
+    },
+    {
      "game": "Wulin",
      "file": "Wulin/src/ui/locale.mjs"
     }
@@ -1368,6 +1390,10 @@ export const MATRIX = {
     {
      "game": "TeaHorseRoad",
      "file": "TeaHorseRoad/src/main.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/main.mjs"
     },
     {
      "game": "Wulin",
@@ -1560,6 +1586,10 @@ export const MATRIX = {
     {
      "game": "StarBanner",
      "file": "StarBanner/src/audio/sound.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/audio.mjs"
     },
     {
      "game": "Wulin",
@@ -2413,6 +2443,10 @@ export const MATRIX = {
     {
      "game": "TeaHorseRoad",
      "file": "TeaHorseRoad/src/ui/kit.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/ink.mjs"
     }
    ]
   },
@@ -2500,6 +2534,10 @@ export const MATRIX = {
     {
      "game": "TeaHorseRoad",
      "file": "TeaHorseRoad/src/saves.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/saves.mjs"
     },
     {
      "game": "Wulin",
@@ -2593,6 +2631,10 @@ export const MATRIX = {
     {
      "game": "SnowTemple",
      "file": "SnowTemple/src/main.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/main.mjs"
     },
     {
      "game": "Wulin",
@@ -2689,6 +2731,10 @@ export const MATRIX = {
     {
      "game": "TeaHorseRoad",
      "file": "TeaHorseRoad/src/main.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/main.mjs"
     }
    ]
   },
@@ -2796,6 +2842,10 @@ export const MATRIX = {
     {
      "game": "TeaHorseRoad",
      "file": "TeaHorseRoad/src/world/water.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/view/duel.mjs"
     }
    ]
   },
@@ -3129,6 +3179,10 @@ export const MATRIX = {
     {
      "game": "StarBanner",
      "file": "StarBanner/src/audio/sound.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/audio.mjs"
     }
    ]
   },

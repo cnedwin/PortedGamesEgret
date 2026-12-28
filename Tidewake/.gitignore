@@ -1,0 +1,6 @@
+test/baseline/diff/
+/vendor/contracts/
+/vendor/egret/
+/vendor/engine/
+/vendor/robust-predicates/
+/vendor/runtime/

@@ -1,0 +1,527 @@
+import { createEncounter } from './encounter.mjs';
+import { Mesh3D, Object3D, createUnlitMaterial3D } from '@egret/engine/world3d';
+import { createShip, loft } from './ship.mjs';
+import { createSea } from './sea.mjs';
+import { aim } from '../sim/naval.mjs';
+
+const { sin, cos, PI, hypot, atan2, min, max } = Math,
+  tau = PI * 2;
+const clamp = (v, a = 0, b = 1) => max(a, min(b, v));
+const mix = (a, b, u) => a + (b - a) * u;
+const wrap = (a) => atan2(sin(a), cos(a));
+const distance = (a, b) => hypot(a.x - b.x, a.z - b.z);
+const dims = {
+  sloop: [7.6, 7.3],
+  brig: [10, 9.1],
+  fluyt: [10.8, 9.3],
+  galleon: [12, 10.5],
+  spanish: [13.5, 11.6],
+  treasure: [14, 10.9],
+  turtle: [10, 6.4],
+};
+const gold = 0xffc356,
+  ivory = 0xfff2c1,
+  cyan = 0x66ffde;
+const xAxis = [1, 0, 0],
+  zAxis = [0, 0, 1];
+
+function lens() {
+  let x, y, z, azimuth, pitch, range, mode, tracked, displayed;
+  return (camera, dt, t, v, harbor, { wide = camera.aspect >= 1, reduced = false, preview = false, inspect = 0 }) => {
+    const actor = v.ships[v.active],
+      [length, mast] = dims[actor.kind];
+    const aspect = camera.aspect,
+      landscape = wide && aspect >= 1;
+    const drift = reduced ? 0 : sin(t * 0.159);
+    let a,
+      tilt,
+      d,
+      tx = actor.x,
+      ty,
+      tz = actor.z;
+    let opponent = null,
+      nearest = 55;
+    if (!harbor)
+      for (const s of v.ships) {
+        if (!s.enemy || s.hp <= 0) continue;
+        const gap = distance(s, actor);
+        if (gap < nearest) {
+          opponent = s;
+          nearest = gap;
+        }
+      }
+    const snap = mode !== harbor || reduced || x === undefined || (harbor && displayed !== actor.kind);
+    displayed = actor.kind;
+    if (harbor) {
+      // Move the optical axis parallel to the quay to make room for text.
+      // The vertical offset on phones keeps the entire rig above the sheet.
+      camera.fov = landscape ? 44 : 46;
+      const half = landscape
+        ? max(mast * 0.742, length * 0.644, (length * 0.825) / aspect)
+        : max(mast * 1.217, length * 0.805, (length * 0.58) / aspect);
+      a = inspect
+        ? (inspect === 1 ? 0.66 : 2.41) + 0.13 * drift
+        : (landscape ? 0.805 : 0.731) + drift * (preview ? 0.064 : 0.039);
+      tilt = inspect ? (landscape ? 0.198 : 0.405) : landscape ? 0.112 : 0.211;
+      const framing = inspect ? (landscape ? length * 0.45 : (length * 0.39) / aspect) : half;
+      if (inspect) tz += (inspect === 1 ? 0.19 : -0.19) * length;
+      d = framing / Math.tan((camera.fov * PI) / 360);
+      const across = landscape ? framing * aspect * 0.386 : framing * aspect * 0.066;
+      const down = landscape ? 0 : framing * (inspect ? 0.598 : 0.433);
+      tx += -across * cos(a) + down * sin(tilt) * sin(a);
+      tz += across * sin(a) + down * sin(tilt) * cos(a);
+      ty = (inspect ? length * 0.171 : mast * (landscape ? 0.407 : 0.456)) - down * cos(tilt);
+    } else if (opponent) {
+      // In portrait, sight obliquely along the line between the two ships.
+      // This uses the long dimension for the engagement and leaves the guns visible.
+      camera.fov = 48;
+      const bearing = atan2(opponent.x - actor.x, actor.z - opponent.z);
+      a = landscape ? 0.102 - actor.yaw : -bearing + 0.39;
+      tilt = landscape ? 0.797 : 0.91;
+      const rightX = cos(a),
+        rightZ = -sin(a);
+      let left = 0,
+        right = 0,
+        front = 0,
+        back = 0;
+      for (const s of v.ships) {
+        if (s === actor || s.hp <= 0) continue;
+        if (!landscape && s !== opponent) continue;
+        if (distance(actor, s) > (s.enemy ? 44 : 18) && s !== opponent) continue;
+        const dx = s.x - actor.x,
+          dz = s.z - actor.z;
+        const across = dx * rightX + dz * rightZ,
+          along = dz * rightX - dx * rightZ;
+        left = min(left, across);
+        right = max(right, across);
+        front = min(front, along);
+        back = max(back, along);
+      }
+      const u = (left + right) * 0.49,
+        w = (front + back) * 0.52;
+      tx += u * rightX - w * rightZ;
+      tz += u * rightZ + w * rightX;
+      ty = 2.6;
+      const spread = (right - left + 16) / (aspect * 0.8),
+        height = (back - front) * sin(tilt) + max(mast, 9) + 5;
+      d = max(29, max(spread, height / 0.72) * 1.13 + (back - front) * cos(tilt) * 0.34);
+    } else {
+      camera.fov = 48;
+      a = (landscape ? 0.407 : 0.31) - actor.yaw;
+      tilt = landscape ? 0.204 : 0.294;
+      d = max(23, 2.08 * length, (1.52 * length) / aspect);
+      ty = landscape ? 3.05 : 2.65;
+      const ahead = landscape ? 4.05 : 3.5;
+      const slide = ahead * sin(a + actor.yaw) + length * 0.076;
+      tx += ahead * sin(actor.yaw) - slide * cos(a);
+      tz += slide * sin(a) - ahead * cos(actor.yaw);
+    }
+    if (tracked !== v.active && !snap) {
+      // Preserve the old heading across the handoff, then follow the new helm.
+      azimuth = a + wrap(azimuth - a);
+    }
+    tracked = v.active;
+    const k = snap ? 1 : 1 - Math.exp(-dt * (harbor ? 3.1 : 5.1));
+    x = snap ? tx : mix(x, tx, k);
+    y = snap ? ty : mix(y, ty, k);
+    z = snap ? tz : mix(z, tz, k);
+    azimuth = snap ? a : azimuth + wrap(a - azimuth) * k;
+    pitch = snap ? tilt : mix(pitch, tilt, k);
+    range = snap ? d : mix(range, d, 1 - Math.exp(-dt * (d > range ? 4.3 : 2.6)));
+    mode = harbor;
+    camera.near = 0.18;
+    camera.far = 455;
+    camera.setPosition(x + sin(azimuth) * range * cos(pitch), y + range * sin(pitch), z + cos(azimuth) * range * cos(pitch));
+    camera.lookAt(x, y, z);
+    camera.updateViewMatrices();
+    return !!opponent;
+  };
+}
+
+function flotilla(root, water) {
+  const pool = new Map();
+  let last;
+  function make(s) {
+    const ship = createShip(s.kind, s.enemy);
+    root.addChild(ship.node);
+    return { ...ship, state: {}, pitch: 0, roll: 0, bob: 0, sunk: 0 };
+  }
+  return (t, dt, v, harbor, reduced) => {
+    for (const list of pool.values()) for (const ship of list) ship.used = false;
+    for (const s of v.ships) {
+      const key = s.kind + (s.enemy ? ' pirate' : ' fleet');
+      let list = pool.get(key);
+      if (!list) pool.set(key, (list = []));
+      let boat = list.find((item) => !item.used);
+      if (!boat) {
+        boat = make(s);
+        list.push(boat);
+      }
+      boat.used = true;
+      if (last !== v || s.hp > 0) boat.sunk = 0;
+      if (s.hp <= 0) boat.sunk += dt * 0.39;
+      const sink = boat.sunk;
+      const node = boat.node;
+      node.visible = sink < 1;
+      if (!node.visible) continue;
+      const { x, z, yaw } = s,
+        fx = sin(yaw),
+        fz = -cos(yaw),
+        r = dims[s.kind][0] * 0.33;
+      const bow = water.heightAt(x + fx * r, z + fz * r);
+      const stern = water.heightAt(x - fx * r, z - fz * r);
+      const starboard = water.heightAt(x - fz, z + fx),
+        port = water.heightAt(x + fz, z - fx);
+      const motion = reduced ? 0.12 : 1;
+      const k = 1 - Math.exp(-dt * 3.85);
+      boat.bob = mix(boat.bob, 0.25 * (bow + stern + starboard + port), k);
+      boat.pitch = mix(boat.pitch, (motion * (bow - stern)) / (2 * r), k);
+      const heel = harbor ? 0 : s.turnRate * s.speed * 0.027 - sin(v.wind - yaw) * s.sail * 0.034;
+      boat.roll = mix(boat.roll, motion * ((starboard - port) * 0.41 + heel), k);
+      node
+        .setPosition(x, boat.bob - (s.draft ?? 0) - 0.055 - sink * sink * 13, z)
+        .setRotation(0, -yaw, 0)
+        .rotateOnAxis(xAxis, boat.pitch - sink * 0.32)
+        .rotateOnAxis(zAxis, boat.roll + sink * 1.26);
+      const state = boat.state;
+      state.sail = harbor ? 1 : s.sail;
+      state.sailHp = s.sailHp;
+      state.rudder = s.rudder;
+      state.speed = harbor ? 0 : s.speed;
+      state.windAngle = v.wind - yaw;
+      state.mods = s.mods;
+      state.sailId = s.sailId ?? 0;
+      boat.update(reduced ? 0 : t, state);
+    }
+    for (const list of pool.values()) for (const boat of list) if (!boat.used) boat.node.visible = false;
+    last = v;
+  };
+}
+
+function lightMesh(parent, name, b, opacity = 1) {
+  const material = createUnlitMaterial3D({
+    side: 'double',
+    vertexColors: true,
+    opacity,
+    fog: false,
+    depthWrite: opacity === 1,
+    alphaMode: opacity === 1 ? 'opaque' : 'blend',
+  });
+  const mesh = new Mesh3D(b.build(), material);
+  mesh.name = name;
+  mesh.pickable = false;
+  mesh.castShadow = false;
+  return parent.addChild(mesh);
+}
+
+function arc(b, r, width, a0, a1, color, count = 24, y = 0) {
+  b.sheet(
+    count,
+    1,
+    (u, v) => {
+      const a = mix(a0, a1, u);
+      return [(r + width * v) * sin(a), y, (r + width * v) * cos(a)];
+    },
+    color,
+  );
+}
+
+function beacon(root, study) {
+  const b = loft(),
+    base = loft(),
+    hue = study ? cyan : gold;
+  for (let i = 0; i < 4; i++) {
+    arc(base, 1.52, 0.067, (i * PI) / 2 + 0.09, ((i + 1) * PI) / 2 - 0.09, hue, 12);
+    arc(base, 1.36, 0.042, (i * PI) / 2 - 0.21, (i * PI) / 2 + 0.21, ivory, 6);
+  }
+  if (study) {
+    for (let j = 0; j < 2; j++) {
+      b.sheet(
+        32,
+        1,
+        (u, v) => [(0.66 + 0.068 * v) * cos(u * tau), (0.66 + 0.068 * v) * sin(u * tau), j * 0.02],
+        j ? hue : 0x377988,
+      );
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i * PI) / 4;
+      b.beam(
+        [0.14 * sin(a), 0.14 * cos(a), 0],
+        [sin(a) * (i % 2 ? 0.5 : 0.93), cos(a) * (i % 2 ? 0.5 : 0.93), 0],
+        0.137,
+        i % 2 ? hue : ivory,
+        0.002,
+        4,
+      );
+    }
+    b.oval([0, 0, 0], 0.184, 0.184, 0.184, gold);
+  } else {
+    // A pilot's anchor. Its flukes face up, distinct from the survey star.
+    b.sheet(18, 1, (u, v) => [(0.146 + 0.088 * v) * cos(u * tau), 0.672 + (0.146 + 0.088 * v) * sin(u * tau), 0], ivory);
+    b.beam([0, 0.484, 0], [0, -0.73, 0], 0.088, gold, 0.115, 6);
+    b.beam([-0.494, 0.306, 0], [0.494, 0.306, 0], 0.067, ivory);
+    for (const s of [-1, 1]) {
+      b.path(
+        [
+          [0, -0.73, 0],
+          [0.395 * s, -0.564, 0],
+          [0.672 * s, -0.317, 0],
+          [0.761 * s, -0.069, 0],
+        ],
+        0.086,
+        gold,
+        6,
+      );
+      b.beam([0.703 * s, -0.21, 0], [0.861 * s, 0.117, 0], 0.19, ivory, 0.001, 5);
+    }
+  }
+  const glyph = lightMesh(root, study ? 'Compass rose' : 'Harbour anchor', b);
+  const ring = lightMesh(root, 'Landfall bearing', base, 0.72);
+  return (target, camera, t) => {
+    glyph.visible = ring.visible = !!target;
+    if (!target) return;
+    const { x, z } = target,
+      dx = camera.position[0] - x,
+      dz = camera.position[2] - z;
+    const size = clamp(hypot(dx, dz) * 0.024, 1.04, 4.3);
+    glyph.setPosition(x, (camera.aspect < 0.91 ? 1.09 : 1.92) * size + 0.144 * sin(t * 2), z).setScale(size);
+    glyph.lookAt(...camera.position);
+    ring
+      .setPosition(x, 0.299, z)
+      .setScale(0.61 + size * 0.69)
+      .setRotation(0, t * 0.41, 0);
+  };
+}
+
+function bearings(root, side) {
+  const trace = loft();
+  // Construct the arc and dashes once at unit range. The cone uses the
+  // pilot's own traverse. A solution on a moving ship includes its lead.
+  const segments = 24;
+  for (let i = 0; i < segments; i++) {
+    const z = -0.061 - i * 0.039;
+    trace.panel([-0.0035, 0, z], [0.0035, 0, z], [0.0035, 0, z - 0.024], [-0.0035, 0, z - 0.024], ivory);
+  }
+  const line = lightMesh(root, 'Broadside aim', trace, 0.74);
+  const rings = new Map();
+  let current;
+  return (v, ammo, visible) => {
+    if (current) current.visible = false;
+    line.visible = visible;
+    if (!visible) return;
+    const s = v.ships[v.active];
+    const result = aim(v, side, ammo);
+    const { range, target, yaw } = result;
+    const ready = (side === 1 ? s.right : s.left) <= 0;
+    if (!rings.has(s.assist)) {
+      const b = loft();
+      for (const sign of [-1, 1]) {
+        const a = sign * s.assist;
+        for (let i = 1; i < 12; i++)
+          b.line(
+            [(sin(a) * i) / 12, 0, (-cos(a) * i) / 12],
+            [(sin(a) * (i + 0.45)) / 12, 0, (-cos(a) * (i + 0.45)) / 12],
+            0.00145,
+            0xb3ebfa,
+          );
+      }
+      arc(b, 0.996, 0.004, PI - s.assist, PI + s.assist, 0xb3ebfa);
+      rings.set(s.assist, lightMesh(root, 'Limits of traverse', b, 0.33));
+    }
+    current = rings.get(s.assist);
+    current.visible = true;
+    current
+      .setScale(range)
+      .setPosition(s.x, 0.23, s.z)
+      .setRotation(0, -s.yaw - (side * PI) / 2, 0);
+    line
+      .setScale(target ? min(range, distance(s, target)) : range)
+      .setPosition(s.x, 0.314, s.z)
+      .setRotation(0, -yaw, 0);
+    line.material.setColor(!ready ? 0x8fa5b7 : target ? (ammo === 'chain' ? cyan : 0xff9a49) : 0xe0ede9);
+    line.material.opacity = !ready ? 0.41 : target ? 0.99 : 0.55;
+  };
+}
+
+// One reusable silhouette per effect. Bursts are pooled by effect type so a
+// broadside cannot force geometry regeneration on every animation tick.
+function shape(type) {
+  const b = loft();
+  if (type === 'shot') {
+    b.oval([0, 0, 0], 0.214, 0.214, 0.25, 0x422528, 7, 4);
+    b.beam([0, 0, 0.088], [0, 0, 1.56], 0.179, 0xffffff, 0.004, 7);
+    for (const s of [-1, 1]) b.beam([0, 0, 0.23], [0.24 * s, 0.12, 1.77], 0.034, ivory, 0.001, 4);
+  } else if (type === 'wake') {
+    arc(b, 1, 0.056, 0, tau, 0xdffaff, 44);
+    arc(b, 0.74, 0.033, 0, tau, 0x89d6e8, 32);
+  } else if (type === 'smoke') {
+    for (let i = 0; i < 8; i++) {
+      const a = i * 2.39,
+        q = 0.317 + 0.077 * (i % 4);
+      b.oval([sin(a) * 0.54, 0.24 * i, cos(a) * 0.43], q, 0.85 * q, 1.16 * q, i % 2 ? 0x605b56 : 0xaaa59c, 6, 4);
+    }
+  } else if (type === 'splash') {
+    for (let i = 0; i < 18; i++) {
+      const a = i * 2.39,
+        r = 0.58 + (i % 5) * 0.2,
+        h = 0.84 + (i % 7) * 0.31;
+      b.beam([0.2 * sin(a), 0, 0.2 * cos(a)], [r * sin(a), h, r * cos(a)], 0.19, i % 2 ? 0xc1efff : 0xffffff, 0.009, 4);
+      b.oval([1.23 * r * sin(a), h + 0.31, 1.23 * r * cos(a)], 0.077, 0.148, 0.077, 0xfcfafa, 4, 3);
+    }
+  } else {
+    const muzzle = type === 'fire';
+    for (let i = 0; i < 19; i++) {
+      const a = i * 2.39,
+        span = 0.39 + 0.23 * (i % 5);
+      const tip = [span * sin(a), span * cos(a) + (muzzle ? 0 : 0.64), -(muzzle ? 1.7 : 0.7) * span];
+      b.beam([0.066 * sin(a), 0.066 * cos(a), 0], tip, 0.232, i % 3 ? 0xff9328 : 0xffea8c, 0.012, 5);
+      b.oval([tip[0] * 1.31, tip[1] * 1.42, tip[2] * 1.13], 0.081, 0.086, 0.083, gold, 4, 3);
+    }
+    b.oval([0, 0, 0], 0.63, 0.69, 0.58, 0xfffddd, 8, 5);
+  }
+  return b;
+}
+
+function artillery(root) {
+  const pools = new Map(),
+    templates = new Map(),
+    shots = [];
+  function borrow(type) {
+    if (!pools.has(type)) pools.set(type, []);
+    const pool = pools.get(type);
+    let cloud = pool.find((c) => !c.mesh.visible);
+    if (!cloud) {
+      if (!templates.has(type)) templates.set(type, shape(type));
+      const mesh = lightMesh(root, type, templates.get(type), 0.99);
+      cloud = { mesh, type };
+      pool.push(cloud);
+    }
+    cloud.mesh.visible = true;
+    return cloud;
+  }
+  function spawn(e, type, size, duration, y) {
+    const a = borrow(type);
+    a.mesh.setRotation(0, -e.yaw, 0);
+    a.x = e.x;
+    a.y = y;
+    a.z = e.z;
+    a.size = size;
+    a.age = 0;
+    a.duration = duration;
+  }
+  function onEvents(v) {
+    for (const e of v.events) {
+      const strength = e.ammo === 'heavy' ? 1.33 : 1;
+      if (e.type === 'fire') {
+        spawn(e, 'fire', strength, 0.215, 1.14);
+        spawn(e, 'smoke', strength * 0.88, 1.12, 0.73);
+      } else if (e.type === 'hit') {
+        const y = e.sailDamage ? 3.73 : 1.48;
+        spawn(e, 'hit', strength * 1.29, 0.33, y);
+        spawn(e, 'smoke', strength * 1.3, 1.45, y - 0.59);
+      } else if (e.type === 'splash' || e.type === 'sink') {
+        const sink = e.type === 'sink';
+        spawn(e, 'splash', sink ? 2.18 : 0.98, sink ? 1.26 : 0.69, 0.07);
+        spawn(e, 'wake', sink ? 8 : 3.11, sink ? 2.73 : 1.23, 0.245);
+      }
+    }
+  }
+  function update(v, dt, harbor, reduced) {
+    for (const [type, list] of pools) {
+      if (type === 'shot') continue;
+      for (const a of list) {
+        const m = a.mesh;
+        if (!m.visible) continue;
+        a.age += dt;
+        const u = a.age / a.duration;
+        if (u >= 1 || harbor) {
+          m.visible = false;
+          continue;
+        }
+        let size = a.size,
+          y = a.y,
+          x = a.x,
+          z = a.z,
+          vertical = 1,
+          alpha = 1 - u;
+        if (type === 'smoke') {
+          size *= 0.31 + u * 1.14;
+          x += sin(v.wind) * u * 1.9;
+          z -= cos(v.wind) * u * 1.9;
+          y += u * 0.95;
+          alpha *= 0.39;
+        } else if (type === 'wake') {
+          size *= 0.13 + 0.87 * Math.sqrt(u);
+          alpha *= 0.63;
+        } else if (type === 'splash') {
+          size *= 0.65 + u;
+          vertical = max(0.04, sin(u * PI) * 1.2);
+        } else {
+          size *= 0.57 + u;
+          alpha = Math.sqrt(1 - u);
+        }
+        if (reduced) size *= 0.68;
+        m.setScale(size, size * vertical, size).setPosition(x, y, z);
+        m.material.opacity = alpha;
+      }
+    }
+    for (let i = 0; i < v.shots.length && !harbor; i++) {
+      const s = v.shots[i];
+      if (!shots[i]) shots.push(borrow('shot').mesh);
+      const m = shots[i];
+      m.visible = true;
+      m.setPosition(s.x, s.y, s.z)
+        .setScale(s.ammo === 'heavy' ? 1.59 : 1.15)
+        .setRotation(0, -s.yaw, 0);
+      m.material.setColor(s.enemy ? 0xff6848 : s.ammo === 'chain' ? cyan : ivory);
+    }
+    for (let i = harbor ? 0 : v.shots.length; i < shots.length; i++) shots[i].visible = false;
+  }
+  return { onEvents, update };
+}
+
+function flagship(root) {
+  const b = loft();
+  for (let i = 0; i < 4; i++) arc(b, 1, 0.033, 0.15 + (i * PI) / 2, 1.35 + (i * PI) / 2, gold, 15);
+  b.panel([0, 0, -1.17], [-0.112, 0, -1.005], [0, 0, -1.046], [0.112, 0, -1.005], ivory);
+  const m = lightMesh(root, 'Ship under command', b, 0.717);
+  return (s, visible) => {
+    m.visible = visible;
+    if (!visible) return;
+    const len = dims[s.kind][0];
+    m.setPosition(s.x, 0.221, s.z)
+      .setRotation(0, -s.yaw, 0)
+      .setScale(0.35 * len, 1, 0.613 * len);
+  };
+}
+
+export function createOcean(scene) {
+  const root = scene.addChild(new Object3D());
+  root.name = 'Tidewake | ships and signals';
+  const sea = createSea(scene),
+    boats = flotilla(root, sea),
+    encounter = createEncounter(root, sea),
+    cameraRig = lens();
+  const anchor = beacon(root, false),
+    compass = beacon(root, true),
+    guns = artillery(root);
+  const port = bearings(root, -1),
+    starboard = bearings(root, 1),
+    lead = flagship(root);
+  function update(t, dt, v, harbor, portIndex, camera, renderer, options = {}) {
+    const { ammo = 'solid', survey = null, reduced = false } = options;
+    const tick = reduced ? 0 : t;
+    sea.update(tick, v, harbor, portIndex);
+    boats(tick, dt, v, harbor, reduced);
+    const combat = cameraRig(camera, dt, tick, v, harbor, options);
+    lead(v.ships[v.active], !harbor && (combat || v.ships.length > 1));
+    anchor(harbor ? null : v.goal, camera, tick);
+    compass(harbor ? null : survey, camera, tick);
+    port(v, ammo, combat);
+    starboard(v, ammo, combat);
+    guns.update(v, dt, harbor, reduced);
+    encounter(harbor ? null : v, camera, tick, survey);
+    if (renderer) sea.reflect(renderer, camera);
+  }
+  return { update, onEvents: guns.onEvents };
+}

@@ -13,7 +13,7 @@ const palettes = [
   ['#111d32', '#315c85', '#a7f9dc'], // sky
 ];
 const themes = [
-  'jy huizhou wulin canal luban mahjong inquest peach',
+  'jy huizhou wulin canal luban mahjong inquest peach tidewake',
   'fps starbanner skyforge wardens',
   'love pandas fivephases',
   'regiments nine ironclad fengshen lantern mechanism sand drums',

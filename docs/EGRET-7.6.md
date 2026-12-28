@@ -1,8 +1,8 @@
 # 白鹭 7.6.0 逐款适配 · Egret 7.6.0 migration
 
-全部 29 款游戏指向 [7.6.0 正式版](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.6.0) 的 [ebe0a198](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45)。其中 28 款从 7.5.0 升级，《江湖侠客梦》从已有的 7.6.0 独立加载方式迁入共享发布流程。见[共享与独立导出的边界](../shared/egret/README.md)和[能力矩阵](../CAPABILITIES.md)。
+全部 30 款游戏指向 [7.6.0 正式版](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.6.0) 的 [ebe0a198](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45)。其中 28 款从 7.5.0 升级，《江湖侠客梦》从已有的 7.6.0 独立加载方式迁入共享发布流程。《航海世家》直接基于此版本开发。见[共享与独立导出的边界](../shared/egret/README.md)和[能力矩阵](../CAPABILITIES.md)。
 
-All 29 games use the same reviewed release. Each game selects its own modules. The gallery shares the implementations, including the entries used by workers and the offline Wuxia client. Local development, independent game exports and opt-in offline storage still work separately.
+All 30 games use the same reviewed release. Each game selects its own modules. The gallery shares the implementations, including the entries used by workers and the offline Wuxia client. Local development, independent game exports and opt-in offline storage still work separately.
 
 ## 回归检查 · What to exercise
 
@@ -10,6 +10,7 @@ All 29 games use the same reviewed release. Each game selects its own modules. T
 
 | 游戏与入口 | 玩家操作与预期行为 | Regression focus |
 | --- | --- | --- |
+| [航海世家](../Tidewake/src/sim/training.mjs) | 同一人兼任驻舱与同行只得一次航历，施展特长后抵港另记一次实践。重载已突破的存档，信物不会重复发放。 | Check that a posted companion earns one voyage credit and gains practice by using a talent. Reload after mastery to confirm the keepsake stays spent. |
 | [钢铁狂潮](../IroncladBlitz/src/ui/button-touches.mjs) | 按住按钮切出界面，松手时旧按钮不再触发。 | Retire held buttons when leaving a screen. |
 | [云上活字局](../SkyboundPress/src/flight-clock.mjs) | 飞行中图形上下文丢失，暂停时钟，恢复后由玩家继续。 | Pause flight and resume deliberately after graphics recovery. |
 | [山海·夺天](../Shanhai/src/controls.mjs) | 取消技能触点或撤下界面，清除尚未施放的操作。另测[章节加载](../Shanhai/index.html)的进度与压缩包失败回退。 | Cancel pending actions and recover from failed chapter downloads. |
@@ -43,5 +44,5 @@ All 29 games use the same reviewed release. Each game selects its own modules. T
 ## 发布前检查 · Release checks
 
 - 用 `node tools/engine-files.mjs hydrate` 还原开发文件。检查 `node tools/check-standard.mjs --strict`、`node tools/capability-matrix.mjs --check` 和 `node tools/check-engine-copies.mjs --commit ebe0a1984fa517f1a98365ffd75a57297c5d5c45`。
-- 依照 [Pages 工作流](../.github/workflows/pages.yml) 在独立目录核验并打包。完整展示库必须报告 29 款共享、0 款独立。确认正式入口、支持的源码入口、Worker 和离线包均指向同一版本。
+- 依照 [Pages 工作流](../.github/workflows/pages.yml) 在独立目录核验并打包。完整展示库必须报告 30 款共享、0 款独立。确认正式入口、支持的源码入口、Worker 和离线包均指向同一版本。
 - Run the per-game assertions and browser scenarios above. Compare image differences on the same browser and graphics backend. Keep original reference images and record any remaining differences.

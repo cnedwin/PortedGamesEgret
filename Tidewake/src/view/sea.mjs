@@ -1,0 +1,153 @@
+import { tideSurface } from './tide.mjs';
+// One water simulation feeds displacement, spray, and the boats' waterline.
+import {
+  createAmbientLight3D,
+  createDirectionalLight3D,
+  createHemisphereLight3D,
+  createWater3D,
+  linearColor3D,
+  setColor3D,
+  disposeSubtree3D,
+} from '@egret/engine/world3d';
+import { buildQuay, buildCoasts } from './sea-coasts.mjs';
+import { coastMaterials } from './sea-pigments.mjs';
+import { seaLife } from './sea-life.mjs';
+import { createSquall, stormSky } from './squall.mjs';
+import { seaSky } from './sea-sky.mjs';
+
+const waters = [
+  // Shallow tint, absorption, distance, morning haze, sun, sky.
+  [0x4e8588, 0x154460, 6.6, 0xc9c7bb, 0xffdcad, 0.98],
+  [0x77bdac, 0x1b6584, 8.8, 0x9dcfde, 0xfff5da, 1.08],
+  [0x597d98, 0x132e48, 6.4, 0x94a6bd, 0xdfe8ff, 0.7],
+  [0x467b85, 0x0e253b, 7.2, 0xc19291, 0xffb16b, 0.56],
+];
+
+export function createSea(scene) {
+  const sky = seaSky();
+  scene.background = sky;
+  scene.environment = sky;
+  scene.environmentIntensity = 0.47;
+  const hemi = createHemisphereLight3D({ color: 0xb7d7fc, groundColor: 0x9b8a81, intensity: 0.65 });
+  const key = createDirectionalLight3D({ intensity: 1.35, castShadow: true });
+  Object.assign(key.shadow, { mapSize: 1024, near: 1, far: 94, extent: 25, normalBias: 0.046, bias: 0.00072, radius: 1.25 });
+  const rim = createDirectionalLight3D({ color: 0xffce91, intensity: 1.62 });
+  rim.setPosition(-2, 11, -31).lookAt(0, 0, 0);
+  scene.addChild(hemi);
+  scene.addChild(key);
+  scene.addChild(rim);
+  scene.addChild(createAmbientLight3D({ intensity: 0.047 }));
+
+  const sea = createWater3D({
+    width: 452,
+    depth: 564,
+    segments: 148,
+    foamWidth: 0.16,
+    caustics: 0.11,
+    clarity: 0.877,
+    thickness: 0.34,
+    amplitude: 0.089,
+    steepness: 0.25,
+    wavelength: 8.6,
+    speed: 0.81,
+    rippleStrength: 0.038,
+    rippleLength: 0.61,
+    roughness: 0.166,
+    reflectionSize: 512,
+  });
+  // Spend vertices around the navigable channel, not on distant haze.
+  const pos = sea.geometry.getAttribute('position');
+  for (let i = 0; i < pos.data.length; i += 3) {
+    const x = pos.data[i] / 226,
+      z = pos.data[i + 2] / 282;
+    pos.data[i] = 52 * x + 174 * x ** 7;
+    pos.data[i + 2] = 141 * z + 141 * z ** 9;
+  }
+  pos.touch();
+  // The native water shader exposes wave direction as its second vector,
+  // and foam coverage in the fourth. Soften the white fringe under a hull.
+  const waves = sea.material.shader.uniforms;
+  sea.setPosition(0, 0, -90);
+  const tide = tideSurface(sea);
+  sea.reflection.interval = 3;
+  sea.reflection.shadows = false;
+  const mirror = sea.reflection.texture;
+  sea.material.reflectionMap = undefined;
+  scene.addChild(sea);
+
+  const animate = seaLife(scene, sea);
+  const squall = createSquall(scene),
+    clouds = stormSky(scene);
+  const fogColors = waters.map((r) => linearColor3D(r[3]));
+  const stormColor = linearColor3D(0x657882);
+  const materials = coastMaterials();
+  let quay, coasts;
+  let lastPort = -1,
+    atRest = true;
+  function update(t, v, harbor, port = 0) {
+    if (lastPort !== port) {
+      lastPort = port;
+      if (quay) {
+        disposeSubtree3D(quay, { keep: [materials.quay, materials.leaf] });
+        disposeSubtree3D(coasts, { keep: [materials.shore, materials.leaf] });
+      }
+      quay = buildQuay(port, materials.quay, materials.leaf);
+      coasts = buildCoasts(port, materials.shore, materials.leaf);
+      scene.addChild(quay);
+      scene.addChild(coasts);
+      const [shallow, deep, fade, mist, light, exposure] = waters[port];
+      scene.fog = { kind: 'linear', color: linearColor3D(mist), near: 31, far: port === 2 ? 191 : 236 };
+      scene.backgroundIntensity = exposure;
+      setColor3D(key.color, light);
+      setColor3D(rim.color, light);
+      key.intensity = 1.45 * exposure;
+      rim.intensity = 0.51 * exposure;
+      sea.material.setColor(shallow);
+      setColor3D(sea.material.attenuationColor, deep);
+      sea.material.attenuationDistance = fade;
+      sea.material.touch();
+      sea.reflection.invalidate();
+    }
+    atRest = !!harbor;
+    const weather = atRest ? null : v.weather;
+    const amount = weather?.cloud ?? 0,
+      flash = weather?.flash ?? 0;
+    const energy = waters[port][5] * (1 - amount * 0.76);
+    key.intensity = 1.36 * energy + 0.42 * flash;
+    rim.intensity = 0.21 * energy * (1 - amount);
+    scene.backgroundIntensity = energy + 0.42 * flash;
+    scene.environmentIntensity = 0.38 * (1 - 0.66 * amount);
+    hemi.intensity = 0.64 * (1 - 0.43 * amount) + flash;
+    scene.fog.near = atRest ? 15 : Math.max(8, 23 - 15 * amount);
+    scene.fog.far = (atRest ? 147 : port === 2 ? 196 : 241) * (1 - 0.52 * amount);
+    for (let i = 0; i < 3; i++)
+      scene.fog.color[i] = fogColors[port][i] * (1 - amount) + stormColor[i] * amount + 0.19 * flash;
+    squall(atRest ? null : v);
+    clouds(atRest ? null : v, t);
+    const actor = v?.ships?.[v.active];
+    // Stabilise the volume in half-metre increments as
+    // the steering camera follows the ship. The harbour holds the quay, too.
+    const sx = atRest ? -6 : Math.round((actor?.x ?? 0) * 2) / 2;
+    const sz = atRest ? -7 : Math.round((actor?.z ?? 0) * 2) / 2;
+    key.setPosition(sx + 30, 28, sz - 9).lookAt(sx, 0, sz);
+    if (atRest) quay.setPosition(0, 0, 0).setRotation(0, 0.61, 0);
+    else quay.setPosition(v?.goal?.x ?? 0, 0, (v?.goal?.z ?? -180) - 14).setRotation(0, 0, 0);
+
+    sea.time = t;
+    sea.amplitude = atRest ? 0.047 : (port === 2 ? 0.157 : 0.12) + 0.217 * (weather?.rain ?? 0);
+    const direction = v?.wind ?? 0.55;
+    waves[4] = Math.sin(direction);
+    waves[5] = -Math.cos(direction);
+    tide(weather?.rain ?? 0, waters[port][5], atRest);
+    animate(t, v, atRest, port);
+  }
+  function reflect(renderer, camera) {
+    if (!sea.material.reflectionMap) {
+      sea.material.reflectionMap = mirror;
+      sea.material.touch();
+      sea.reflection.invalidate();
+    }
+    sea.renderReflection(renderer, scene, camera);
+  }
+  return { update, reflect, heightAt: (x, z) => sea.heightAt(x, z) };
+}

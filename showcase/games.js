@@ -4,6 +4,44 @@ export const FEATURED_ID = 'snow';
 
 export const GAMES = [
   {
+    id: 'tidewake', folder: 'Tidewake', kind: '3d',
+    scenes: [
+      { zh: "泉州 · 双塔下的单桅快艇正待起航", en: "Quanzhou · A sloop ready to sail beneath the twin pagodas" },
+      { zh: "马六甲航路 · 单桅快艇与黑帆号在浅滩边交火", en: "Passage to Melaka · A sloop trades fire with the Black Sail at the edge of a shoal" },
+      { zh: "接舷战 · 伊内丝在甲板上迎战黑帆提督", en: "Boarding action · Inés faces the admiral on deck" },
+    ],
+    zh: "航海世家", en: "House of Sails",
+    genre: { zh: "航海冒险 RPG", en: "Seafaring RPG" },
+    summary: { zh: "泉州湾外，两盏引航灯同时亮起了白光。从八位船长中选一位，往来泉州、马六甲、长崎和会安。第一卷查清双灯疑案，第二卷登岛集齐四方潮印，迎战黑帆提督。", en: "Two beacons shine white off Quanzhou. Choose one of eight captains and trade with Melaka, Nagasaki and Hội An. In Book I, solve the mystery of the lights. In Book II, seek four island seals and face the admiral." },
+    features: [
+      {
+        title: { zh: "四港六条航路", en: "Four ports, six routes" },
+        description: { zh: "海图依照东亚与东南亚的海岸线绘制。船标从港外水面起航，北上长崎要渡东海，南下马六甲则要绕过马来半岛南端。", en: "The chart follows the coasts of East and Southeast Asia. From Quanzhou, cross the East China Sea for Nagasaki or round the southern tip of the Malay Peninsula for Melaka." },
+        source: 'src/sim/routes.mjs',
+      },
+      {
+        title: { zh: "登岛寻潮印", en: "Island expeditions" },
+        description: { zh: "勘察后登岛，沿线索步行寻找藏在潮间带的宝箱。涨潮时可先抛钩，守在箱边，等退潮时取出潮印。", en: "Survey the coast, go ashore and follow clues on foot to a chest in the tidal zone. At high tide, set a hook and stay close until the water recedes." },
+        source: 'src/sim/shore.mjs',
+      },
+      {
+        title: { zh: "七种船型", en: "Seven ship designs" },
+        description: { zh: "从单桅快艇到远洋宝船，船身曲线、帆面和索具由程序生成。在船坞拉近镜头，查看船艏和艉楼的构造。", en: "Hull curves, sail panels and rigging are built from geometry. Inspect the bow and stern in the shipyard, from the first sloop to an ocean-going treasure ship." },
+        source: 'src/view/ship.mjs',
+      },
+      {
+        title: { zh: "借风抢占炮位", en: "Sailing into gun range" },
+        description: { zh: "观察风向与洋流，把黑帆号引入舷炮射界。用实心弹轰击船身，或换链弹打坏船帆，靠近后抛钩登船。", en: "Use the wind and current to bring the Black Sail into broadside range. Batter the hull with round shot or shred the sails with chain shot and close in to board." },
+        source: 'src/sim/naval.mjs',
+      },
+      {
+        title: { zh: "船长与船员", en: "Captain and crew" },
+        description: { zh: "船长指挥全舰队，船员各有驻舱专长。选一人同行，施展特长积累实践，完成个人委托后从回信中获得突破信物。", en: "The captain commands the fleet while specialists staff individual ships. Choose a companion, put their talent to work and complete a personal commission to earn a keepsake for mastery." },
+        source: 'src/sim/training.mjs',
+      },
+    ],
+  },
+  {
     id: 'ironclad', folder: 'IroncladBlitz', kind: '3d',
     scenes: [
       { zh: "野战机库 · 斗牛犬 M4 在整备台上待命", en: "Field hangar · M4 Bulldog on the service lift" },
