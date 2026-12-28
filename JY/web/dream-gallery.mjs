@@ -2,6 +2,7 @@ import { AnimationMixer3D, Scene3D, createDirectionalLight3D, createHemisphereLi
 import { createWorldRenderer } from './jyx2/scene/world3d-renderer.mjs';
 import { battleModelGroups } from './jyx2/actors/battle-models.mjs';
 import { loadDreamActor, dreamActorKey } from './jyx2/actors/dream-loader.mjs';
+import { createBattleCharacterArt } from './jyx2/scene/native-battle-character-art.mjs';
 import { dreamRole } from './jyx2/actors/dream-roles.mjs';
 
 const byId = id => document.getElementById(id);
@@ -37,28 +38,27 @@ const beastPortraits = {
   'troop-102': { zoom: 148, lead: .19 },
 };
 const groups = ['story', 'inn', 'troop', 'beasts', 'home', 'battle'];
-const base = new URL('./jyx2/actors/', import.meta.url);
+const armory = createBattleCharacterArt();
 // Battle appearances plus the non-combat keys used at home, in inns and on maps.
 // Keep the two different source routes for the player and portrait 76 available.
-const cast = [...battleModelGroups.map(([path]) => path), 'story-73.glb','story-74.glb','story-76.glb',
-  '../home3d-actors/0.glb','../home3d-actors/doll.glb','../inn3d-actors/guest.glb',
-  '../inn3d-actors/staff.glb','../inn3d-actors/weixiaobao.glb'].map(path => {
-  const source = new URL(path, base);
-  const key = dreamActorKey(source), role = dreamRole(key);
+const cast = [...battleModelGroups.map(([path]) => dreamActorKey(path)), 'actors/story-73','actors/story-74','actors/story-76',
+  'home3d-actors/0','home3d-actors/doll','inn3d-actors/guest',
+  'inn3d-actors/staff','inn3d-actors/weixiaobao'].map(key => {
+  const role = dreamRole(key);
   const [folder, id] = key.split('/');
   const beast = beastNames[Number(id.split('-')[1]) - 98];
   const group = beast ? 'beasts' : folder.startsWith('home') ? 'home' : folder.startsWith('inn') && !/^\d+$/.test(id) ? 'inn'
     : id.startsWith('troop') ? 'troop' : id.startsWith('battle') ? 'battle' : 'story';
   const name = () => role?.name ?? (beast ?? ['軟體娃娃','Cloth doll'])[en ? 1 : 0];
-  return { source, key, role, group, name, portrait: beastPortraits[id], order: Number(role?.id ?? id.split('-')[1]) || 0 };
+  return { key, role, group, name, portrait: beastPortraits[id], order: Number(role?.id ?? id.split('-')[1]) || 0 };
 }).sort((a,b) => groups.indexOf(a.group) - groups.indexOf(b.group) || a.order - b.order);
 
 const scene = new Scene3D();
 const camera = createPerspectiveCamera3D({ fov: 28, near: 0.015, far: 40, aspect: 1 });
-scene.addChild(createHemisphereLight3D({ color: 0xf0f9ff, groundColor: 0xd8c4ab, intensity: .62 }));
-scene.addChild(createDirectionalLight3D({ color: 0xffe3c0, intensity: 1.06 })).setPosition(-3,4,5).lookAt(0,1,0);
-scene.addChild(createDirectionalLight3D({ color: 0xd0edff, intensity: .47 })).setPosition(3,2,1).lookAt(0,1,0);
-scene.addChild(createDirectionalLight3D({ color: 0xffd997, intensity: 1.32 })).setPosition(1,3,-3).lookAt(0,1,0);
+scene.addChild(createHemisphereLight3D({ color: 0xcbe7fc, groundColor: 0xd8b89b, intensity: .5 }));
+scene.addChild(createDirectionalLight3D({ color: 0xffe5c8, intensity: 1.24 })).setPosition(-5,5,4).lookAt(0,1,0);
+scene.addChild(createDirectionalLight3D({ color: 0xb7daed, intensity: .32 })).setPosition(3,2,1).lookAt(0,1,0);
+scene.addChild(createDirectionalLight3D({ color: 0xffdeab, intensity: .83 })).setPosition(3.6,3,-3).lookAt(0,1,0);
 let renderer, current, action, ticket = 0, frame = 0, last = 0;
 let paused = matchMedia('(prefers-reduced-motion: reduce)').matches, lost = false, closed = false;
 let index = Math.max(0, cast.findIndex(entry => entry.key === query.searchParams.get('actor')));
@@ -96,16 +96,20 @@ function compose() {
   const h = height + fly;
   const view = zoom.valueAsNumber / 100;
   const breadth = beast ? Math.max(width,depth) : Math.max(width,height*.5);
-  const span = Math.max(h * (beast ? 1.28 : 1.25) + (beast ? depth * .52 : 0), breadth * 1.15/camera.aspect);
+  const armed = current.weapon && action.clip.name.startsWith('attack');
+  const reachSpan = armed ? Math.min(3.82,2.85/camera.aspect) : 0;
+  const span = Math.max(reachSpan, h * (beast ? 1.28 : 1.25) + (beast ? depth * .52 : 0), breadth * 1.15/camera.aspect);
   const distance = span / (2 * fov * view);
   const close = clamp((1 - 1/view) * (beast ? 2.13 : 1.19), 0, 1);
   const centre = h * (beast ? .44 : .465);
   if (head) head.getWorldPosition(focus);
   else focus.set([0, centre, 0]);
-  const x = focus[0] * close, y = centre + (focus[1] - centre) * close + shift*h, z = (focus[2] + (current.entry.portrait?.lead ?? 0)*depth) * close;
+  const x = focus[0] * close, y = centre + (focus[1] - centre) * close + shift*h;
+  const z = (focus[2] + (current.entry.portrait?.lead ?? 0)*depth) * close + (armed ? .49*(1-close) : 0);
   const reach = distance * Math.cos(pitch);
   camera.setPosition(x + reach*Math.sin(yaw), y + distance*Math.sin(pitch), z + reach*Math.cos(yaw)).lookAt(x,y,z);
   const shade = byId('shadow');
+  shade.style.left = (50 + z*Math.sin(yaw)*view*100/(span*camera.aspect))+'%';
   shade.style.top = (50 + (centre + shift*h)*Math.cos(pitch)*view*100/span) + '%';
   shade.style.opacity = clamp(2 - view,0,1);
 }
@@ -120,6 +124,8 @@ function draw(now) {
   renderer.render(scene,camera);
   seek.value = Math.round(action.time * 1000 / action.clip.duration);
   clock.textContent = action.time.toFixed(2)+' / '+action.clip.duration.toFixed(2)+' s';
+  canvas.dataset.calls = String(renderer.info.drawCalls);
+  canvas.dataset.skin = current.asset.reserve ? 'reserve' : 'sculpt';
   canvas.dataset.triangles = String(renderer.info.triangles);
   canvas.dataset.actor = current.entry.key;
   canvas.dataset.action = action.clip.name;
@@ -183,7 +189,7 @@ async function choose(next) {
   notify('loading');
   let asset;
   try {
-    asset = await loadDreamActor(entry.source);
+    asset = await loadDreamActor(entry.key);
     if (token !== ticket || closed) { asset.dispose(); return; }
     let mesh;
     asset.scene.traverse(node => { if (node.skeleton) mesh = node; });
@@ -191,7 +197,8 @@ async function choose(next) {
     const head = mesh.skeleton.bones.find(b => ['Gaze','skull','occiput','cranium','ocelli'].includes(b.name))
       ?? mesh.skeleton.bones.find(b => b.name === 'Head');
     release();
-    current = { asset, entry, head, mixer: new AnimationMixer3D(asset.scene), beast: entry.group === 'beasts',
+    const weapon = armory.equip(asset.scene, entry.role);
+    current = { asset, entry, head, weapon, mixer: new AnimationMixer3D(asset.scene), beast: entry.group === 'beasts',
       width: right-left, height: top-bottom, depth: front-back };
     scene.addChild(asset.scene);
     pose(previous);
@@ -301,6 +308,7 @@ addEventListener('pagehide', event => {
   ticket++;
   size.disconnect();
   release();
+  armory.dispose();
   renderer?.dispose();
 });
 addEventListener('pageshow',resize);

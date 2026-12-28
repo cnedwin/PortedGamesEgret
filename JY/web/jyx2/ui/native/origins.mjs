@@ -42,6 +42,7 @@ export function createOrigins(hero, sample = Math.random) {
     get mpType(){return rolled.at(-2);},
     get growth(){return rolled.at(-1);},
     value(i){return rolled[i];},
+    change(i){return previous ? rolled[i] - previous[i] : 0;},
     finish(){
       if(!name)return undefined;
       const stats=Object.fromEntries(originStats.map((key,i)=>[key,rolled[i]]));

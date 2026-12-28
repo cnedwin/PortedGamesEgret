@@ -1,19 +1,14 @@
 import {
   Mesh3D, createGeometry3D, createCustomShader3D, createUnlitMaterial3D
 } from '@egret/engine/world3d';
+import { sunlightAt } from './place-style.mjs';
 import { createDetailBatch, releaseBatch, wallFrame, screenWindow } from './dream-craft.mjs';
 import { submapBuildingKind, submapWallAxis, submapDecorationKind } from './submap-layout.mjs';
 import { submapElevation, submapPicture } from './native-submap-terrain.mjs';
 
 // Tint only the light. Clothing, event sprites and tile art retain their own colours.
 export function courtDaylight(id,cave) {
-  if(cave) return [0xb7ddf4,0x8998c4,1.89,1.47];
-  if([8,16,28,63].includes(id)) return [0xffd48b,0xc3d7ff,3.26,1.59];
-  if([19,43,68].includes(id)) return [0xffefcc,0x9acfee,2.86,1.83];
-  if([33,75,20].includes(id)) return [0xffdfd1,0xc1c7ff,3.12,1.91];
-  if([26,11,12,37].includes(id)) return [0xffb369,0xadbdde,2.34,1.56];
-  if([27,29,31,57,58].includes(id)) return [0xffdb9e,0xb5d4eb,3.33,1.69];
-  return [0xffedd5,0xd9f1ff,2.63,1.95];
+  return sunlightAt(id,cave).slice(0,4);
 }
 
 // The same four vertices supply a light pool, a lantern halo, or a slice of

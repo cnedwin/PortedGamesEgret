@@ -95,5 +95,20 @@ export async function acceptNativeTravel(page,{out,stamp,check,runBattle=false,b
  await page.screenshot({path:join(out,'native-travel-menu-save.png')});
  await named('Back');await page.waitForTimeout(250);
  check(Boolean(await bounds('Menu')),'Back returns to exploration');
+ check(!await bounds('Talk'),'The world action offers routes instead of an unusable Talk');
+ await named('Nearby');
+ await named('Back');
+ await page.waitForTimeout(180);
+ check((await state()).mode==='world'&&!!await bounds('Nearby'),'Leaving nearby destinations keeps the player on the map');
+ await named('Nearby');
+ await page.waitForTimeout(210);
+ await page.screenshot({path:join(out,'native-nearby.png')});
+ await named('河洛客棧');
+ await page.waitForFunction(()=>{const g=document.querySelector('#game')?.dataset;
+  return g?.mode==='submap'&&g.scene==='1'&&g.phase==='ready';},null,{timeout:20000});
+ await page.waitForTimeout(350);
+ await page.screenshot({path:join(out,'native-inn.png')});
+ check(!!await bounds('Talk')&&!await bounds('Nearby'),'Walking to the inn restores the indoor action');
+ stamp('native-nearby-arrived',await state());
  return state();
 }

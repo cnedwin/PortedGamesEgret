@@ -98,7 +98,7 @@ export function riverWeather() {
     return [y, 46.5 - 46 * Math.max(-.09, y), 1];
   });
   const high = strip(5, t => [.143 - .09 * t, 38.3 + t * 3.7, .67]);
-  const low = strip(5, t => [.218 - .126 * t, 33.6 + t * 4.8, .51], true);
+  const low = strip(5, t => [.218 - .126 * t, 33.6 + t * 4.8, .27], true);
   return { sky, high, low, light: weatherMap(noise, false), vapour: weatherMap(noise, true) };
 }
 

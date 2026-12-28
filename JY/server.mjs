@@ -227,8 +227,8 @@ const server = createServer(async (request, response) => {
     if (portrait) {
       const filename = `${portrait[2]}.png`;
       if (portrait[1] === 'jyx2-portrait') {
-        const remastered = await readOptional(join(webRoot, 'jyx2', 'portraits', filename));
-        if (remastered) return send(200, mime['.png'], remastered, { 'X-Kys-Portrait': 'jyx2' });
+        const remastered = await readOptional(join(webRoot, 'jyx2', 'portraits', portrait[2] + '.webp'));
+        if (remastered) return send(200, mime['.webp'], remastered, { 'X-Kys-Portrait': 'jyx2' });
         const adapted = await readOptional(join(webRoot, 'jyx2', 'additions', filename));
         if (adapted) return send(200, mime['.png'], adapted, { 'X-Kys-Portrait': 'port-original-jyx2-style' });
       }
@@ -261,7 +261,7 @@ const server = createServer(async (request, response) => {
       const audio = await readOptional(join(game, 'sound', name));
       return audio ? send(200, mime['.wav'], audio) : send(204, mime['.wav']);
     }
-    const program = /^\/(cifa-opening|cifa-trainer|cifa-recruit|cifa-game|game-events|kys-navigation|classic-battle|battle-progression)\.mjs$/.exec(path);
+    const program = /^\/(cifa-opening|cifa-trainer|cifa-recruit|cifa-game|game-events|journey|kys-navigation|classic-battle|battle-progression)\.mjs$/.exec(path);
     if (program) {
       return send(200, mime['.mjs'], await readFile(join(portRoot, 'src', `${program[1]}.mjs`)));
     }
@@ -291,9 +291,10 @@ const server = createServer(async (request, response) => {
       const manifest = await readOptional(join(webRoot, 'jyx2', 'actors', 'manifest.json'));
       if (!manifest) return send(204, mime['.json']);
     }
-    const isWeb = /^\/(?:index\.html|(?:main|board-viewport|projected-grid|game-host|dream-sound)\.mjs|opening-(?:dialogue|event|reading)\.mjs|battle-(?:view|music|menu)\.mjs|world-menu\.mjs|scene-atmosphere\.mjs|gamepad-input\.mjs|trainer-event\.mjs|save-(?:slot|info)\.mjs|wav-effects\.mjs|style\.css)$/.test(asset)
+    const isWeb = /^\/jyx2\/sound\/[a-z]+\.wav$/.test(asset)
+      || /^\/(?:index\.html|(?:main|map-art|encounter|board-viewport|projected-grid|game-host|dream-sound)\.mjs|opening-(?:dialogue|event|reading)\.mjs|battle-(?:view|music|menu)\.mjs|world-menu\.mjs|scene-atmosphere\.mjs|gamepad-input\.mjs|trainer-event\.mjs|save-(?:slot|info)\.mjs|wav-effects\.mjs|style\.css)$/.test(asset)
       || /^\/title-art\/[a-z0-9][a-z0-9-]*\.(?:png|webp)$/.test(asset)
-      || /^\/jyx2\/(?:ui(?:\/native)?|scene|effects|actors|inn3d|inn3d-actors|home3d|home3d-actors)\/[a-z0-9][a-z0-9_.-]*\.(?:mjs|css|json|png|webp|jpg|bin|glb)$/i.test(asset);
+      || /^\/jyx2\/(?:ui(?:\/native)?|scene|effects|actors|inn3d|home3d|home3d-actors|room-textures)\/[a-z0-9][a-z0-9_.-]*\.(?:mjs|css|json|png|webp|jpg|bin|glb)$/i.test(asset);
     const isVendor = /^\/vendor\/(?:engine|runtime|contracts|robust-predicates)\/[a-z0-9_./-]+\.js$/i.test(asset);
     if (!isWeb && !isVendor) return missing();
     const root = isWeb ? webRoot : vendorRoot;

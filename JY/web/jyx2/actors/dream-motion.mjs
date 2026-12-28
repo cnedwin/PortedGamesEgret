@@ -1,3 +1,4 @@
+import { weaponDesign } from './dream-weapons.mjs';
 import { AnimationClip3D, quatFromEuler, quatMultiply } from '@egret/engine/world3d';
 import { clamp, mix, side, sides, smooth, turn } from './dream-loom.mjs';
 
@@ -71,7 +72,7 @@ function poseAt(r,scale,name,t) {
   const gesture=name==='idle'?swell(t,.06,.47+.16*r.phase,.98):0;
   const still=style==='still', soft=style==='circle', hard=style==='force', swift=style==='rush';
   const fine=style==='needle', claw=style==='claw', cut=style==='sweep' || style==='draw';
-  const lead=r.id===58?1:-1, twist=-lead;
+  const weapon=weaponDesign(r), lead=r.id===58?1:-1, twist=-lead;
   const stride=walk?Math.cos(cycle):0, swing=walk?Math.sin(cycle):0;
   const coil=attack?swell(t,0,.23,.445):0, cast=attack?swell(t,.215,.46,.84):0;
   const strike=attack?swell(t,.28,.46,.77):0, catchUp=attack?swell(t,.46,.61,.98):0;
@@ -225,6 +226,15 @@ function poseAt(r,scale,name,t) {
     fore+=impact*8-evade*25+fall*8;
     out+=impact*31+evade*(active?6:38)+fall*6;
     const reach=(active?1:.37)*cast;
+    if (weapon && active) {
+      curl=75;
+      swivel+=s*29*fall;
+      out+=12*fall;
+      // A draw extends in line with the forearm. A curved sabre continues
+      // across the opponent after contact. Keep the joint against the grip.
+      wrist=7+47*strike-26*coil+13*brace-68*fall-18*sitting-(walk?10:0);
+      if (weapon.curve) swivel+=s*(8*coil-34*catchUp);
+    }
     p[d+'Shoulder']=rot(-3*reach,-s*(9*reach+4*brace),s*(2*breath+7*reach+5*impact));
     p[d+'Arm']=mul(rot(0,swivel,s*out),rot(upper));
     p[d+'ForeArm']=rot(fore,0,s*inward);

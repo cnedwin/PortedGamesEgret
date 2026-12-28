@@ -1,0 +1,37 @@
+---
+id: changed-in-7-5
+title: What changed in 7.5 for screens, text, pictures and effects
+applies: [play, engine, web]
+triggers: ["7.5", "7.5.0", "升级到 7.5", "7.5 release notes", "升级到 7.5.0", "7.5 有什么变化", "7.5 新功能", "large pictures", "大图", "显存不够"]
+local: []
+baseline: 7.5.0
+evidence:
+  - { repo: cnedwin/Egret_rebuild, path: packages/engine/web/skin.ts, line: 4, commit: 29e20bc6b2e31c84cf0a5d5981e8104ba55f3141, pin: 29e20bc6b2e31c84cf0a5d5981e8104ba55f3141 }
+  - { repo: cnedwin/Egret_rebuild, path: knowledge-base/en/docs/skin-ui.md, line: 1, commit: 29e20bc6b2e31c84cf0a5d5981e8104ba55f3141, pin: 29e20bc6b2e31c84cf0a5d5981e8104ba55f3141 }
+  - { repo: cnedwin/Egret_rebuild, path: packages/engine/web/play/playText.ts, line: 63, commit: 29e20bc6b2e31c84cf0a5d5981e8104ba55f3141, pin: 29e20bc6b2e31c84cf0a5d5981e8104ba55f3141 }
+engine: 29e20bc6b2e31c84cf0a5d5981e8104ba55f3141
+---
+
+# What changed in 7.5 for screens, text, pictures and effects
+
+Engine 7.5.0 adds Skin UI, custom 2D shaders and texture diagnostics.
+
+- Build screens with `createSkinUi(game, …)`. See `skin-ui`, `skin-lists`, `skin-windows` and `eui-to-skin-ui` for Egret 5 EXML.
+- Use `stroke`, `strokeColor` and `shadow` on `game.text`. See `text-outline`.
+- Load palette, greyscale, 16-bit, interlaced and colour-managed PNGs directly. See `picture-decode`.
+- A frame fits 32 effects and shape masks, and four times as many clipped triangles. Over budget, the game skips the frame and calls `onWarning`. See `effect-groups` and `hud-geometry-budget`.
+- Write materials and filters with `@egret/engine/shader2d`. See `custom-shaders`. In Wing 1.8.0, check `src/shaders/` with `wing_check_shader` and preview with `wing_preview_shader`.
+- Draw more large pictures per frame. Omit `maxFramePageBytes` and `maxReadyPageBytes`. See `large-pictures` and `ready-textures`.
+- Check `getTextureStatus` for images reduced or skipped under memory pressure. See `texture-status`.
+- Share atlas pages across short labels with `browser.createAtlasLabel`. See `label-pages`.
+- Pass `orientation: 'portrait'` or `'landscape'` to `play` or `createBrowserGame` to rotate the picture. See `screen-orientation`.
+- Save power with `frameRate: 30`. Change `game.frameRate` during play. See `frame-rate`.
+- Set `pixelRatio: 'screen'` for full resolution. See `play-resolution`.
+- WebGL2 resumes after long absences without `WEBGL2_SYNC_TIMEOUT`. See `context-loss`.
+- Fill the window with `fit: 'expand'` or a fixed fit. See `mobile-viewport`.
+- `game.after` and `game.every` fire on the intended frame.
+- Gradients follow shapes and glows use fewer triangles. See `geometry-budget-2d`.
+- Undo any width and height swap for rotated `Matrix.createGradientBox` calls.
+- Centre Egret 5 bitmap text with `BitmapGlyph.lineHeight`. See `bitmap-fonts`.
+
+升级到 7.5.0 后，可用 `createSkinUi` 搭界面，用 `shader2d` 写材质和滤镜，用 `getTextureStatus` 排查缺图。转过角度的渐变框如果调换过宽高，请改回来。用 `onWarning` 检查超出预算的帧。

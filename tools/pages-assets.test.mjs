@@ -74,7 +74,7 @@ test('entry points pin the packed bytes, keeping the specialized Snow route and 
 
 test('the export replaces only reviewed assets, counts actual savings and preserves the JY worker routes', async t => {
   const { root, put, read } = site(t);
-  const files = ['JY/web/jyx2/actors/story-1.glb', 'JY/web/jyx2/home3d/scene.glb', 'SnowTemple/models.bin'];
+  const files = ['JY/web/jyx2/scene/submap-kit.glb', 'JY/web/jyx2/home3d/scene.glb', 'SnowTemple/models.bin'];
   for (const file of files) put(file, model);
   put('JY/browser-sw.mjs', source('JY/browser-sw.mjs'));
   put('SnowTemple/index.html', html);
@@ -87,7 +87,6 @@ test('the export replaces only reviewed assets, counts actual savings and preser
   assert.match(warn.mock.calls[0].arguments[0], /Unreviewed transport.*NextGame/);
   assert.deepEqual(result.games, { JY: 2, SnowTemple: 1 });
   assert.equal(result.count, files.length);
-  assert.equal(result.backup, model.length - packed.length);
   assert.equal(result.raw - result.packed - result.overhead, before - await checkSiteSize(root));
   for (const file of files) {
     assert.ok(!existsSync(join(root, file)));
@@ -101,17 +100,29 @@ test('the export replaces only reviewed assets, counts actual savings and preser
   assert.match(read('SnowTemple/tools/viewer/index.html'), /\.\.\/\.\.\/\.\.\/shared\/asset-codec\/index\.js/);
   const worker = read('JY/browser-sw.mjs');
   assert.ok(worker.includes('new URL("./web/", import.meta.url)'));
-  assert.ok(worker.includes('"jyx2/actors/story-1.glb":' + JSON.stringify(entry)));
+  assert.ok(worker.includes('"jyx2/scene/submap-kit.glb":' + JSON.stringify(entry)));
   assert.ok(worker.includes('pagesAssets.fetchAsset(new URL(shippedGameFile(path), root),'));
   assert.ok(worker.includes("from './third-party/fflate/index.js'"));
 });
 
+test('JY export refuses retired downloads before packing any assets', t => {
+  for (const file of ['data/jy-original.7z', 'web/jyx2/actors/story-1.glb', 'web/jyx2/home3d-actors/doll.glb',
+    'web/jyx2/inn3d-actors/0.glb.pack', 'web/jyx2/scene/world-ship.glb', 'web/title-art/jianghu-script.png',
+    'web/jyx2/ui/native/command-bridge.mjs']) {
+    const {root,put}=site(t);
+    put('JY/'+file,model);
+    put('JY/web/jyx2/scene/submap-kit.glb',model);
+    assert.throws(()=>packSite(root),/Retired JY asset/,file);
+    assert.ok(existsSync(join(root,'JY/web/jyx2/scene/submap-kit.glb')));
+  }
+});
+
 test('JY verifies startup files in each loading context without relaying private data', async t => {
   const {root, put, read} = site(t);
-  const title = 'web/title-art/jianghu-script.png', sql = 'third-party/sql.js/sql-wasm-browser.wasm';
+  const title = 'web/title-art/jianghu-script.webp', sql = 'third-party/sql.js/sql-wasm-browser.wasm';
   const wasm = 'browser/vendor/sevenzip-wasm/sevenzip-wasm.wasm';
   for (const file of ['index.html', 'browser-sw.mjs', 'browser/sevenzip-worker.js']) put('JY/'+file,source('JY/'+file));
-  for (const file of [title,sql,wasm,'data/jy-original.7z','web/title-art/private.png']) put('JY/'+file,model);
+  for (const file of [title,sql,wasm,'web/title-art/private.png']) put('JY/'+file,model);
   packSite(root);
   for (const [file, end, assets] of [['index.html','</script>',[title,sql]],['browser-sw.mjs','const pagesAssets =',[sql,title]],
       ['browser/sevenzip-worker.js','/* global SevenZipWasm */',[wasm]]]) {

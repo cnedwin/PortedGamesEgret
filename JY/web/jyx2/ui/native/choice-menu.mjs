@@ -4,6 +4,8 @@ import {createUiScreenStack} from '@egret/engine/ui';
 import {Bitmap,createTexture,createAssetType,createAssetRef,isTexture} from '@egret/engine';
 import {palette as C,skin,displayFont,finishView,fitDecoration,layerBehind,drawIcon,pressFinish} from './theme.mjs';
 
+import {silk,lacquer,fretwork,lozenge} from './inkwork.mjs';
+
 const COPY={
   en:{all:'All',filter:'Categories',category:'Category',back:'Back',previous:'Previous',next:'Next',
     page:'Page',empty:'No matching choices',yes:'Yes',no:'No',proceed:'Proceed?',team:'Select team',
@@ -114,8 +116,8 @@ export function createTeamSelection(rows,{initial=[],minimum=1}={}) {
 
 // The host uses one or more CSS pixels per UI unit on narrow phones.
 const F='fill', B=46;
-const primary={color:C.gold,textColor:C.ink,size:17};
-const selectedFill=0x394343, selectedTab=0x564931, inactivePaper=0x96988e;
+const primary={color:C.red,textColor:C.cream,size:18,fontWeight:600};
+const selectedFill=0x3a5550, selectedTab=0x823827;
 const panel=(children,opts={})=>({type:'panel',width:F,height:F,children,...opts});
 const col=(children,opts={})=>panel(children,{layout:'column',gap:5,align:'stretch',...opts});
 const line=(children,opts={})=>panel(children,{layout:'row',height:B,gap:6,align:'stretch',...opts});
@@ -149,23 +151,26 @@ function rowCard(row,columns,mode,upright,solo) {
   const world=mode==='world',team=mode==='team',inventory=mode==='inventory';
   const small=columns>1,compact=upright&&small;
   const emblem=mode==='member'&&!action;
-  const caption=inventory?row.trailing||row.detail:collect(row,['detail','trailing'])||row.description;
-  const titleBudget=action?19:compact?5.6:small?8:25;
+  const skill=emblem&&row.trailing;
+  const caption=inventory?row.trailing||row.detail:skill?row.detail:collect(row,['detail','trailing'])||row.description;
+  const titleBudget=action?19:compact?5.6:small?(mode==='choice'&&!row.image?14:8):25;
   const label=text(undefined,trim(title,titleBudget),{
     fontFamily:displayFont,size:world?upright?17:15:solo?21:compact?15:small?17:18,
+    align:mode==='choice'&&small&&!caption&&!row.image?'center':'left',
     bold:true,height:caption&&!solo?22:28,color:row.disabled?C.muted:C.cream
   });
   const captionLines=mode==='member'&&upright?wrap(caption,17,3):[trim(caption,small?14:35)];
   const body=col([label,...(caption?captionLines.map(line=>text(undefined,line,{
-    color:inventory?C.gold:C.muted,size:14,height:20
+    color:inventory||row.trailing?C.gold:C.muted,size:14,height:20
   })):[])],{gap:solo?4:1,height:F,justify:'center'});
   const iconSize=row.portrait?(solo?72:50):action||emblem?27:compact?42:48;
   return panel([
     ...(action||row.image||emblem||inventory?[mark(name,iconSize)]:[]),body,
+    ...(skill?[text(undefined,row.trailing,{width:61,height:24,align:'center',color:C.gold,size:17,fontFamily:displayFont,bold:true})]:[]),
     ...(team?[text('picked-'+number,'',{semantic:false,width:22,height:26,size:20,color:C.gold})]:[])
   ],{
     name:row.name,role:'button',label:row.label||row.title,layout:'row',height:F,width:F,
-    color:C.card,padding:solo?10:world?8:5,gap:compact?5:solo?16:9,align:'center'
+    color:C.card,padding:solo?10:world?8:5,gap:compact?5:solo?16:world?14:9,align:'center'
   });
 }
 export function buildChoiceRows(rows,columns,labels,mode='choice',upright=false,itemHeight) {
@@ -206,7 +211,7 @@ export function buildChoiceDescription({
         button('page-next',labels.next,{color:C.card,size:14}));
     }
     const header=col([
-      text('choice-title',trim(heading,upright?12:30),{height:27,size:21,fontFamily:displayFont,color:C.cream,bold:true}),
+      text('choice-title',trim(heading,upright?12:30),{height:27,size:22,fontFamily:displayFont,color:C.gold,bold:true}),
       ...(detail?[text('choice-detail',trim(detail,upright?22:42),{height:19,color:C.muted,size:14})]:[])
     ],{height:B,gap:0,justify:'center'});
     const summary=line([
@@ -233,7 +238,7 @@ export function buildChoiceDescription({
       button('team-confirm',labels.confirm,primary)])]:[];
     const simple=mode==='choice'&&rowGroups.length<=2&&!paged;
     const party=team||mode==='roster',solo=party&&rows.length===1;
-    const gap=world?3:team?4:6,pad=world?6:team?8:10;
+    const gap=world?3:team?4:6,pad=world?9:team?9:11;
     const listHeight=rowGroups.reduce((sum,row)=>sum+row.height+4,-4);
     const base=2*pad+B+1+2*gap;
     // Only the collection scrolls. Leave the scene visible around short
@@ -400,10 +405,11 @@ export function createChoiceMenu(game,{
       const first=window().rows[0];
       if(replacedPortrait!==undefined&&replacedPortrait!==upright(view)||
         mode==='inventory'&&first&&view.rect(first.name).height!==itemHeight(view))replaceRows(view);
-      // A single cinnabar stroke leaves the map and item artwork in focus.
-      fitDecoration(view,'choice-shell',g=>{
-        g.beginFill(C.red).drawRect(0,16,3,28).endFill();
-      },null);
+      fitDecoration(view,'choice-shell',(g,w,h)=>{
+        fretwork(g,w,h,C.gold,{inset:4,arm:19,alpha:.77,rule:true});
+        g.beginFill(C.red).drawRect(3,19,4,26).endFill();
+      });
+      if(mode==='inventory')fitDecoration(view,'item-focus-detail',silk,null);
       finishView(view,description);
       const records=window().rows;
       prepareItems(records);
@@ -413,15 +419,29 @@ export function createChoiceMenu(game,{
         if(action||row.image||mode==='inventory')art(view,'choice-icon-'+row.rowIndex,
           actionGlyphs[action]??(row.portrait?'user-round':itemGlyphs[row.itemType]??'package'),row);
         else if(mode==='member')art(view,'choice-icon-'+row.rowIndex,row.trailing?'book-open':'shield');
-        if(mode==='team'&&Number.isFinite(row.hp)&&row.maxHp>0) {
-          const ratio=Math.min(1,Math.max(0,row.hp/row.maxHp));
-          fitDecoration(view,row.name,(g,w,h)=>{
+        fitDecoration(view,row.name,(g,w,h)=>{
+          lacquer(g,w,h,{alpha:action ? .32 : .22});
+          if(action){
+            const warn=['new','title','leave'].includes(action);
+            g.beginFill(warn?C.red:C.gold,.28).drawRect(41,9,1,h-18).endFill();
+            if(warn)lozenge(g,w-10,h/2,2.5,0xdf8262);
+          }else if(row.image||mode==='inventory'){
+            const slot=view.rect('choice-icon-'+row.rowIndex);
+            const d=Math.min(h-6,slot.width+3),x=(records.length===1&&['team','roster'].includes(mode)?10:5)+(slot.width-d)/2;
+            g.beginRadialGradientFill(x+d/2,h/2,d*.5,[
+              {offset:0,color:C.gold,alpha:row.portrait ? .5 : .19},
+              {offset:1,color:C.night,alpha:.3}
+            ]).drawCircle(x+d/2,h/2,d*.5).endFill();
+            if(row.portrait)g.lineStyle(.85,C.gold,.52).drawCircle(x+d/2,h/2,d*.5).lineStyle();
+          }
+          if((mode==='team'||mode==='roster')&&Number.isFinite(row.hp)&&row.maxHp>0) {
+            const ratio=Math.min(1,Math.max(0,row.hp/row.maxHp));
             const start=row.image?(records.length===1?98:64):8;
             const length=Math.max(0,w-start-44);
-            g.beginFill(C.night).drawRect(start,h-9,length,3).endFill();
-            if(ratio)g.beginFill(C.gold).drawRect(start,h-9,length*ratio,3).endFill();
-          });
-        }
+            g.beginFill(C.night).drawRect(start,h-7,length,3).endFill();
+            if(ratio)g.beginFill(0xdd7558).drawRect(start,h-7,length*ratio,3).endFill();
+          }
+        });
       }
       const headId=options.member?.headId;
       const image=headId!==undefined?portraitUrl(headId):undefined;
@@ -526,13 +546,13 @@ export function createChoiceMenu(game,{
         }
         if(team){
           bind['team-all']={tap:()=>{team.toggleAll();op.view.refresh();game.invalidate?.()}};
-          bind['team-confirm']={disabled:()=>!team.canConfirm,color:()=>team.canConfirm?C.gold:inactivePaper,tap:()=>{if(team.canConfirm)answer(team.values())}};
+          bind['team-confirm']={disabled:()=>!team.canConfirm,color:()=>team.canConfirm?C.red:C.disabled,tap:()=>{if(team.canConfirm)answer(team.values())}};
           bind['team-count']={text:()=>L.count+' '+team.size+' / '+rows.length};
         }
         if(mode==='inventory'){
           bind['inventory-count']={text:()=>L.itemCount(window().total)};
           bind['use-focused']={
-            disabled:()=>!chosenRow(),color:()=>chosenRow()?C.gold:inactivePaper,tap:()=>{const row=chosenRow();if(row)select(row,true)}
+            disabled:()=>!chosenRow(),color:()=>chosenRow()?C.red:C.disabled,tap:()=>{const row=chosenRow();if(row)select(row,true)}
           };
           const detailText=()=>chosenRow()?.description??'';
           bind['item-focus-meta']={text:()=>{const row=chosenRow();return row?collect(row,['detail','trailing']):''}};

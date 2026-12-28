@@ -1,8 +1,8 @@
 import {
   InstancedMesh3D, Mesh3D, computeObjectBounds3D, createBoxGeometry3D, createCustomShader3D,
-  createCylinderGeometry3D, mat4Compose, mat4Multiply, quatFromEuler,
+  mat4Compose, mat4Multiply, quatFromEuler,
 } from '@egret/engine/world3d';
-import { addBattleGround, battleCellSeed, battleGrid, battlePartBatches } from './native-battle-terrain.mjs';
+import { addBattleGround, battleCellSeed, battleGrid, battlePartBatches, ridgeRock } from './native-battle-terrain.mjs';
 import { makePracticeCourt, makeRoofStrip, courtyardTrim } from './dream-courtyard.mjs';
 import { createDrift } from './dream-drift.mjs';
 import { plantWindVertex } from './native-plant-wind.mjs';
@@ -74,8 +74,9 @@ export function addNativeOutdoorBattle(scene, spec, [stone, wood, grass, treeAss
   const grid = battleGrid(spec);
   const { width, height, groundAt, propAt } = grid;
   const snow = spec.battlefieldId === 0;
+  const gate = snow && width === 64 && height === 64 && propAt(27, 16) > 0 && propAt(24, 16) > 0;
   const groundTiles = addBattleGround(scene, grid, {
-    map: snow ? undefined : grass, baseColor: 0xfff9ee, daylight: true,
+    map: snow ? undefined : grass, baseColor: snow ? 0xffffff : 0xfff9ee, snow,
     tones: snow ? [0xe1ebf2, 0xe1ebf2] : [0x9acaac, 0xf2d6ad], repeat: 6,
     accent: (x, y) => groundAt(x, y) > 0 && !grassIds.has(groundAt(x, y)),
   }, own);
@@ -86,6 +87,9 @@ export function addNativeOutdoorBattle(scene, spec, [stone, wood, grass, treeAss
     const id = propAt(x, y);
     if (!id) continue;
     const seed = battleCellSeed(x, y);
+    // The new gate occupies this stretch of the north bank. Move only
+    // the decorative geometry behind the wall. Collision stays unchanged.
+    const ridgeZ = gate && x >= 23 && x <= 31 && y >= 15 && y <= 16 ? y - 3.1 : y;
     if (wallIds.has(id)) {
       const across = wallIds.has(propAt(x - 1, y)) || wallIds.has(propAt(x + 1, y));
       const yaw = across ? 0 : Math.PI / 2;
@@ -95,16 +99,21 @@ export function addNativeOutdoorBattle(scene, spec, [stone, wood, grass, treeAss
     } else if (treeNames.has(id)) {
       const name = treeNames.get(id);
       if (!trees.has(name)) trees.set(name, []);
-      trees.get(name).push([x, y, seed]);
+      trees.get(name).push([x, ridgeZ, seed]);
     } else if (fence(id)) {
       const yaw = fence(propAt(x - 1, y)) || fence(propAt(x + 1, y)) ? 0 : Math.PI / 2;
       const h = id <= 1511 ? 1.18 : .83;
-      fences.push([x, h * .48, y, 1.01, .20, .11, yaw]);
-      for (const offset of [-.34, 0, .34]) {
-        fences.push([x + Math.cos(yaw) * offset, h * .48, y - Math.sin(yaw) * offset, .21, h, .14, yaw]);
+      const dx = Math.cos(yaw), dz = -Math.sin(yaw);
+      for (const rail of [.28, .74]) fences.push([x, h*rail, y, 1.005, .096, .108, yaw]);
+      for (const [j, offset] of [-.34, 0, .34].entries()) {
+        const size = h * (.93 + ((seed >>> (j*3)) & 7)*.018);
+        fences.push([x + dx*offset + dz*.064, size*.5, y + dz*offset - dx*.064,
+          .125 + (seed%8)*.004, size, .085, yaw]);
       }
     } else if (id >= 1480 && id <= 1502 || snow && id >= 1775 && id <= 1797) {
-      rocks.push([x, .18, y, .65, .34, .57, seed % 24 * .26], [x + .24, .11, y - .13, .43, .19, .38, seed % 17 * .26]);
+      const rise = .34 + (seed % 15)*.032;
+      rocks.push([x, rise*.23, ridgeZ, .92, rise, .72, seed % 24 * .26],
+        [x + .26, .052, ridgeZ - .21, .52, rise*.51, .39, seed % 17 * .26]);
     }
   }
   const parts = battlePartBatches(scene, own);
@@ -129,11 +138,18 @@ export function addNativeOutdoorBattle(scene, spec, [stone, wood, grass, treeAss
     own(mesh.material);
     scene.addChild(mesh);
   }
-  parts.add(fences, box, 0xbb8754, wood);
-  if (rocks.length) {
-    const rock = own(createCylinderGeometry3D({ radiusTop: .34, radiusBottom: .56, height: 1, radialSegments: 7 }));
-    parts.add(rocks, rock, snow ? 0xdce6ec : 0x8b887c, snow ? undefined : stone);
+  const pales = parts.add(fences, box, 0xffc98f, wood);
+  if (pales) {
+    pales.material.shader = createCustomShader3D({ key: 'jianghu-weathered-rail', glsl: `
+      vec4 customFragment(vec4 c, vec3 p, vec3 n, vec2 uv) {
+        float rise = smoothstep(.03,.38,p.y);
+        float lip = smoothstep(.43,.49,abs(uv.x-.5));
+        c.rgb *= mix(vec3(.55,.65,.47), vec3(1.28,1.09,.89), rise) * (1.+lip*.41);
+        return c;
+      }` });
+    pales.material.touch();
   }
+  if (rocks.length) parts.add(rocks, own(ridgeRock(snow)), 0xffffff, undefined, true);
   const plants = addTrees(scene, treeAsset.scene, trees, own);
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const drift = createDrift(spec,snow,(x,y) => groundAt(x,y)>0 && !propAt(x,y),() => 0);

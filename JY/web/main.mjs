@@ -1,29 +1,29 @@
-import { Bitmap, Sprite, copyImageData2DPixels, createAssetRef, createAssetType, createImageData2D, createTexture, isTexture } from '@egret/engine';
+import { initialProgress, restoreJourney, sceneFor, captureJourney, storeJourney } from './journey.mjs';
+import { Bitmap, Sprite, createAssetRef, createAssetType, createTexture, isTexture } from '@egret/engine';
 import { createBrowserGamepadInput } from '@egret/engine/web/gamepad';
 import { createBrowserAudio } from '@egret/engine/web/audio';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
-import { createOpeningDialogue } from './opening-dialogue.mjs';
-import { createOpeningReading } from './opening-reading.mjs';
+import { createOpeningDialogue, openingProgress } from './opening-dialogue.mjs';
+import { createOpeningReading, createEventReading } from './opening-reading.mjs';
 import { loadOpening, openingEventId, playOpening } from './opening-event.mjs';
-import { createBattleView } from './battle-view.mjs';
 import { createBattleMenu } from './battle-menu.mjs';
 import { attachNativeBattleControls } from './jyx2/ui/native/battle-ui.mjs';
 import { createBattleResultUi } from './jyx2/ui/native/battle-result-ui.mjs';
 import { mapHudWords } from './jyx2/ui/native/map-hud.mjs';
 import { createRuntimeWords } from './jyx2/ui/native/runtime-words.mjs';
 import { createTextWorkPressure } from './jyx2/ui/native/fixed-labels.mjs';
+import { createAcoustics } from './jyx2/effects/acoustics.mjs';
 import { createDreamSound } from './dream-sound.mjs';
 import { createWavEffects } from './wav-effects.mjs';
 import { autoSlot, createSaveSlot, manualSlots } from './save-slot.mjs';
 import { describeSaveSlot } from './save-info.mjs';
-import { createClassicBattle, resolveClassicTeam } from './classic-battle.mjs';
 import { canUseGear } from './battle-progression.mjs';
 import { loadTrainer, playTrainer, trainerEventId } from './trainer-event.mjs';
 import { modifySceneEvent } from './cifa-opening.mjs';
 import { parseRecruitScript, runRecruitScript } from './cifa-recruit.mjs';
 import { parseGameScript, runGameScript } from './cifa-game.mjs';
-import { applyScenePatch, playGameEvent } from './game-events.mjs';
+import { playGameEvent } from './game-events.mjs';
 import { showWorldMenu } from './world-menu.mjs';
 import { createNativeCommandInput, attachStageTap } from './jyx2/ui/native/native-input.mjs';
 import { createInputMapping, createRawPadSample } from './jyx2/ui/native/input-mapping.mjs';
@@ -31,33 +31,20 @@ import { nativeSaveRequest, pickNativeSave, readPreferences, returnToTitle, show
 import { createWorldNavigation } from './jyx2/ui/world-navigation.mjs';
 import { createMapHud } from './jyx2/ui/native/map-hud.mjs';
 import { createExploreControls } from './jyx2/ui/native/explore-controls.mjs';
-import { containBoard, boardPoint, designPoint } from './board-viewport.mjs';
+import { battleLens, containBoard, boardPoint, designPoint } from './board-viewport.mjs';
 import { createDialogueJournal } from './jyx2/ui/dialogue-journal.mjs';
-import { findTilePath, screenToTile } from './kys-navigation.mjs';
+import { createTravelRules, facingKeys, facingOffsets, fits, moves, pictureId, screenToTile, unpackMap } from './kys-navigation.mjs';
+import { animates, bakeGround, contactDepth, loadArt, mapArtIds, mapObjects, orderWorldBuildings, worldObjects } from './map-art.mjs';
 import { createSceneAtmosphere } from './scene-atmosphere.mjs';
 import { hasJyx2Scene, homeExitTextures, loadJyx2Scene, nativeHomeSource, readNativeSceneSpec } from './jyx2/scene/home.mjs';
 import { loadActorArt } from './jyx2/actors/actor-art.mjs';
-import { nativeBattleName } from './jyx2/scene/native-battle-fields.mjs';
 
 let canvas = document.querySelector('#game');
 const bootNotice = document.querySelector('#notice');
 const touchExploration = matchMedia('(pointer: coarse)');
-const moves = new Map([
-  ['ArrowUp', [0, -1, 0]], ['KeyW', [0, -1, 0]],
-  ['ArrowRight', [1, 0, 1]], ['KeyD', [1, 0, 1]],
-  ['ArrowLeft', [-1, 0, 2]], ['KeyA', [-1, 0, 2]],
-  ['ArrowDown', [0, 1, 3]], ['KeyS', [0, 1, 3]],
-]);
-const facingOffsets = [[0, -1], [1, 0], [-1, 0], [0, 1]];
-const facingKeys = ['ArrowUp', 'ArrowRight', 'ArrowLeft', 'ArrowDown'];
-const battleControls = new Set([...moves.keys(), 'KeyM', 'KeyI', 'KeyL', 'KeyQ', 'KeyF', 'KeyB', 'KeyT', 'KeyV', 'KeyR', 'Tab']);
+const battleControls = new Set([...moves.keys(), 'KeyM', 'KeyI', 'KeyL', 'KeyQ', 'KeyF', 'KeyB', 'KeyT', 'KeyV', 'KeyR', 'Tab', 'Equal', 'Minus', 'KeyC']);
 const normalizeEnter = code => code === 'NumpadEnter' ? 'Enter' : code;
 const isConfirm = code => normalizeEnter(code) === 'Enter' || code === 'Space';
-const water = new Set([179, 180, 181, 261, 511, 662, 663, 664, 665, 674]);
-const pictureId = raw => Math.trunc(raw / 2);
-const animates = event => event && event.beginPic >= 0 && event.endPic > event.beginPic;
-const contactDepth = (x, y) => (x + y) * 1024 + x;
-const worldRadius = 34;
 const homeScene = 70;
 const recruitScene = 61;
 const heluoScene = 1;
@@ -96,10 +83,6 @@ const nativeSceneViews = new Map([
   [heluoScene, () => import('./jyx2/scene/native-heluo-view.mjs').then(module => module.createNativeHeluoView)],
   [homeScene, () => import('./jyx2/scene/native-home-view.mjs').then(module => module.createNativeHomeView)],
 ]);
-const isWorldWater = id => id === 419 || id >= 179 && id <= 181 || id >= 253 && id <= 335 || id >= 508 && id <= 511;
-const fits = (map, x, y) => x >= 0 && y >= 0 && x < map.width && y < map.height;
-const samePoint = (point, x, y) => point?.[0] === x && point?.[1] === y;
-
 async function prepareHomeView() {
   const hints = [];
   const { assetDirectory } = nativeHomeSource;
@@ -118,7 +101,7 @@ async function prepareHomeView() {
     hints.push(document.head.appendChild(link));
   }
 
-  // Warm the actual rig builder. Keep the large legacy meshes cold unless needed.
+  // Warm the shared rig builder while the room is being decoded.
   hint(new URL('./jyx2/actors/dream-cast.mjs', import.meta.url).href, 'modulepreload');
   if (supportsFetchPreload) {
     for (const url of Object.values(homeExitTextures)) hint(url, 'preload');
@@ -147,232 +130,28 @@ async function json(path) {
   return response.json();
 }
 
-function unpackMap(map) {
-  if (map.encoding !== 'i16le-base64') throw new Error('未知的地图编码');
-  const count = map.width * map.height;
-  const layers = Object.fromEntries(Object.entries(map.layers).map(([name, encoded]) => {
-    const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
-    if (bytes.byteLength !== count * 2) throw new Error(`图层长度不符：${name}`);
-    const view = new DataView(bytes.buffer);
-    return [name, Int16Array.from({ length: count }, (_, index) => view.getInt16(index * 2, true))];
-  }));
-  return { ...map, layers };
-}
-
-function mapObjects(scene, scale, project) {
-  const { earth, building, decoration, eventIndex, buildingHeight, decorationHeight } = scene.layers;
-  const ground = [];
-  const objects = [];
-  for (let y = 0; y < scene.height; y++) {
-    for (let x = 0; x < scene.width; x++) {
-      const index = x + y * scene.width;
-      const [px, py] = project(x, y);
-      const depth = contactDepth(x, y);
-      function add(list, raw, height, rank, event) {
-        const id = pictureId(raw);
-        if (id > 0) list.push({ id, event, x, y, px, py: py - height * scale, depth, rank });
-      }
-      const elevation = buildingHeight[index];
-      // The original scene caches low ground separately. Raised ground is drawn in the depth pass.
-      add(elevation <= 2 ? ground : objects, earth[index], 0, 0);
-      add(objects, building[index], elevation, 1);
-      const event = scene.events[eventIndex[index]];
-      add(objects, event?.currentPic ?? 0, elevation, 3, event);
-      add(objects, decoration[index], decorationHeight[index], 4);
-    }
-  }
-  ground.sort((a, b) => a.depth - b.depth);
-  objects.sort((a, b) => a.depth - b.depth || a.rank - b.rank);
-  return { ground, objects };
-}
-
-function mapArtIds(map) {
-  return [...map.ground, ...map.objects].flatMap(({ id, event }) => {
-    if (!animates(event)) return [id];
-    const first = pictureId(event.beginPic), last = pictureId(event.endPic);
-    return [id, ...Array.from({ length: last - first + 1 }, (_, index) => first + index)];
-  });
-}
-
-function worldObjects(scene, center, project, available) {
-  const ground = [];
-  const objects = [];
-  for (let y = Math.max(0, center.y - worldRadius); y <= Math.min(scene.height - 1, center.y + worldRadius); y++) {
-    for (let x = Math.max(0, center.x - worldRadius); x <= Math.min(scene.width - 1, center.x + worldRadius); x++) {
-      const index = x + y * scene.width;
-      const [px, py] = project(x, y);
-      const depth = contactDepth(x, y);
-      const land = pictureId(scene.layers.earth[index]);
-      const surface = pictureId(scene.layers.surface[index]);
-      const building = pictureId(scene.layers.building[index]);
-      if (land > 0 && available.has(land)) ground.push({ id: land, px, py, depth, rank: 0 });
-      if (surface > 0 && available.has(surface)) ground.push({ id: surface, px, py, depth, rank: 1 });
-      if (building > 0 && available.has(building)) objects.push({ id: building, px, py, x, y, depth, rank: 1 });
-    }
-  }
-  ground.sort((a, b) => a.depth - b.depth || a.rank - b.rank);
-  return { ground, objects };
-}
-
-function orderWorldBuildings(map, textures, scale) {
-  // MainScene offsets building depth by its width and projected foot position.
-  for (const item of map.objects) {
-    const { region, dy } = textures.get(item.id);
-    const widthInTiles = Math.trunc((region.width + 36 * scale - 1) / (36 * scale));
-    const heightOffset = Math.trunc((dy - region.height + 1) / Math.trunc(9 * scale / 2));
-    item.depth = contactDepth(item.x, item.y) - (widthInTiles + heightOffset) * 1024;
-  }
-  map.objects.sort((a, b) => a.depth - b.depth);
-  return map;
-}
-
-async function loadArt(group, ids, red = false, atlasSize = 1024) {
-  const records = [];
-  try {
-    for (let start = 0; start < ids.length; start += 12) {
-      const batch = await Promise.allSettled(ids.slice(start, start + 12).map(async id => {
-        const response = await fetch(`/art/${group}/${id}.png`);
-        if (!response.ok) throw new Error(`贴图 ${group}/${id} 读取失败（${response.status}）`);
-        return {
-          id,
-          dx: Number(response.headers.get('X-Kys-Anchor-X')),
-          dy: Number(response.headers.get('X-Kys-Anchor-Y')),
-          bitmap: await createImageBitmap(await response.blob()),
-        };
-      }));
-      for (const result of batch) if (result.status === 'fulfilled') records.push(result.value);
-      const failure = batch.find(result => result.status === 'rejected');
-      if (failure) throw failure.reason;
-    }
-    return makeAtlas(records, red, atlasSize);
-  } finally {
-    for (const record of records) record.bitmap.close();
-  }
-}
-
-function makeAtlas(records, red, size) {
-  const textures = new Map();
-  let rows = [];
-  let x = 0, y = 0, rowHeight = 0;
-  function writePage(entries, width, height) {
-    const page = document.createElement('canvas');
-    page.width = width;
-    page.height = height;
-    const context = page.getContext('2d', { willReadFrequently: true });
-    for (const { record, region } of entries) context.drawImage(record.bitmap, region.x, region.y);
-    const rgba = context.getImageData(0, 0, page.width, page.height);
-    if (red) for (let index = 0; index < rgba.data.length; index += 4) {
-      rgba.data[index + 1] = 0;
-      rgba.data[index + 2] = 0;
-    }
-    const image = createImageData2D({ width: page.width, height: page.height, pixels: new Uint8Array(rgba.data) });
-    for (const { record, region } of entries) textures.set(record.id, { dx: record.dx, dy: record.dy, image, region });
-  }
-  function flush() {
-    if (!rows.length) return;
-    writePage(rows, size, y + rowHeight);
-    rows = [];
-    x = 0;
-    y = 0;
-    rowHeight = 0;
-  }
-  for (const record of records.sort((a, b) => b.bitmap.height - a.bitmap.height)) {
-    const { width, height } = record.bitmap;
-    if (width > size || height > size) {
-      writePage([{ record, region: { x: 0, y: 0, width, height } }], width, height);
-      continue;
-    }
-    if (x + width > size) {
-      y += rowHeight;
-      rowHeight = 0;
-      x = 0;
-    }
-    if (y + height > size) flush();
-    rows.push({ record, region: { x, y, width, height } });
-    x += width;
-    rowHeight = Math.max(rowHeight, height);
-  }
-  flush();
-  return textures;
-}
-
-function bakeGround(items, textures, nextId) {
-  // Native SubScene composites low ground below the depth pass. Clip that same
-  // painter order into disjoint pages so a busy inn fits the shared-frame view budget.
-  const size = 256;
-  const sources = new Map();
-  const pages = new Map();
-  for (const item of items) {
-    const texture = textures.get(item.id);
-    if (!texture) continue;
-    const { image, region, dx, dy } = texture;
-    let source = sources.get(image);
-    if (!source) {
-      source = document.createElement('canvas');
-      source.width = image.width;
-      source.height = image.height;
-      const pixels = new Uint8ClampedArray(copyImageData2DPixels(image).buffer);
-      source.getContext('2d').putImageData(new ImageData(pixels, image.width, image.height), 0, 0);
-      sources.set(image, source);
-    }
-    const left = Math.round(item.px - dx);
-    const top = Math.round(item.py - dy);
-    for (let y = Math.floor(top / size) * size; y < top + region.height; y += size) {
-      for (let x = Math.floor(left / size) * size; x < left + region.width; x += size) {
-        const key = `${x},${y}`;
-        let page = pages.get(key);
-        if (!page) {
-          const canvas = document.createElement('canvas');
-          canvas.width = canvas.height = size;
-          page = { x, y, context: canvas.getContext('2d', { willReadFrequently: true }) };
-          pages.set(key, page);
-        }
-        page.context.drawImage(source, region.x, region.y, region.width, region.height,
-          left - x, top - y, region.width, region.height);
-      }
-    }
-  }
-  return Array.from(pages.values(), ({ x, y, context }) => {
-    const id = nextId();
-    const pixels = new Uint8Array(context.getImageData(0, 0, size, size).data.buffer);
-    const image = createImageData2D({ width: size, height: size, pixels });
-    textures.set(id, { image, region: { x: 0, y: 0, width: size, height: size }, dx: 0, dy: 0 });
-    return { id, px: x, py: y };
-  });
-}
-
 function describeError(error) {
   const messages = [];
   for (let cause = error; cause instanceof Error && messages.length < 4; cause = cause.cause) messages.push(cause.message);
   return messages.join(' / ') || String(error);
 }
 
-function initialProgress(initial) {
-  return {
-    location: { id: initial.sceneId, x: initial.x, y: initial.y, facing: initial.base?.facing ?? 1 },
-    mainX: initial.base.mainX,
-    mainY: initial.base.mainY,
-    inventory: Object.entries(initial.inventory).map(([id, count]) => [Number(id), count]),
-    roleState: [],
-    party: initial.base.party.filter(id => id >= 0),
-    scenePatches: [],
-    openingDone: false,
-    openingEvents: [],
-  };
-}
-
 const portraitSet=style=>({classic:'head',enhanced:'portrait',jyx2:'jyx2-portrait'})[style];
 let sound;
 
 async function start() {
+  window.addEventListener('pagehide', () => navigator.serviceWorker?.controller?.postMessage({ type: 'cancel-prefetch' }));
   const settings = new URLSearchParams(window.location.search);
   const preferences = readPreferences();
+  const requestedLanguage = settings.get('lang');
+  if (requestedLanguage === 'zh' || requestedLanguage === 'en') preferences.language = requestedLanguage;
   const initial = await json('/api/start');
   const previewName = settings.get('preview');
   const baseline = initialProgress(initial);
   const preview = previewName === 'home' && baseline.location.id === homeScene
     ? baseline.location : previewLocations.get(previewName);
-  let autoSave = createSaveSlot(preview ? `${initial.saveIdentity}:${previewName}-preview` : initial.saveIdentity);
+  const slotIdentity = preview ? `${initial.saveIdentity}:${previewName}-preview` : initial.saveIdentity;
+  let autoSave = createSaveSlot(slotIdentity);
   let save, saveError;
   try { save = await autoSave.read(); }
   catch (error) {
@@ -391,7 +170,9 @@ async function start() {
   });
   if (preview) baseline.location = { ...preview };
   const title = !preview && (saveError || settings.get('title') === '1' || !save);
-  sound = createDreamSound({ enabled: () => preferences.sound, title });
+  const enabled = () => preferences.sound;
+  const acoustics = createAcoustics({ enabled, output: options => createBrowserAudio({ ...options, context: sound.context() }) });
+  sound = createDreamSound({ enabled, title, acoustics });
   if (title) {
     save = await showTitle({ initial, baseline, autoSave, save, saveError, preferences, search: settings, loadCatalog,
       loadPortrait:async style=>(await loadArt(portraitSet(style),[0],false,512)).get(0) });
@@ -415,15 +196,7 @@ async function start() {
   }
   try {
     const catalog = await loadCatalog();
-    const game = {
-      initial, baseline, autoSave, save, catalog, visualStyle, sound: preferences.sound, language: preferences.language,
-      programs: new Map(), sceneStates: new Map(), openingDone: save?.openingDone ?? false,
-      mainX: save?.mainX ?? initial.base.mainX, mainY: save?.mainY ?? initial.base.mainY,
-      inventory: new Map(save?.inventory ?? baseline.inventory),
-      roleState: save?.roleState ?? [],
-      party: save?.party ?? baseline.party,
-      scenePatches: new Map(save?.scenePatches ?? []),
-    };
+    const game = restoreJourney({ initial, baseline, slotIdentity, autoSave, save, catalog, visualStyle, preferences });
     catalog.eventIds = new Set(catalog.eventIds);
     catalog.headIds = new Set(catalog.headIds);
     catalog.leaveEvents = new Map(catalog.leaveEvents);
@@ -435,16 +208,6 @@ async function start() {
     // An original-data failure can stop startup before the 3D view takes ownership.
     void preparedHome?.then(home => home.dispose(), () => {});
   }
-}
-
-async function sceneFor(game, id) {
-  if (!game.sceneStates.has(id)) {
-    const scene = unpackMap(await json(`/api/scene/${id}`));
-    if (id === game.initial.sceneId) game.save?.openingEvents.forEach((event, index) => Object.assign(scene.events[index], event));
-    applyScenePatch(scene, game.scenePatches.get(id));
-    game.sceneStates.set(id, scene);
-  }
-  return game.sceneStates.get(id);
 }
 
 function showSave(game, phase) {
@@ -470,7 +233,7 @@ async function openMap(game, destination, takePreparedHome) {
   bootNotice.textContent = tr('loading.data');
   const sceneRequest = isWorld
     ? game.world ?? json('/api/world').then(unpackMap)
-    : sceneFor(game, destination.id);
+    : sceneFor(json, game, destination.id);
   const availableRequest = isWorld
     ? game.worldArt ?? json('/api/art/mmap').then(ids => new Set(ids))
     : game.submapArt ?? json('/api/art/smap').then(ids => new Set(ids));
@@ -666,6 +429,10 @@ async function openMap(game, destination, takePreparedHome) {
   const overlayBoard = nativeHost.ui.addChild(scope.use(new Sprite()));
   for (const board of [worldBoard,overlayBoard]) board.clipRect={x:0,y:0,width,height};
   boardMask.visible=false;
+  let battleArena;
+  // Session preference is shared by subsequent encounters, never written to a save.
+  const lensOptions = { zoom: 1, animate: true };
+  const stillBattle = matchMedia('(prefers-reduced-motion: reduce)');
   let boardRect=containBoard(nativeHost.game.screen,width,height);
   function boardToStage(x,y) {
     const point=boardPoint(boardRect,x,y);
@@ -678,8 +445,14 @@ async function openMap(game, destination, takePreparedHome) {
   function layoutBoard() {
     const screen=nativeHost.game.screen;
     stageInput.hitArea={x:screen.x,y:screen.y,width:screen.width,height:screen.height};
-    boardRect=containBoard(screen,width,height);
+    boardRect=battleArena?battleLens(screen,width,height):containBoard(screen,width,height);
+    const clip=boardRect.clip ?? {x:0,y:0,width,height};
+    battleArena?.frame(clip);
+    // A resize clears the arena surface even when the simulation is frozen
+    // at its final frame. Redraw once without advancing the combat clock.
+    if (battle) battle.drawnFrame = undefined;
     for (const board of [worldBoard,overlayBoard]) {
+      board.clipRect=clip;
       board.x=boardRect.x; board.y=boardRect.y;
       board.scaleX=board.scaleY=boardRect.scale;
     }
@@ -692,7 +465,7 @@ async function openMap(game, destination, takePreparedHome) {
     if(left>0)g.drawRect(screen.x,boardRect.y,left,boardRect.height)
       .drawRect(boardRect.x+boardRect.width,boardRect.y,left,boardRect.height);
     g.endFill();
-    const origin=boardToStage(0,0), corner=boardToStage(width,height);
+    const origin=boardToStage(clip.x,clip.y), corner=boardToStage(clip.x+clip.width,clip.y+clip.height);
     const out=canvas.getBoundingClientRect(), outer=holder.getBoundingClientRect(), frame=nativeHost.frame;
     if (frame.width>0 && frame.height>0 && out.width>0 && out.height>0) {
       const cssX=out.width/frame.width, cssY=out.height/frame.height;
@@ -745,6 +518,7 @@ async function openMap(game, destination, takePreparedHome) {
   function closeMusic() {
     if (musicClosed) return;
     musicClosed = true;
+    sound.acoustics.enter(undefined);
     music.stop();
   }
   scope.use({ dispose: closeMusic });
@@ -777,14 +551,13 @@ async function openMap(game, destination, takePreparedHome) {
   const journal = createDialogueJournal(game.dialoguePages ??= [], {
     game: nativeHost.game, language: () => game.language,
     signal: listeners.signal,
-    restoreFocus: () => canvas.focus({ preventScroll: true }),
+    restoreFocus() { canvas.focus({ preventScroll: true }); dialogue.focusContinue(); },
   });
-  const openingReading = opening && createOpeningReading(initial.saveIdentity);
-  let openingCommand;
-  let exitGuideTimer;
-  let exitGuideVisible=false;
+  const openingReading = opening && createOpeningReading(game.slotIdentity);
+  let openingCommand, eventReading;
+  let exitGuideVisible=game.openingDone && destination.id === homeScene;
   let explore;
-  const openingExit = opening && scene.exits?.[0];
+  const openingExit = destination.id === homeScene && scene.exits?.[0];
   const worldNavigation = isWorld && createWorldNavigation(nativeHost.game, {
     language: () => game.language,
     signal: listeners.signal,
@@ -801,11 +574,13 @@ async function openMap(game, destination, takePreparedHome) {
   };
   const battleHudUi = attachNativeBattleControls(nativeHost.game, canvas, {
     signal: listeners.signal, language: () => game.language,
-    layout: 'compact', claimGameplayKeys: false,
+    layout: 'compact', claimGameplayKeys: false, loadPortrait,
     getState: () => battle?.model.state,
     getModel: () => battle?.model,
     getPreview: () => battle?.preview,
     getContext: () => ({
+      cameraZoom: battleArena ? lensOptions.zoom : undefined,
+      cinematic: lensOptions.animate && !stillBattle.matches, reducedMotion: stillBattle.matches,
       prompt: canvas.dataset.battlePrompt, mode: canvas.dataset.battleCommandMode,
       invalid: canvas.dataset.battlePreview === 'invalid',
       title: sceneName.textContent,
@@ -861,6 +636,7 @@ async function openMap(game, destination, takePreparedHome) {
   }
 
   function startMapMusic() {
+    sound.acoustics.enter(destination.id, travel.sailingAt(x,y));
     if (mapMusicStarted || !Number.isInteger(mapTrack) || mapTrack < 1) return;
     mapMusicStarted = true;
     void music.play(mapTrack).catch(() => {});
@@ -883,11 +659,15 @@ async function openMap(game, destination, takePreparedHome) {
   const heroName=game.roleState.find(entry=>entry.id===0)?.name;
   if (heroName) speakerNames.set(catalog.roles[0].headId,heroName);
   speakerNames.set(114, '黑帝斯');
+  if (destination.id === 61 || destination.id === 1) {
+    speakerNames.set(105,tr('inn.keeper'));
+    speakerNames.set(106,tr('inn.waiter'));
+  }
   const dialogue = createOpeningDialogue({
     game: nativeHost.game, engine, scope, width, height, requestFrame, presentFrame,
     language: () => game.language, onJournal: () => journal.show(), canJournal: () => journal.hasEntries,
-    canSkipRead: () => Boolean(openingActive && openingReading?.known(openingCommand)),
-    onSkipRead: skipKnownOpening, onAcknowledge() { if (openingActive) canvas.dataset.opening = 'running'; },
+    canSkipRead: () => Boolean(openingActive ? openingReading?.known(openingCommand) : eventReading?.known()),
+    onSkipRead: skipKnownDialogue, onAcknowledge() { if (openingActive) canvas.dataset.opening = 'running'; },
     density: wantsMap3d ? 3 : 1,
     bottomDocked: () => Boolean(map3dView),
     loadPortrait, speakerName: head => speakerNames.get(head),
@@ -902,34 +682,9 @@ async function openMap(game, destination, takePreparedHome) {
   });
   if (opening && !game.openingDone && game.visualStyle === 'jyx2') void dialogue.prepareSkin();
 
-  const indexOf = (x, y) => x + y * scene.width;
-  const eventAt = (x, y) => scene.events?.[scene.layers.eventIndex[indexOf(x, y)]];
-  function facingEvent(field = 'event1') {
-    const [dx, dy] = facingOffsets[facing];
-    if (isWorld || !fits(scene, x + dx, y + dy)) return undefined;
-    const slot = scene.layers.eventIndex[indexOf(x + dx, y + dy)];
-    const id = scene.events[slot]?.[field];
-    if (initial.config.useScript && catalog.eventIds.has(id) && id > 0) return { id, slot };
-  }
-  const elevationAt = (x, y) => isWorld ? 0 : scene.layers.buildingHeight[indexOf(x, y)];
-  function canEnter(entry) {
-    const condition = game.scenePatches.get(entry.id)?.entranceCondition ?? entry.entranceCondition;
-    const fast = condition === 2 && game.party.some(id => (game.roleState.find(role => role.id === id)?.speed ?? catalog.roles[id].speed) >= 70);
-    return condition === 0 || fast;
-  }
-  const entranceAt = (tx, ty) => scenes.find(entry => canEnter(entry) && entry.worldEntrances.some(point => samePoint(point, tx, ty)));
-  function canWalk(tx, ty) {
-    if (!fits(scene, tx, ty)) return false;
-    const index = indexOf(tx, ty);
-    if (isWorld) {
-      const bx = scene.layers.buildx[index], by = scene.layers.buildy[index];
-      if (!fits(scene, bx, by)) return true;
-      const tile = pictureId(scene.layers.building[indexOf(bx, by)]);
-      return tile <= 0 || !available.has(tile);
-    }
-    const tile = scene.layers.building[index];
-    return !(tile > 0 && tile < 9999) && !water.has(pictureId(scene.layers.earth[index])) && !eventAt(tx, ty)?.cannotWalk;
-  }
+  const travel = createTravelRules({ scene, scenes, isWorld, game, config: initial.config, catalog, available });
+  const { indexOf, canWalk, canEnter, entranceAt, eventAt, elevationAt } = travel;
+  const facingEvent = field => travel.face(x, y, facing, field);
 
   function updateExploreControls() {
     explore?.refresh();
@@ -958,10 +713,12 @@ async function openMap(game, destination, takePreparedHome) {
   function maybePlayOpening() {
     if (!opening || openingActive || game.openingDone || eventAt(x, y)?.event3 !== openingEventId) return false;
     openingActive = true;
+    navigator.serviceWorker?.controller?.postMessage({ type: 'prefetch-world' });
     held = move = undefined;
     updateExploreControls();
     canvas.dataset.opening = 'running';
     canvas.dataset.animationFrames = '0';
+    const progress = openingProgress(opening.commands);
     const slot = scene.layers.eventIndex[indexOf(x, y)];
     const view = {
       requestFrame,
@@ -969,7 +726,7 @@ async function openMap(game, destination, takePreparedHome) {
       wave: id => effects.play('wave', id, { signal: listeners.signal }),
       async talk(options) {
         if (openingReading.shouldSkip(openingCommand)) return;
-        if (await dialogue.talk(options)) openingReading.acknowledge(openingCommand);
+        if (await dialogue.talk({ ...options, progress: progress(openingCommand) })) openingReading.acknowledge(openingCommand);
       },
       command(name, index) {
         openingCommand = index;
@@ -998,8 +755,7 @@ async function openMap(game, destination, takePreparedHome) {
       forcedPlayerPicture = undefined;
       openingPoses.clear();
       await presentFrame();
-      game.openingDone = true;
-      await commitProgress();
+      await commitProgress({ openingDone: true });
       openingActive = false;
       const events = scene.events.slice(0, 2);
       canvas.dataset.openingResults = JSON.stringify({
@@ -1011,7 +767,6 @@ async function openMap(game, destination, takePreparedHome) {
       showCell();
       if (openingExit) {
         exitGuideVisible=true;updateExploreControls();
-        exitGuideTimer = setTimeout(() => { exitGuideVisible=false;updateExploreControls(); }, 18000);
       }
     }).catch(error => {
       if (listeners.signal.aborted) return;
@@ -1022,130 +777,45 @@ async function openMap(game, destination, takePreparedHome) {
     return true;
   }
 
+  const leaveTraining = Symbol('leave before combat');
+  let drill = false;
   async function fight(id, getExp, inventory, party = game.party, roleState = game.roleState) {
-    canvas.dataset.trainer = 'loading';
-    canvas.dataset.battleId = String(id);
     notice.hidden = false;
-    notice.textContent=tr('loading.battle');
-    const spec = unpackMap(await json(`/api/battle/${id}?party=${party.join(',')}`));
-    for (const role of [...spec.roster, ...spec.enemy]) {
-      const saved = roleState.find(entry => entry.id === role.id);
-      if (saved) Object.assign(role, saved);
-    }
-    listeners.signal.throwIfAborted();
-    let soundSession = new AbortController();
-    let soundSignal = AbortSignal.any([listeners.signal, soundSession.signal]);
-    let view;
-    let arena;
-    let musicLive = false;
-    function playSound(group, id) {
-      void effects.play(group, id, { signal: soundSignal });
-    }
-    function resetSound() {
-      soundSession.abort();
-      soundSession = new AbortController();
-      soundSignal = AbortSignal.any([listeners.signal, soundSession.signal]);
-    }
+    notice.textContent = tr('loading.battle');
     try {
-      const roster = spec.party.map(roleId => spec.roster.find(role => role.id === roleId));
-      Object.assign(canvas.dataset, { trainer: 'team', teamCount: roster.length, battleMusic: game.sound ? 'loading' : 'muted',
-        battleMusicTrack: spec.music, battleMusicLevel: 0, battleCue: '', battleCueCount: 0 });
-      delete canvas.dataset.battleItemId;
-      delete canvas.dataset.battleItemCount;
-      delete canvas.dataset.battleDartHit;
-      delete canvas.dataset.battleCastRole;
-      delete canvas.dataset.battleResult;
-      notice.hidden = true;
-      hint.textContent=tr(touchExploration.matches?'battle.team.touch':'battle.team.key');
-      musicActive = musicLive = game.sound;
-      const track = music.play(spec.music);
-      void track.catch(() => {
-        if (musicLive) canvas.dataset.battleMusic = 'unavailable';
-      });
-      const selected = spec.autoTeamMate[0] >= 0 ? undefined : await menu.chooseTeam(roster, listeners.signal);
-      spec.team = resolveClassicTeam(spec, selected);
-      // Warm a bounded set of opening skills while the arena and actors load.
-      const skillIds = new Set([...spec.team, ...spec.enemy]
-        .flatMap(role => (role.learnedMagics ?? []).slice(0, 2).map(skill => skill.id)));
-      for (const id of [...skillIds].slice(0, 6)) {
-        const skill = spec.magics[id];
-        if (!skill) continue;
-        void effects.preload('wave', skill.soundId);
-        void effects.preload('hit', skill.effectId);
-      }
-      Object.assign(canvas.dataset, { trainer: 'loading', battleTeam: spec.team.map(role => role.id).join(',') });
-      notice.hidden = false;
-      notice.textContent=tr('loading.battle');
-      const makeModel = () => createClassicBattle(spec, {
-        getExp, inventory, tileWidth: 18 * scale,
-        onEvent(event) {
-          if (event.type === 'cast' || event.type === 'parry') playSound('wave', event.soundId);
-          if (event.type === 'cast') canvas.dataset.battleCastRole = String(event.role);
-          if ((event.type === 'hit' || event.type === 'guard') && event.itemId === undefined) playSound('hit', event.effectId);
-          if (['hit', 'guard', 'parry', 'defeat'].includes(event.type)) {
-            canvas.dataset.battleCue = event.type;
-            canvas.dataset.battleCueCount = String(Number(canvas.dataset.battleCueCount) + 1);
-            if (event.itemId !== undefined) canvas.dataset.battleDartHit = String(event.itemId);
-          }
-          if (event.type === 'item') {
-            canvas.dataset.battleItemId = String(event.itemId);
-            canvas.dataset.battleItemCount = String(event.count);
-          }
+      const { runEncounter } = await import('./encounter.mjs');
+      listeners.signal.throwIfAborted();
+      return await runEncounter({
+        id, getExp, inventory, party, roleState, game, canvas, notice, hint, tr, json,
+        drill, leaveTraining: trainerActive ? leaveTraining : undefined,
+        listeners, effects, music, sound, menu, touchExploration, viewSettings, width, height, scale,
+        engine, nativeHost, worldBoard, overlayBoard, textPressure,
+        onArena(next) { battleArena = next; next?.setLensOptions(lensOptions); layoutBoard(); },
+        onMusic(active) { musicActive = active; },
+        async activate(session, spec) {
+          // Keep the Egret keyboard target active while the map layers are hidden.
+          ground.visible = objects.visible = false;
+          map3dView?.setVisible(false);
+          if (atmosphere) atmosphere.light.visible = false;
+          sceneName.textContent = spec.name;
+          hint.textContent = battleHint();
+          marker.textContent=tr('battle.classic');
+          notice.hidden = true;
+          await new Promise((resolve, reject) => {
+            battle = { ...session, resolve, reject, lastTime: performance.now() };
+            canvas.dataset.battleAllies = session.model.state.roles.filter(role => role.side === 0).map(role => role.id).join(',');
+            canvas.dataset.trainer = 'battle';
+          });
+          return battle.model.state;
         },
       });
-      const model = makeModel();
-      if (game.visualStyle === 'jyx2' && viewSettings.get('battle') !== '2d') {
-        if (nativeBattleName(spec.battlefieldId)) {
-          try {
-            const { createNativeBattleArena } = await import('./jyx2/scene/native-battle-view.mjs');
-            arena = await createNativeBattleArena(canvas, spec, width, height, scale, { loadArt, json });
-            layoutBoard();
-          } catch (error) {
-            console.warn('白鷺 World3D 戰場無法載入，沿用原作戰場', error);
-          }
-        }
-      }
-      canvas.dataset.battleView = arena?.name ?? '2d';
-      canvas.dataset.battleLiveActors = arena?.actors ?? '';
-      const usedItems = new Set([...inventory.keys(), ...spec.enemy.flatMap(role => role.carriedItems.map(item => item.id))]);
-      const itemEffectIds = [0, 30, 36, ...[...usedItems].map(id => spec.items[id]).filter(item => item?.type === 4)
-        .map(item => item.hiddenWeaponEffectId)];
-      const prepared = arena?.prepareOpeningPrograms(model.state.roles,{signal:listeners.signal}).catch(error => {
-        console.warn('白鷺 World3D 戰場程式預備未完成', error);
-      });
-      view = await createBattleView({ engine, browser: nativeHost.game.browser, worldParent: worldBoard, overlayParent: overlayBoard,
-        spec, width, height, scale, loadArt, bakeGround, json, visualStyle: game.visualStyle, arena,
-        itemEffectIds, textPressure });
-      await prepared;
-      listeners.signal.throwIfAborted();
-      // Keep the Egret keyboard target active while the map layers are hidden.
-      ground.visible = objects.visible = false;
-      map3dView?.setVisible(false);
-      if (atmosphere) atmosphere.light.visible = false;
-      sceneName.textContent = spec.name;
-      hint.textContent = battleHint();
-      marker.textContent=tr('battle.classic');
-      notice.hidden = true;
-      await new Promise((resolve, reject) => {
-        battle = { model, makeModel, view, arena, resolve, reject, resetSound, lastTime: performance.now() };
-        canvas.dataset.battleAllies = model.state.roles.filter(role => role.side === 0).map(role => role.id).join(',');
-        canvas.dataset.trainer = 'battle';
-      });
-      const state = battle.model.state;
-      return { id, name: spec.name, won: state.result, settlement: state.settlement, inventoryDelta: state.inventoryDelta };
     } finally {
-      soundSession.abort();
-      menu.close();
-      musicActive = musicLive = false;
-      music.stop();
       mapMusicStarted = false;
       if (!closing) startMapMusic();
       Object.assign(canvas.dataset, { battleMusic: 'stopped', battleMusicLevel: 0 });
       battle = undefined;
       delete canvas.dataset.battleCommandMode;
       delete canvas.dataset.battlePreview;
-      view?.close();
-      arena?.dispose();
       ground.visible = objects.visible = !map3dView;
       map3dView?.setVisible(true);
       if (atmosphere) atmosphere.light.visible = !map3dView;
@@ -1161,21 +831,9 @@ async function openMap(game, destination, takePreparedHome) {
     }
   }
 
-  function captureProgress({ inventory = game.inventory, roleState = game.roleState, party = game.party,
-    scenePatches = game.scenePatches, flags = game.save?.flags, lastBattle = game.save?.lastBattle } = {}) {
-    const openingScene = game.sceneStates.get(initial.sceneId);
-    return {
-      inventory: [...inventory], roleState, party, scenePatches: [...scenePatches], lastBattle, flags,
-      nativeTemplate: game.save?.nativeTemplate,
-      location: { id: destination.id, x, y, facing }, mainX: isWorld ? x : game.mainX, mainY: isWorld ? y : game.mainY,
-      openingDone: game.openingDone, openingEvents: openingScene?.events.slice(0, 2) ?? game.save?.openingEvents ?? [],
-    };
-  }
-
+  const captureProgress = changes => captureJourney(game, { id: destination.id, x, y, facing }, changes);
   async function commitProgress(changes = {}) {
-    game.save = await game.autoSave.write(captureProgress(changes));
-    Object.assign(game, Object.fromEntries(['inventory', 'roleState', 'party', 'scenePatches']
-      .filter(key => Object.hasOwn(changes, key)).map(key => [key, changes[key]])));
+    await storeJourney(game, captureProgress(changes), changes);
     showSave(game);
   }
 
@@ -1210,6 +868,23 @@ async function openMap(game, destination, takePreparedHome) {
     let errorText;
     let saving = false, saved = false;
     try {
+      const mode = await menu.choose(tr('training.title'), [
+        { label: tr('training.drill'), detail: tr('training.safe'), value: 'practice' },
+        { label: tr('training.ranked'), detail: tr('training.risk'), value: 'ranked' },
+        { label: tr('training.leave'), detail: tr('training.go'), value: 'leave' },
+      ], listeners.signal);
+      if (mode === 'leave') {
+        queueMicrotask(goToOpeningExit);
+        return;
+      }
+      if (!mode) return;
+      if (mode === 'practice') {
+        // No story program, random reward, bag write, save or permanent role
+        // adjustment. Keep even the battle's initial inventory private.
+        drill = true;
+        await fight(48, false, new Map(game.inventory), [0], structuredClone(game.roleState));
+        return;
+      }
       const program = game.trainer ??= await loadTrainer();
       await playTrainer({ program, inventory: game.inventory, view: {
         talk(options) {
@@ -1225,13 +900,15 @@ async function openMap(game, destination, takePreparedHome) {
         },
       } });
     } catch (error) {
-      if (listeners.signal.aborted) return;
+      if (listeners.signal.aborted || error === leaveTraining) return;
       canvas.dataset.trainer = 'error';
       errorText = describeError(error);
     } finally {
+      drill = false;
       if (!closing) {
         trainerActive = false;
         showCell();
+        if (!errorText && !saved) delete canvas.dataset.trainer;
         if (errorText) {
           hint.textContent=tr(saving&&!saved?'trainer.saveFailed':'trainer.settlementFailed',{error:errorText});
         } else if (saved) {
@@ -1463,22 +1140,41 @@ async function openMap(game, destination, takePreparedHome) {
     delete canvas.dataset.blocked;
     Object.assign(canvas.dataset, { event: 'loading', eventId: id });
     const position = { x, y, facing };
+    const reading = eventReading = createEventReading(game,scene.id,slot,id);
+    function run(program,invoke) {
+      return runGameScript(program,(name,...args)=>{
+        if(name!=='talk'&&name!=='newtalk'&&name!=='oldtalk')reading.boundary();
+        return invoke(name,...args);
+      });
+    }
     let errorText;
     try {
-      const result = await playGameEvent({ program: await readEventProgram(id), run: runGameScript,
+      const result = await playGameEvent({ program: await readEventProgram(id), run,
         game, catalog, sceneId: scene.id, eventSlot: slot, usedItem, view: {
           words:tr,
           getProgram: readEventProgram,
-          getScene: sceneId => sceneFor(game, sceneId),
+          getScene: sceneId => sceneFor(json, game, sceneId),
           preview: previewScene,
           talk(text, head, style, voice) {
-            canvas.dataset.event = 'talk';
-            return dialogue.talk({ text, head, style, voice });
+            const line={text,head,style,voice};
+            return reading.read(line,()=>{
+              canvas.dataset.event = 'talk';
+              return dialogue.talk(line);
+            });
           },
           message: showMessage,
           oldTalk: id => json(`/api/talk/${id}`),
-          ask(title) {
+          ask(title,offer) {
             canvas.dataset.event = 'choice';
+            if(offer){
+              const {price,money}=offer;
+              const detail=price===0?tr('inn.recovery'):money<price?
+                tr('inn.short',{money,amount:price-money}):tr('inn.balance',{money,amount:money-price});
+              return menu.choose(price===0?tr('inn.free'):tr('inn.price',{price}),[
+                {label:tr(price===0?'inn.rest':'inn.stay'),value:true},
+                {label:tr('inn.decline'),value:false}
+              ],listeners.signal,2,{showBack:false,detail});
+            }
             return menu.askJoin(listeners.signal, title);
           },
           reward: (id, count) => showItemReward(id, count, 'event'),
@@ -1530,6 +1226,7 @@ async function openMap(game, destination, takePreparedHome) {
       ({ x, y, facing } = position);
       await previewScene(scene);
     } finally {
+      eventReading = undefined;
       if (!closing) {
         root.alpha = 1;
         cameraOverride = forcedPlayerPicture = undefined;
@@ -1558,7 +1255,7 @@ async function openMap(game, destination, takePreparedHome) {
   async function chooseSaveSlot(loading) {
     if(game.autoSave.temporary){await showMessage(tr('save.temporary'));return;}
     const entries = await Promise.all((loading ? [...manualSlots, autoSlot] : manualSlots).map(async number => {
-      const store = createSaveSlot(initial.saveIdentity, number);
+      const store = createSaveSlot(game.slotIdentity, number);
       return { number, store, save: await store.read() };
     }));
     const choices = entries.filter(entry => !loading || entry.save).map(entry => {
@@ -1575,13 +1272,25 @@ async function openMap(game, destination, takePreparedHome) {
     return menu.choose(tr(loading?'save.selectLoad':'save.selectWrite'), choices, listeners.signal, 2);
   }
 
-  async function openWorldMenu(bagOnly) {
+  async function openWorldMenu(bagOnly, nearby = false) {
     worldMenuActive = true;
     held = undefined;
     pointerWalk = undefined;
     if (worldNavigation) worldNavigation.hide();
     updateExploreControls();
     try {
+      if (nearby) {
+        const places = travel.nearby({x,y});
+        if (!places.length) {
+          worldNavigation.show('unreachable',tr('map.noneNearby'),tr('map.explore'),true);
+          return;
+        }
+        const target = await menu.choose(tr('map.nearby'), places.map(({name,steps,target}) => ({
+          label:name, detail:steps ? tr('map.steps',{n:steps}) : tr('map.atGate'), value:target
+        })),listeners.signal);
+        if (target && !closing && !listeners.signal.aborted) queueWalk(target);
+        return;
+      }
       await showWorldMenu({ menu, signal: listeners.signal, game, catalog, bagOnly, canUseGear, actions: {
         history: journal.hasEntries ? () => journal.show() : undefined,
         useQuestItem(itemId) {
@@ -1657,6 +1366,7 @@ async function openMap(game, destination, takePreparedHome) {
   }
 
   function showBattleResult(state) {
+    battle.drawnFrame = undefined;
     canvas.dataset.trainer = 'result';
     canvas.dataset.battleResult = state.result ? 'win' : 'loss';
     delete canvas.dataset.battlePrompt;
@@ -1670,10 +1380,10 @@ async function openMap(game, destination, takePreparedHome) {
       practice&&tr('result.practice',{name:game.roleState.find(r=>r.id===roleId)?.name??catalog.roles[roleId].name,skill:practice.name,times:practice.times}),
       crafting&&tr('result.craft',{name:catalog.items[crafting.itemId].name,count:crafting.count})
     ].filter(Boolean));
-    const detail=trainerActive?tr(state.result?'result.returnWin':'result.returnLoss',{place:scene.name}):'';
+    const detail=drill?tr('training.done'):trainerActive?tr(state.result?'result.returnWin':'result.returnLoss',{place:scene.name}):'';
     hint.textContent=tr('dialogue.continue');
     battleHudUi.update();
-    battleResultUi.show({ won: state.result, entries: [...experience, ...progress].filter(Boolean), detail });
+    battleResultUi.show({ won: state.result, entries: drill ? [] : [...experience, ...progress].filter(Boolean), detail });
   }
 
   function continueBattle() {
@@ -1695,8 +1405,8 @@ async function openMap(game, destination, takePreparedHome) {
     battle.drawnFrame = undefined;
   }
 
-  function needsBattleConfirmation(type, touch) {
-    return type === 'magic' || type === 'dart' || touch && type === 'move';
+  function needsBattleConfirmation(type) {
+    return type === 'magic' || type === 'dart' || type === 'move';
   }
 
   function syncBattleCursor() {
@@ -1704,6 +1414,7 @@ async function openMap(game, destination, takePreparedHome) {
     const selection = state.selection;
     if (battle.selection !== selection) {
       battle.selection = selection;
+      battle.aimPinned = false;
       const cells = selection?.cells ?? [];
       const enemies = new Set(state.roles.filter(role => role.side !== state.turn?.side && !role.dead)
         .map(role => role.x + ',' + role.y));
@@ -1712,7 +1423,7 @@ async function openMap(game, destination, takePreparedHome) {
       // A sole reachable tile cannot be selected by shifting the cursor.
       // Preview it, keeping explicit confirmation in the player's hands.
       const soleMove = selection?.type === 'move' && cells.length === 1;
-      setBattleCursor(cell, soleMove || !touchExploration.matches || !needsBattleConfirmation(selection?.type, true));
+      setBattleCursor(cell, soleMove || !touchExploration.matches || !needsBattleConfirmation(selection?.type));
       if (selection) canvas.dataset.battleCommandMode = selection.type;
       else delete canvas.dataset.battleCommandMode;
     }
@@ -1737,7 +1448,7 @@ async function openMap(game, destination, takePreparedHome) {
         distance = score;
       }
     }
-    if (best) setBattleCursor(best);
+    if (best) { battle.aimPinned = true; setBattleCursor(best); }
   }
 
   function chooseBattleCell(cell) {
@@ -1774,17 +1485,32 @@ async function openMap(game, destination, takePreparedHome) {
   function pickBattleCell(point) {
     if (menu.active || canvas.dataset.battlePrompt) return;
     const { state } = battle.model;
-    if (!state.canAct || !state.selection) return;
-    const selectable = battleCellAt(point, state.selection);
+    if (!state.canAct) return;
+    const board = pickBoard(point);
+    const enemy = board && battle.view.opponentAt(board.x, board.y, state);
+    if (!state.selection) {
+      if (!enemy || !battle.model.selectAction('magic')) return;
+      syncBattleCursor();
+      const target = state.selection.cells.find(cell => cell.x === enemy.x && cell.y === enemy.y);
+      // A sprite tap can preview a technique but never cast it or consume MP.
+      setBattleCursor(target ?? battle.cursor, Boolean(target));
+      if (!target) canvas.dataset.battlePreview = 'invalid';
+      requestFrame();
+      return;
+    }
+    const selectable = state.selection.type === 'magic' && enemy
+      ? state.selection.cells.find(cell => cell.x === enemy.x && cell.y === enemy.y)
+      : battleCellAt(point, state.selection);
     canvas.focus({ preventScroll: true });
     if (!selectable) {
       setBattleCursor(battle.cursor, false);
       canvas.dataset.battlePreview = 'invalid';
       return;
     }
+    battle.aimPinned = true;
     setBattleCursor(selectable);
-    const touch = point.source === 'touch' || touchExploration.matches;
-    if (needsBattleConfirmation(state.selection.type, touch)) return;
+    // Board taps only aim. The visible action (or Enter) commits on all devices.
+    if (needsBattleConfirmation(state.selection.type)) return;
     chooseBattleCell(selectable);
   }
 
@@ -1829,6 +1555,18 @@ async function openMap(game, destination, takePreparedHome) {
       return;
     }
     if (prompt || state.pendingResult !== null) return;
+    if (battleArena && ['Equal','Minus','KeyC'].includes(code)) {
+      if (code === 'KeyC') {
+        if (!stillBattle.matches) lensOptions.animate = !lensOptions.animate;
+      } else {
+        const increment = code === 'Equal' ? 1 : -1;
+        lensOptions.zoom = Math.max(6, Math.min(16, Math.round(lensOptions.zoom * 10) + increment)) / 10;
+      }
+      battleArena.setLensOptions(lensOptions);
+      battle.drawnFrame = undefined;
+      requestFrame();
+      return;
+    }
     if (code === 'Escape' && state.selection) model.cancelSelection();
     else if (code === 'Escape' || code === 'KeyR') {
       canvas.dataset.battlePrompt = code === 'KeyR' ? 'restart' : 'surrender';
@@ -1879,9 +1617,7 @@ async function openMap(game, destination, takePreparedHome) {
   }
 
   function enterFromWorld(entrance) {
-    game.mainX = x;
-    game.mainY = y;
-    switchTo({ id: entrance.id, x: entrance.entrance[0], y: entrance.entrance[1], facing });
+    switchTo(travel.enter(entrance, x, y, facing));
   }
 
   function cancelWorldRoute() {
@@ -1908,6 +1644,7 @@ async function openMap(game, destination, takePreparedHome) {
 
   function queueWalk(target) {
     if (!target || !fits(scene, target.x, target.y)) {
+      if (!worldNavigation) hint.textContent=tr('map.noPath');
       if (worldNavigation) {
         held = pointerWalk = undefined;
         worldNavigation.show('unreachable',tr('route.unreachable'),tr('route.select'),true);
@@ -1916,18 +1653,15 @@ async function openMap(game, destination, takePreparedHome) {
     }
     held = undefined;
     pointerWalk = undefined;
-    const npc = eventAt(target.x, target.y);
-    const canTalk = npc?.event1 > 0 && initial.config.useScript && catalog.eventIds.has(npc.event1);
-    const entrance = isWorld ? entranceAt(target.x, target.y) : undefined;
-    const goals = canTalk || entrance ? facingOffsets.map(([dx, dy]) => ({ x: target.x - dx, y: target.y - dy })) : [target];
-    const start = move ?? { x, y };
-    const path = findTilePath(start, goals, canWalk);
+    const route = travel.plan(move ?? { x, y }, target);
+    const { path, entrance } = route;
     const destination = isWorld ? { ...target, name:entrance?.name??tr('route.target') } : undefined;
     if (!path) {
       if (destination) worldNavigation.show('unreachable',destination.name,tr('route.noPath'),true);
+      else hint.textContent=tr('map.noPath');
       return;
     }
-    pointerWalk = { path, target: canTalk || entrance ? target : undefined, entrance, destination };
+    pointerWalk = { ...route, destination };
     if (destination) worldNavigation.show('walking',destination.name,tr('route.walking'),true);
     return true;
   }
@@ -1954,7 +1688,7 @@ async function openMap(game, destination, takePreparedHome) {
     pointerWalk = undefined;
     if (destination) worldNavigation.show('arrived',destination.name,tr('route.arrived'),true);
     if (!target) return;
-    const direction = facingOffsets.findIndex(([dx, dy]) => x + dx === target.x && y + dy === target.y);
+    const direction = travel.turn(x, y, target);
     if (direction < 0) return;
     facing = direction;
     requestFrame();
@@ -1967,17 +1701,12 @@ async function openMap(game, destination, takePreparedHome) {
 
   function followScenePortal() {
     if (closing || eventEnded) return;
-    if (scene.exits?.some(point => samePoint(point, x, y))) {
-      game.worldMusic = game.save?.flags?.mainMusic ?? scene.exitMusic;
-      switchTo({ id: 'world', x: game.mainX, y: game.mainY, facing });
-    } else if (scene.jumpTo >= 0 && samePoint(scene.jump, x, y)) {
-      const target = scenes.find(entry => entry.id === scene.jumpTo);
-      const [tx, ty] = scene.worldEntrances[0][0] !== 0 ? target.entrance : target.jumpReturn;
-      switchTo({ id: target.id, x: tx, y: ty, facing });
-    }
+    const next = travel.portal(x, y, facing);
+    if (next) switchTo(next);
   }
 
   function afterStep() {
+    sound.acoustics.step(destination.id, travel.sailingAt(x,y), facing);
     showCell();
     if (isWorld) {
       const entrance = entranceAt(x, y);
@@ -1989,10 +1718,10 @@ async function openMap(game, destination, takePreparedHome) {
       return;
     }
     if (maybePlayOpening()) return;
-    const stepId = eventAt(x, y)?.event3;
-    if (initial.config.useScript && stepId > 0 && catalog.eventIds.has(stepId)) {
+    const trigger = travel.triggerAt(x, y);
+    if (trigger) {
       // The original finishes the step event before checking the player's current tile for an exit.
-      void dispatchEvent({ id: stepId, slot: scene.layers.eventIndex[indexOf(x, y)] })
+      void dispatchEvent(trigger)
         .then(completed => { if (completed) followScenePortal(); }).catch(fail);
       return;
     }
@@ -2001,12 +1730,11 @@ async function openMap(game, destination, takePreparedHome) {
 
   function tryMove(code, now) {
     if (move) return;
-    const [dx, dy, direction] = moves.get(code);
-    const tx = x + dx, ty = y + dy;
+    const direction = moves.get(code)[2];
+    const { x: tx, y: ty, blocked, entrance } = travel.step(x, y, direction);
     facing = direction;
     dirty = true;
-    if (!canWalk(tx, ty)) {
-      const entrance = isWorld && entranceAt(tx, ty);
+    if (blocked) {
       if (entrance) {
         enterFromWorld(entrance);
         return;
@@ -2155,7 +1883,7 @@ async function openMap(game, destination, takePreparedHome) {
     if (closing) return;
     const tx = move ? x + (move.x - x) * progress : x;
     const ty = move ? y + (move.y - y) * progress : y;
-    const sailing = isWorld && isWorldWater(pictureId(scene.layers.earth[indexOf(x, y)]));
+    const sailing = travel.sailingAt(x, y);
     const walking = Boolean(move) || now - lastWalk < 100;
     if (map3dView) {
       try {
@@ -2261,7 +1989,6 @@ async function openMap(game, destination, takePreparedHome) {
   function close() {
     if (closing) return closeTask ?? Promise.resolve();
     closing = true;
-    clearTimeout(exitGuideTimer);
     exitGuideVisible=false;
     explore?.clearHeld('scene closed');
     listeners.abort();
@@ -2312,10 +2039,26 @@ async function openMap(game, destination, takePreparedHome) {
       }
       return;
     }
-    const interaction = !repeat && isConfirm(code) && !move ? facingEvent() : undefined;
-    if (interaction) {
+    if (!repeat && isConfirm(code) && !move) {
       consume();
-      void dispatchEvent(interaction);
+      if (isWorld) {
+        void openWorldMenu(false,true);
+        return;
+      }
+      const interaction = facingEvent();
+      if (interaction) {
+        void dispatchEvent(interaction);
+        return;
+      }
+      // A second deliberate press is required to open a chest or start an
+      // event. Never pick a side on the player's behalf between two actors.
+      const neighbours = facingOffsets.map((_,i)=>i).filter(i=>travel.face(x,y,i));
+      if (neighbours.length===1) {
+        held = pointerWalk = undefined;
+        facing = neighbours[0];
+        requestFrame();
+        hint.textContent=tr('map.turn');
+      } else hint.textContent=tr('map.face');
       return;
     }
     if (!repeat && !move && (code === 'Escape' || code === 'KeyB')) {
@@ -2373,17 +2116,22 @@ async function openMap(game, destination, takePreparedHome) {
       const reading=openingActive||trainerActive||recruitActive||eventActive;
       return {visible:!closing&&!reading&&!worldMenuActive&&!battle&&!menu.active&&!journal.open&&!dialogue.presenting,
         canMove:!reading&&!worldMenuActive&&!eventEnded,canInteract:!eventEnded,reading,
-        showExit:exitGuideVisible,showMovement:touchExploration.matches,showHistory:false,showSkipRead:false};
+        world:isWorld,showExit:exitGuideVisible,showMovement:touchExploration.matches,showHistory:false,showSkipRead:false};
     },
     onMoveDown:code=>pressGameKey(code,false),
     onMoveUp:code=>{if(held===code){held=undefined;dirty=true;}},
     onCommand:code=>pressGameKey(code,false),
-    onExit:goToOpeningExit,onHistory:()=>journal.show(),onSkipRead:skipKnownOpening
+    onExit:goToOpeningExit,onHistory:()=>journal.show(),onSkipRead:skipKnownDialogue
   });
   addEventListener('blur',()=>{explore.clearHeld('blur');nativeInput.suspend('blur');},{signal:listeners.signal});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'){explore.clearHeld('hidden');nativeInput.suspend('hidden');}},{signal:listeners.signal});
-  function skipKnownOpening() {
-    if (!openingActive || !dialogue.waiting || !openingReading?.start(openingCommand)) return;
+  function skipKnownDialogue() {
+    if (!dialogue.waiting) return;
+    if (!openingActive) {
+      if(eventReading?.skip())dialogue.skip();
+      return;
+    }
+    if (!openingReading?.start(openingCommand)) return;
     if (dialogue.skip()) canvas.dataset.opening = 'running';
   }
   function goToOpeningExit() {
@@ -2408,7 +2156,8 @@ async function openMap(game, destination, takePreparedHome) {
   },{signal:listeners.signal});
   function updateBattleHover() {
     const state=battle?.model.state;
-    if(nativeHost.game.device!=='mouse'||!state?.canAct||state.selection?.type!=='move'
+    // Keep the chosen tile fixed while the pointer travels to Confirm.
+    if(nativeHost.game.device!=='mouse'||!state?.canAct||battle.aimPinned||state.selection?.type!=='move'
       ||menu.active||canvas.dataset.battlePrompt)return;
     const point=nativeHost.game.toStage(nativeHost.game.pointer.x,nativeHost.game.pointer.y);
     if(uiOwnsStagePoint(point))return;

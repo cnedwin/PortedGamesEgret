@@ -9,12 +9,36 @@ main { position:relative; width:100%; height:100vh; height:100dvh; overflow:hidd
 #title-screen,#play-screen { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; }
 #title-screen { background:#17262b; z-index:2; }
 #title-screen.preparing { visibility:hidden; }
+/* The game canvas can move into Play's holder during scene loading. Keep
+   the same landscape behind the live status until a scene or error appears. */
 #play-screen #notice { background:radial-gradient(ellipse at 50% 35%,#284f50,#101d22 72%); }
-#game:not([data-phase="failed"]) + #notice::after { content:""; position:absolute; top:calc(50% + 30px); width:min(42vw,242px); height:3px;
-  background:linear-gradient(90deg,#9b7844,#f7da91,#87d3bd,#9b7844); background-size:200% 100%;
-  animation:ink-flow 1.4s linear infinite; }
+.viewport:not(:has(#game:is([data-phase="ready"],[data-phase="failed"]))) > #notice {
+  background:linear-gradient(90deg,#081920f2,#081920b8 42%,#08192033 80%),
+             url("./title-art/wuxia-dawn.webp") 65% center / cover;
+  padding-inline:4% 51%;
+  align-content:center;
+  gap:1.5em;
+  line-height:1.6;
+  letter-spacing:.035em;
+  text-wrap:balance;
+  font-size:clamp(16px,2.3vmin,20px);
+}
+.viewport:not(:has(#game:is([data-phase="ready"],[data-phase="failed"]))) > #notice::after {
+  content:"";
+  width:min(80%,242px);
+  height:3px;
+  background:linear-gradient(90deg,#9b7844,#f7da91,#87d3bd,#9b7844) 0 0 / 200% 100%;
+  animation:ink-flow 1.4s linear infinite;
+}
+@media (orientation:portrait) {
+  .viewport:not(:has(#game:is([data-phase="ready"],[data-phase="failed"]))) > #notice {
+    background-image:linear-gradient(#08192026,#08192055 48%,#081920e8 70%,#081920),url("./title-art/wuxia-dawn.webp");
+    padding:52vh 6% 0;
+    padding-block-start:52dvh;
+  }
+}
 @keyframes ink-flow { to {background-position:-200% 0} }
-@media (prefers-reduced-motion:reduce) { #game:not([data-phase="failed"]) + #notice::after {animation:none} }
+@media (prefers-reduced-motion:reduce) { #play-screen #notice::after { animation:none } }
 #native-title-holder { position:absolute; inset:0; }
 .viewport { position:relative; width:100%; height:100%; overflow:hidden; background:#101d22; touch-action:none; }
 canvas { display:block; touch-action:none; image-rendering:auto; outline:none; }

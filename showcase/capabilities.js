@@ -11,7 +11,7 @@ export const MATRIX = {
   "InquestScrolls": "7.5.0",
   "IroncladBlitz": "7.5.0",
   "jelly-pandas": "7.5.0",
-  "JY": "7.5.0",
+  "JY": "7.6.0",
   "LanternShadows": "7.5.0",
   "LoveElective": "7.5.0",
   "LubanBridge": "7.5.0",
@@ -254,6 +254,10 @@ export const MATRIX = {
      "game": "InquestScrolls",
      "file": "InquestScrolls/src/view/type.mjs",
      "via": "game.browser.createLabel → createCanvasTextRasterProvider"
+    },
+    {
+     "game": "JY",
+     "file": "JY/browser/warm-title.mjs"
     }
    ]
   },
@@ -1859,6 +1863,17 @@ export const MATRIX = {
    ]
   },
   {
+   "id": "@egret/engine/display",
+   "kind": "other",
+   "label": "@egret/engine/display",
+   "games": [
+    {
+     "game": "JY",
+     "file": "JY/web/jyx2/ui/native/birth-view.mjs"
+    }
+   ]
+  },
+  {
    "id": "@egret/runtime",
    "kind": "other",
    "label": "@egret/runtime",
@@ -2703,7 +2718,7 @@ export const MATRIX = {
     },
     {
      "game": "JY",
-     "file": "JY/web/jyx2/scene/native-battle-outdoor.mjs"
+     "file": "JY/web/jyx2/scene/battle-props.mjs"
     },
     {
      "game": "NineProvinces",

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createClassicBattle } from '../src/classic-battle.mjs';
 
-const { createEngine, createImageData2D, copyImageData2DPixels, isImageData2D, isTexture } = await import('@egret/engine');
+const { createEngine, createImageData2D, copyImageData2DPixels, isImageData2D, isTexture, Sprite } = await import('@egret/engine');
 const { Scene3D, RenderList3D, createOrthographicCamera3D } = await import('@egret/engine/world3d');
 const { createBattleView } = await import('../web/battle-view.mjs');
 const { createNativeBattleSprites } = await import('../web/jyx2/scene/native-battle-sprites.mjs');
@@ -283,7 +283,9 @@ test('battle view drives the actual 2D texture leases and the native sprite path
   const image = createImageData2D({ width: 1, height: 1, pixels: new Uint8Array([255, 255, 255, 255]) });
   const texture = { image, dx: 0, dy: 0, region: { x: 0, y: 0, width: 1, height: 1 } };
   const options = { engine, ...size, scale: 1, visualStyle: 'jyx2', itemEffectIds: [],
-    browser: { async createGlyphFont() { return { font: { glyphs: [{ xAdvance: 24 }] } }; } },
+    browser: { async createGlyphFont() { return { font: { glyphs: [{ xAdvance: 24 }] } }; },
+      async createAtlasLabel({ scope }) { return { display: scope.use(new Sprite()), ready: Promise.resolve() }; },
+      invalidate() {} },
     async json() { return [0, 1]; }, bakeGround() { return []; },
     async loadArt(group, keys) { return new Map(keys.map(id => [id, texture])); } };
   const { camera, scene, list } = arenaScene();
@@ -347,6 +349,17 @@ test('battle view drives the actual 2D texture leases and the native sprite path
         assert.equal(ringCount, 0);
         assert.equal(model.state.presentation.impacts.length, 1);
       } else assert.ok(engine.captureSharedFrame(size).commands.length < peak.commands.length);
+      // Retire live labels on the first result frame. Use the atlas fallback
+      // for this fixture so it needs no browser glyph rasterization.
+      const presentation = { ...model.state.presentation, texts: [{ key: 'final', x: 7, y: 4, text: 'HP -40' }] };
+      for (const result of [false, true]) {
+        view.draw({ ...model.state, presentation });
+        await Promise.resolve();
+        assert.equal(view.getNumberLabelStats().atlas, 1);
+        view.draw({ ...model.state, presentation, result });
+        assert.equal(view.getNumberLabelStats().atlas, 0);
+        assert.equal(presentation.texts.length, 1);
+      }
     } finally {
       view.close();
       sprites?.dispose();

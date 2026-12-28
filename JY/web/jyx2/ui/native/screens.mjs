@@ -95,7 +95,7 @@ function dialog(words,heading,build,foot,builtOptions={}) {
   const t=k=>words.text(k);
   const compact=heading==='settings.heading'||heading==='confirm.heading';
   return variant(t(heading),p=>column([
-    row([label('dialog-heading',t(heading),40,{width:'55%',size:p.tablet?28:24,
+    row([label('dialog-heading',t(heading),40,{width:'55%',size:p.tablet?28:24,x:6,
       fontFamily:displayFont,bold:true,color:C.cream,align:'left'}),ornament(1)],{height:40,align:'center',gap:10}),
     build(p),
     row(foot(p),{height:b})

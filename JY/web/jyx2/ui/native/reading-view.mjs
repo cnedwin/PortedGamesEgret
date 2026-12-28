@@ -1,6 +1,7 @@
 // Native reading controls shared by live messages and review lists. The caller
 // supplies every word and portrait; this module owns only presentation.
 import { Bitmap, Sprite } from '@egret/engine';
+import {silk,lozenge,lacquer,cloud} from './inkwork.mjs';
 import { palette as C, skin, displayFont, finishView, fitDecoration, drawIcon } from './theme.mjs';
 
 export const readingLabels = language => (language === 'en' ? {
@@ -27,6 +28,42 @@ export function readingDescription(heading, build, options = {}) {
     tablet:{portrait:false,tablet:true}, tabletPortrait:{portrait:true,tablet:true}};
   return {label:heading,area:'safe',skin:options.modal?{...skin,dim:.83}:skin,...options,
     ...Object.fromEntries(Object.entries(profiles).map(([name,profile])=>[name,build(profile)]))};
+}
+
+// The old script uses U+FF0E for both stops and runs of dots. Egret treats
+// that character as a normal wide glyph, so a pause can straddle two lines.
+// Use measured soft wraps only. The original text stays in the semantic
+// label and the journal, and a resize always starts from that same source.
+function readingBreaks(text,metrics,tailOnly=false) {
+  const lines=metrics?.lines;
+  if(!lines || lines.length<2)return text;
+  for(let i=tailOnly?lines.length-1:1;i<lines.length;i++){
+    const prev=lines[i-1],line=lines[i];
+    if(prev.end!==line.start)continue; // authored newline
+    const splitDots=text[line.start]==='．';
+    const shortTail=i===lines.length-1 && line.width<metrics.width*.25;
+    if(tailOnly && !shortTail)continue;
+    if(!splitDots && !shortTail)continue;
+    const before=text.slice(prev.start,prev.end);
+    const stops=Array.from(before.matchAll(/[，。！？；：、]+[」』）”’]*/gu));
+    // Move a complete clause to a short last line. Pick the earliest
+    // natural pause that leaves at least half of the previous line filled.
+    const stop=shortTail
+      ? stops.find(m=>m.index+m[0].length>=before.length*.5)
+      : stops.at(-1);
+    let cut=stop && stop.index+stop[0].length;
+    if(!cut || cut===before.length || cut<before.length*.5){
+      if(!splitDots)continue;
+      // Carry the last word with the pause even without a nearby comma.
+      cut=before.search(/\p{Script=Han}{1,2}．*$/u);
+      if(cut<=0)continue;
+    }
+    // The rest will wrap differently after this change. Reusing further
+    // break positions from the old layout can create a one-glyph line.
+    const at=prev.start+cut;
+    return text.slice(0,at)+'\n'+text.slice(at);
+  }
+  return text;
 }
 
 // Each replacement installs only measured native paragraph displays, and every
@@ -59,8 +96,26 @@ export function createReadingRows({game,scope,body='reading-body',rows,language=
     const job=(async()=>{
       const visuals=await Promise.all(source.map(async entry=>{
         const paragraph=await game.browser.createParagraphLabel({scope:child,text:entry.body,width,
-          fontFamily:displayFont,fontSize:size,lineHeight:leading,locale:language()==='en'?'en':'zh-TW',color:ink});
+          fontFamilies:displayFont.split(', '),fontSize:size,lineHeight:leading,
+          // Leave ink around full-width punctuation when a CJK fallback has
+          // a narrower measured edge. The native shadow also lifts pale text.
+          shadow:{color:journal?0x96703c:0x100b05,alpha:journal ? .12 : .64,offsetX:1,offsetY:1,blur:3},
+          locale:language()==='en'?'en':'zh-TW',color:ink});
         await paragraph.ready;
+        if(journal || body==='dialogue-body'){
+          // One break can push a lone stop onto the last line. Only
+          // reconsider that tail, and only with the newly measured lines.
+          let text=entry.body;
+          for(let pass=0;pass<2 && alive();pass++){
+            const measured=paragraph.metrics;
+            const next=readingBreaks(text,measured,pass===1);
+            if(next===text)break;
+            text=next;
+            paragraph.set({text});
+            await paragraph.ready;
+            if(paragraph.metrics===measured)break;
+          }
+        }
         return {entry,paragraph};
       }));
       if(!alive()){child.dispose();scopes.delete(child);return false;}
@@ -116,19 +171,17 @@ export function createReadingRows({game,scope,body='reading-body',rows,language=
 // Static vector art belongs to the native view. Use a child sprite, because
 // replacing a scroll collection repaints the graphics of the host panels.
 const stop=(offset,color,alpha=1)=>({offset,color,alpha});
-function drawPaper(g,w,h){
-  g.beginLinearGradientFill(0,0,w,h,[
-    stop(0,0xe5dcca,.99),stop(.55,0xfff7e8,.99),stop(1,0xece4d3,.99)
-  ]).drawRoundRect(0,0,w,h,10).endFill();
-}
-const shade=0x090d12;
+const shade=0x0a1214;
 function drawBand(g,w,h){
-  // Fade through the scene into a quiet subtitle field. Draw beyond the
-  // safe area so a cutout or home indicator never leaves a bright edge.
-  const lift=Math.min(62,h*.42);
-  g.beginLinearGradientFill(0,-lift,0,h,[
-    stop(0,shade,0),stop(.27,shade,.53),stop(.51,shade,.8),stop(1,shade,.93)
-  ]).drawRect(-100,-lift,w+200,h+lift+80).endFill();
+  // Leave most of the scene open above the words. Gold thread delineates
+  // the reading area against a busy roof or a bright tiled floor.
+  g.beginLinearGradientFill(0,-24,0,h,[
+    stop(0,shade,0),stop(.18,0x19292a,.87),stop(.36,shade,.90),stop(1,shade,.97)
+  ]).drawRect(-100,-24,w+200,h+104).endFill();
+  g.beginLinearGradientFill(0,0,w,0,[
+    stop(0,C.gold,.12),stop(.18,C.gold,.88),stop(.83,C.gold,.4),stop(1,C.gold,.1)
+  ]).drawRect(0,1,w,1).endFill();
+  lozenge(g,w*.18,1,3.5,C.gold);
 }
 function tools(view){
   fitDecoration(view,'dialogue-tools',(g,w,h)=>{
@@ -137,9 +190,16 @@ function tools(view){
     ],h*1.4).drawEllipse(-w*.1,-h*1.4,w*1.48,h*2.8).endFill();
   });
   for(const [name,icon] of [['dialogue-history','history'],['dialogue-skip-read','skip-forward']]){
-    fitDecoration(view,name,(g,w,h)=>drawIcon(g,icon,18,h/2,19,0xf1d9ac,1.7));
+    fitDecoration(view,name,(g,w,h)=>{
+      g.beginFill(shade,.68).drawRoundRect(0,6,w,h-12,5).endFill();
+      g.lineStyle(1,C.gold,.4).drawRoundRect(1,7,w-2,h-14,5).lineStyle();
+      drawIcon(g,icon,18,h/2,19,0xf1d9ac,1.7);
+    });
   }
-  fitDecoration(view,'dialogue-continue',(g,w)=>{
+  fitDecoration(view,'dialogue-continue',(g,w,h)=>{
+    g.beginLinearGradientFill(0,0,0,h,[stop(0,0xa64428,.92),stop(1,0x672115,.94)])
+     .drawRect(0,0,w,h).endFill();
+    lacquer(g,w,h,{alpha:.76});
     const x=w*.5;
     for(const [y,a] of [[12,.46],[18,.96]]){
       g.beginFill(0xf1d9ac,a).moveTo(x-10,y-2).lineTo(x,y+3).lineTo(x+10,y-2)
@@ -155,16 +215,16 @@ export function finishReadingView(view,description,background,reflow){
   let first=true;
   fitDecoration(view,background,(g,width,height)=>{
     g.smoothing=1;
-    if(journal)drawPaper(g,width,height);else drawBand(g,width,height);
+    if(journal)silk(g,width,height);else drawBand(g,width,height);
     if(!first)reflow();
     first=false;
   },null);
   if(!journal)tools(view);
+  else fitDecoration(view,'journal-back',(g,w,h)=>lacquer(g,w,h,{edge:C.redDim,light:true,alpha:.68}));
   finishView(view,description);
 }
 
-// Borrow only the portrait texture. The soft falloff avoids a second frame
-// around the face and keeps transparent sprite edges off the scene artwork.
+// Keep story portraits and shown items on the same moonlit ground.
 export function placeReadingArt(view,name,lease){
   if(!lease)return;
   const holder=view.get(name);
@@ -173,9 +233,12 @@ export function placeReadingArt(view,name,lease){
   const halo=holder.addChild(new Sprite());
   const cx=rect.width/2,cy=rect.height/2;
   halo.touchEnabled=halo.touchChildren=false;
-  halo.graphics.beginRadialGradientFill(cx,cy,size*.62,[
-    stop(0,0xd3b37f,.4),stop(1,0xd3b37f,0)
-  ]).drawCircle(cx,cy,size*.62).endFill();
+  halo.graphics.beginRadialGradientFill(cx,cy,size*.49,[
+    stop(0,0xe2b577,.84),stop(1,0x805735,.49)
+  ]).drawCircle(cx,cy,size*.47).endFill()
+    .lineStyle(1,C.gold,.63).drawCircle(cx,cy,size*.49).lineStyle();
+  cloud(halo.graphics,0,cy*.8,.5,C.gold,.8);
+  halo.graphics.beginFill(C.gold,.7).drawRect(1,rect.height-1,rect.width-2,1).endFill();
   const picture=new Bitmap(lease);
   const scale=size/Math.max(picture.naturalWidth,picture.naturalHeight);
   picture.scaleX=picture.scaleY=scale;

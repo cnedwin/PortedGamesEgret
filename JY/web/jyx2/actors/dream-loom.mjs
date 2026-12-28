@@ -1,5 +1,5 @@
-import { Attribute3D, Bone3D, Object3D, Skeleton3D, Mesh3D, createGeometry3D,
-  createStandardMaterial3D } from '@egret/engine/world3d';
+import { Attribute3D, Bone3D, Object3D, Skeleton3D, Mesh3D, createGeometry3D } from '@egret/engine/world3d';
+import { surfaceMaterial, releaseSurface } from './dream-surfaces.mjs';
 
 export const turn = 2 * Math.PI;
 export const sides = [-1, 1];
@@ -29,10 +29,16 @@ export function curve(points,t) {
 
 // All tailoring and joint landmarks are in centimetres, in the same bind space.
 // Only the output vertices, joints and translation tracks are converted to metres.
-export function loom(name,scale) {
+export function loom(name,scale,reserve=false) {
   const scene = new Object3D(), bones = [], anchors = {}, index = {};
   scene.name = name;
-  const positions = [], colors = [], indices = [], weights = [], joints = [];
+  const positions = [], colors = [], uvs = [], weights = [], joints = [];
+  const panels = new Map();
+  // Unorm16 keeps subtle dark gradients. Store joint influences in an exact
+  // partition of 255 so decoded weights always sum to one on both backends.
+  const pigment = value => Math.round(clamp(value)*65535);
+  let partition = reserve ? 'reserve' : 'cloth';
+  function surface(name) { partition = name; }
   function joint(name,parent,x,y,z) {
     const bone = new Bone3D(), [px,py,pz] = anchors[parent] ?? [0,0,0];
     bone.name = name;
@@ -46,20 +52,26 @@ export function loom(name,scale) {
   // Sample each surface once. Weld the circumferential seam, but retain separate
   // normals where the cloth turns back at a hem, embroidery or a raised ridge.
   function grid(cols,rows,sample,wrap=true,flip=false) {
+    if (!panels.has(partition)) panels.set(partition, []);
+    const indices = panels.get(partition);
     const width = wrap ? cols : cols+1;
     for (let j=0; j<=rows; j++) {
       const start = positions.length/3;
       for (let i=0; i<width; i++) {
         const [[x,y,z],color,skin,light=1] = sample(i/cols,j/rows,i,j);
         positions.push(x*scale,y*scale,z*scale);
-        colors.push(linear[color>>16]*light,linear[color>>8&255]*light,linear[color&255]*light);
+        // A continuous bind-space projection avoids a torn texture on the
+        // welded seam. Bias the side and top planes away from zero area.
+        uvs.push((x+.63*z)/16,(y+.29*z)/16);
+        colors.push(pigment(linear[color>>16]*light),pigment(linear[color>>8&255]*light),pigment(linear[color&255]*light));
         if (typeof skin === 'string') {
           joints.push(index[skin],0,0,0);
-          weights.push(1,0,0,0);
+          weights.push(255,0,0,0);
         } else {
           const [a,b,t,c,d=0] = skin;
           joints.push(index[a],index[b],index[c] ?? 0,0);
-          weights.push((1-t)*(1-d),t*(1-d),d,0);
+          const outer = Math.round(d*255), inner = Math.round(t*(255-outer));
+          weights.push(255-outer-inner,inner,outer,0);
         }
         if (j && i<cols) {
           const a=start+i,b=start+(i+1)%width;
@@ -106,25 +118,36 @@ export function loom(name,scale) {
   }
 
   function finish(animations) {
-    const geometry = createGeometry3D({positions,indices,colors});
-    geometry.setAttribute('joints', new Attribute3D(Uint16Array.from(joints),4));
-    geometry.setAttribute('weights', new Attribute3D(Float32Array.from(weights),4));
-    const material=createStandardMaterial3D({vertexColors:true,side:'double',roughness:.69,metallic:.045});
+    const indices = new Uint16Array([...panels.values()].reduce((n, panel) => n+panel.length, 0));
+    let offset = 0;
+    for (const panel of panels.values()) { indices.set(panel,offset); offset+=panel.length; }
+    const geometry = createGeometry3D({positions,indices,uvs});
+    geometry.setAttribute('color',new Attribute3D(Uint16Array.from(colors),3,true));
+    geometry.setAttribute('joints', new Attribute3D(Uint8Array.from(joints),4));
+    geometry.setAttribute('weights', new Attribute3D(Uint8Array.from(weights),4,true));
+    const materials = [];
+    let start = 0;
+    for (const [name, panel] of panels) {
+      if (panels.size > 1) geometry.addGroup(start,panel.length,materials.length);
+      materials.push(surfaceMaterial(name));
+      start += panel.length;
+    }
+    const material = materials.length === 1 ? materials[0] : materials;
     const mesh=scene.addChild(new Mesh3D(geometry,material));
     mesh.name = name+' · 彩塑';
     scene.updateWorldMatrices();
     mesh.bind(new Skeleton3D(bones));
     mesh.skeleton.update(-2);
-    return template(scene,animations,geometry,material);
+    return template(scene,animations,geometry,materials);
   }
-  return {joint,grid,loft,jewel,strand,finish,scale,anchors};
+  return {surface,joint,grid,loft,jewel,strand,finish,scale,anchors};
 }
 
 // Keep the disposer outside the builder's closure: a live template needs only
 // the packed buffers, never the temporary JS arrays used to construct them.
-function template(scene,animations,geometry,material) {
+function template(scene,animations,geometry,materials) {
   return {scene,animations,dispose() {
     try { geometry.dispose(); }
-    finally { material.dispose(); }
+    finally { materials.forEach(releaseSurface); }
   }};
 }

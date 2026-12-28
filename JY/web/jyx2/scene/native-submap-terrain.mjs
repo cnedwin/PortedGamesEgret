@@ -10,8 +10,8 @@ export const submapVariation = (x, y, id) => ((Math.imul(x + 7, 1597334677) ^ Ma
   ^ Math.imul(id, 1597334677)) >>> 0) / 4294967296;
 
 const floorStyle = {
-  grass: ['grass', 0x789f70, 5.5], dirt: ['grass', 0xbd9f78, 4.9], sand: ['rock', 0xdac096, 5.5],
-  stone: ['paving', 0xc5c0af, 2.35], wood: ['wood', 0xc1a181, 3.2], carpet: ['wood', 0xb76c57, 3.4],
+  grass: ['grass', 0x54794e, 5.5], dirt: ['grass', 0xbd9f78, 4.9], sand: ['rock', 0xdac096, 5.5],
+  stone: ['paving', 0xc4baa1, 2.35], wood: ['wood', 0xb89877, 3.2], carpet: ['wood', 0xb76c57, 3.4],
   snow: ['rock', 0xb4cce2, 5.6], cave: ['paving', 0xa59583, 2.8],
   water: ['water', 0x6d9d9a, 4.2], swamp: ['water', 0x97936c, 4.2],
 };
@@ -22,15 +22,28 @@ const edges = [[0, -1, 0, 1], [1, 0, 1, 2], [0, 1, 2, 3], [-1, 0, 3, 0]];
 const grainShader = groundWash + `vec4 customFragment(vec4 color, vec3 position, vec3 normal, vec2 uv) {
   float shade = dot(texture(uEmissiveMap, uv).rgb, vec3(.26, .65, .09));
   color.rgb *= mix(1.0, .72 + .51 * sqrt(clamp(shade, 0.0, 1.0)), uCustom[0].x);
-  color.rgb = daybreak(color.rgb,position.xz);
+  vec2 p = position.xz;
+  float air = dot(sin(p * vec2(.54,.68)),cos(p.yx * vec2(.82,.27)));
+  vec3 ink = mix(vec3(.62,.82,.94),vec3(1.18,1.06,.72),smoothstep(-1.5,1.6,air));
+  color.rgb = daybreak(color.rgb*mix(ink,vec3(1.),uCustom[0].y),p);
   return color;
 }`;
 
 const streamShader = `vec4 customFragment(vec4 color, vec3 point, vec3 normal, vec2 uv) {
-  float wave = sin(point.x*4.32 + point.z*7.53 + uCustom[0].x + sin(point.z*1.64));
-  float glint = smoothstep(.82, .998, wave) * smoothstep(-.24, .85, sin(point.z*1.6-point.x+uCustom[0].x*.53));
-  vec3 river = mix(vec3(.023,.132,.159), vec3(.127,.324,.275), .46+.32*wave);
-  color.rgb = mix(color.rgb,river,uCustom[0].y) + vec3(.23,.22,.172)*glint;
+  // Cross the long swell with finer, current-driven ripples. The previous
+  // single sine crossed every lake as a set of evenly spaced bright bars.
+  float t = uCustom[0].x;
+  vec2 p = point.xz;
+  vec2 flow = vec2(.71,.71);
+  vec2 st = vec2(dot(p,flow),dot(p,vec2(.71,-.71)));
+  float gust = sin(p.x*1.87 + p.y*.46 + t*.31) * cos(p.y*1.78 - t*.25);
+  float chop = sin(st.x*7.9 + 1.66*gust + sin(st.y*3.71+t*.42) + t);
+  float crosswind = sin(st.y*4.23 + st.x*15.73 + gust*3.45 - t*1.18);
+  float leaf = sin(p.x*9.14 - p.y*11.47 + sin(p.y*3.65+t*.74));
+  float wave = .44*chop + .335*crosswind + .225*leaf;
+  float glint = smoothstep(.63,.95,wave) * smoothstep(-.21,.57,gust);
+  vec3 river = mix(vec3(.012,.08,.104),vec3(.071,.253,.212),.47+.235*wave+.27*gust);
+  color.rgb = mix(color.rgb,river,uCustom[0].y) + vec3(.41,.36,.247)*glint;
   return color;
 }`;
 
@@ -41,9 +54,9 @@ export function createNativeSubmapTerrain(textures) {
     const material = createStandardMaterial3D({ vertexColors: true, roughness: texture === 'water' ? .50 : .91,
       ...(outside ? { emissiveMap: textures[texture] } : { map: textures[texture] }) });
     if (outside) material.shader = createCustomShader3D({ key: 'kys-submap-ground-grain', glsl: grainShader,
-      uniforms: [kind === 'snow' ? .65 : .58] });
+      uniforms: [kind === 'snow' ? .65 : .76, kind === 'grass' ? .08 : .67] });
     if (texture === 'water') material.shader = createCustomShader3D({ key:'jianghu-stream',glsl:streamShader,
-      uniforms:[0,kind==='water'?.70:.33] });
+      uniforms:[0,kind==='water' ? .87 : .56] });
     return [kind, { material, color: colorFromHex(new Float32Array(3), hex), repeat }];
   }));
 
@@ -84,10 +97,25 @@ export function createNativeSubmapTerrain(textures) {
       }
     }
 
+    // Bake contact at shared corners first. Adjacent floor batches sample
+    // the same ambient occlusion even across wood / stone and soil seams.
+    const cornersAcross = width+1, shade = new Float32Array(cornersAcross*(height+1));
+    for (let y=0; y<height; y++) for (let x=0; x<width; x++) {
+      const index=y*width+x;
+      if (!(layers.building[index]>0 || layers.decoration[index]>0)) continue;
+      const corner=y*cornersAcross+x;
+      const amount=layers.building[index]>0 ? .118 : .055;
+      for (const j of [corner,corner+1,corner+cornersAcross,corner+cornersAcross+1]) shade[j]+=amount;
+    }
     const outside = outdoor.reduce((best, kind) => (coverage.get(kind) ?? 0) > (coverage.get(best) ?? 0) ? kind : best, 'grass');
-    if (!cave && (coverage.get(outside) ?? 0) > 480) {
-      const { material, color, repeat } = styles.get(outside);
-      const lo = -10, hiX = width + 9, hiY = height + 9;
+    const outdoorCells = coverage.get(outside) ?? 0;
+    if (!cave && (outdoorCells > 480 || map.blendOutdoorGround)) {
+      // Some battle terraces are paved all the way to the last cell.
+      const { material, color, repeat } = styles.get(outdoorCells > 480 ? outside : 'stone');
+      // A tall battle lens can see past the usual ten-cell exploration border.
+      // Extend only this existing textured quad, leaving every playable tile intact.
+      const margin = map.blendOutdoorGround ? 64 : 10;
+      const lo = -margin, hiX = width + margin - 1, hiY = height + margin - 1;
       const backdrop = add(material, [lo, -.025, lo, hiX, -.025, lo, lo, -.025, hiY, hiX, -.025, hiY],
         [lo / repeat, lo / repeat, hiX / repeat, lo / repeat, lo / repeat, hiY / repeat, hiX / repeat, hiY / repeat],
         [...color, ...color, ...color, ...color], [0, 2, 1, 1, 2, 3]);
@@ -108,8 +136,9 @@ export function createNativeSubmapTerrain(textures) {
           // wash and fine grain break up the grid without more texture taps.
           const u = x + dx, v = y + dz;
           positions.push(u, yWorld, v);
-          const light = natural ? .92 + .09 * Math.sin(u * .63 + v * .52) * Math.sin(v * .39 - u * .18)
-            + .075 * (submapVariation(u + .5, v + .5, 0) - .5) : intensity;
+          const shadow = Math.min(.42,shade[(v+.5)*cornersAcross+u+.5]);
+          const light = (1-shadow) * (natural ? .92 + .09 * Math.sin(u * .63 + v * .52) * Math.sin(v * .39 - u * .18)
+            + .075 * (submapVariation(u + .5, v + .5, 0) - .5) : intensity);
           if (blend) {
             const corner = (y + dz + .5) * (width + 1) + x + dx + .5;
             const amount = groundBlend[corner*2], snow = groundBlend[corner*2+1];

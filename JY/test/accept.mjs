@@ -252,12 +252,18 @@ try {
       real++;
     }
     const url=new URL(request.url,server.url);
+    if (url.pathname.startsWith('/JY/data/groups/')) (receipt.dataGroups??=[]).push(url.pathname.split('/').pop());
+    if (url.pathname.endsWith('.7z')) {
+      receipt.errors.push('Monolithic archive request '+url.pathname);
+      response.writeHead(410).end();
+      return;
+    }
     if(url.origin!==new URL(server.url).origin){response.writeHead(400).end();return;}
     const upstream=httpRequest(url,{method:request.method,headers:request.headers},source=>{
       // Match Pages' public asset headers. Chromium 153 can report ERR_ABORTED
-      // for local no-store streams even after the 7z imports or the complete
+      // for local no-store streams even after the core data loads or the complete
       // scene renders. Keep failure/cancel fixtures and private saves uncached.
-      const publicAsset=url.pathname.startsWith('/JY/web/title-art/') || url.pathname==='/JY/data/jy-original.7z' ||
+      const publicAsset=url.pathname.startsWith('/JY/web/title-art/') || url.pathname.startsWith('/JY/data/groups/') ||
         /^\/JY\/web\/jyx2\/(?:home3d|inn3d|actors|home3d-actors|inn3d-actors|scene)\/[\w-]+\.(?:glb|webp|png)$/.test(url.pathname);
       if(request.method==='GET' && source.statusCode===200 && publicAsset){
         source.headers['cache-control']='max-age=600';
@@ -381,6 +387,8 @@ try {
     await press('Settings');await active('front-settings');
     await phase('ready');
     check(real>0,'retry prepared the real local hosted data');
+    check(receipt.dataGroups?.length===1 && receipt.dataGroups[0].startsWith('core-'),
+      'preparing a new journey used only the core data group',receipt.dataGroups?.slice());
     check((await invoke('info')).active==='front-settings','data completion does not dismiss active native settings');
     stamp('real-data-prepared',{ms:Math.round(performance.now()-started),state:await invoke('info')});
     const navigation=page.waitForURL(u=>u.pathname.endsWith('/play/'),{timeout:180000});
@@ -437,7 +445,10 @@ try {
     });
     if(landed.phase==='failed'){stamp('runtime-landing-failed',landed);await page.screenshot({path:join(out,'runtime-landing-failed.png')});throw Error('Native game reported startup failure');}
     // Do not read or record the original dialogue, game-state data or save contents.
-    stamp('native-start-landed',{ms:Math.round(performance.now()-start),...landed});
+    stamp('native-start-landed',{ms:Math.round(performance.now()-start),...landed,dataGroups:receipt.dataGroups.slice()});
+    check(receipt.dataGroups.some(file=>file.startsWith('study-')) &&
+      !receipt.dataGroups.some(file=>/^(?:fighter-|world-art-|interior-archive-|battlefields-)/.test(file)),
+      'study opens independently of battlefields, fighters and other regions');
     if(args.includes('--travel')){
       // The Play receipt is a submitted engine frame, not a browser compositor
       // fence. Require the actual connected native scene host and two animation

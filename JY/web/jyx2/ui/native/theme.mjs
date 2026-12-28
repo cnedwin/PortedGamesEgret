@@ -1,12 +1,13 @@
 import { Sprite, Bitmap } from '@egret/engine';
 import { drawIcon } from './control-icons.mjs';
+import {fretwork,lacquer,lozenge,inkHills} from './inkwork.mjs';
 export { drawIcon };
 
 // Ink, silk and a single warm accent shared by native screens.
 export const palette = Object.freeze({
-  night: 0x080e14, deep: 0x101b22, card: 0x1c2b32, jade: 0x213840, jadeActive: 0x365e60,
+  night: 0x090f11, deep: 0x101d20, card: 0x1c3031, jade: 0x223e3f, jadeActive: 0x2b5652,
   cream: 0xfaf6e9, gold: 0xe6cb91, muted: 0xbac8c8, line: 0x96896c, paper: 0xf0e7d5,
-  red: 0x983820, redDim: 0x733428, ink: 0x282321, paleInk: 0x284a4a, disabled: 0x253137,
+  red: 0x9e301e, redDim: 0x733428, ink: 0x282321, paleInk: 0x284a4a, disabled: 0x253137,
   wood: 0x79432c, lacquer: 0x442820, sea: 0x9cdccd
 });
 export const displayFont = 'Songti TC, Songti SC, STSong, Noto Serif CJK TC, Georgia, serif';
@@ -47,7 +48,7 @@ export async function startTitle(play, options) {
 const C = palette;
 const symbols = Object.freeze({
   'visual-jyx2':'mountain','visual-enhanced':'sparkles','visual-classic':'panels-top-left',
-  new:'feather',continue:'chevron-right',retry:'refresh-cw',cancel:'x',load:'book-marked',
+  reroll:'refresh-cw',undo:'rotate-ccw',new:'feather',continue:'chevron-right',retry:'refresh-cw',cancel:'x',load:'book-marked',
   data:'archive',settings:'settings',help:'book-open',back:'arrow-left',apply:'check',
   'confirm-new':'check',import:'archive','confirm-back':'arrow-left','confirm-accept':'check',
   KeyM:'footprints',KeyI:'sparkles',KeyB:'backpack',KeyV:'eye',KeyL:'moon',KeyR:'rotate-ccw',
@@ -128,7 +129,7 @@ export function preparePaintings(game) {
   }
 }
 const surfacesByPart = {
-  'front-page':['jade',.13], 'data-page':['jade',.10], 'choice-shell':['jade',.12]
+  'front-page':['jade',.21], 'data-page':['jade',.10], 'choice-shell':['jade',.12]
 };
 function addSurface(node,material) {
   if (!material) return;
@@ -196,20 +197,23 @@ export function fitDecoration(view, name, draw, material=surfacesByPart[name]) {
 }
 function buttonFinish(g, part, w, h) {
   if (w<12 || h<12) return;
-  const primary = part.color === C.red;
-  const pale = part.color === C.paper;
-  if (part.name==='new'||part.name==='continue'||part.name==='retry'||part.name==='cancel') {
-    const bright=part.color===C.paper;
-    const tone=bright ? C.ink : C.gold;
-    g.beginLinearGradientFill(0,0,w,0,[
-      {offset:0,color:bright?0xfdf6e4:C.deep,alpha:.8},{offset:1,color:bright?0xdfc294:C.card,alpha:.68}
-    ]).drawRect(0,0,w,h).endFill();
-    g.beginFill(bright?C.red:C.gold).drawRect(0,h*.27,4,h*.46).endFill();
-    drawIcon(g,part.name==='retry'?'refresh-cw':part.name==='cancel'?'x':'chevron-right',w-28,h/2,22,tone,2);
+  const primary=part.color===C.red;
+  const pale=part.color===C.paper||part.color===C.gold||part.textColor===C.night;
+  const title=['new','continue','retry','cancel'].includes(part.name)&&[C.paper,C.deep].includes(part.color);
+  const tone=pale?C.redDim:C.gold;
+  if(title||primary){
+    if(title)g.beginLinearGradientFill(0,0,w,0,[
+      {offset:0,color:pale?0xffebc9:C.deep,alpha:.85},{offset:.47,color:pale?0xfff7e5:C.jade,alpha:.94},
+      {offset:1,color:pale?0xe2bc83:C.card,alpha:.91}
+    ]).drawRect(1,1,w-2,h-2).endFill();
+    if(w>170)inkHills(g,3,h-3,w*.47,h*.44,tone,.10);
+    lacquer(g,w,h,{edge:tone,light:pale,alpha:.83});
+    fretwork(g,w,h,tone,{inset:5,arm:15,alpha:.75});
+    if(title)drawIcon(g,part.name==='retry'?'refresh-cw':part.name==='cancel'?'x':'chevron-right',w-31,h/2,22,tone,2);
+    else if(w>205)for(const x of [26,w-26])lozenge(g,x,h/2,3,tone,.87);
     return;
   }
-  // Flat controls keep the focus outline distinct from ordinary actions.
-  if (primary) g.beginFill(C.gold,.87).drawRect(0,h*.26,3,h*.48).endFill();
+  lacquer(g,w,h,{edge:tone,light:pale,alpha:pale?.73:.44});
   const icon = symbols[part.name];
   // Text may be replaced by a longer translation on the same button. Only
   // add an icon in the clear margin, leaving the engine's text centred.
@@ -231,7 +235,8 @@ export function finishView(view, description, bind={}) {
       if(!/^choice-\d+$|^explore-move-/.test(part.name))pressFinish(view.get(part.name),()=>!disabled?.());
     }
     if (part.type === 'button' && part.name && part.name!=='hero-name') {
-      fitDecoration(view,part.name,(g,w,h)=>buttonFinish(g,part,w,h));
+      fitDecoration(view,part.name,(g,w,h)=>buttonFinish(g,part,w,h),
+        part.color===C.red?['red',.29]:part.name==='reroll'?['jade',.20,true]:null);
     } else if (part.name==='choice-shell' || part.name==='data-page' || part.name==='route-card') {
       fitDecoration(view,part.name,()=>{});
     }

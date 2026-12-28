@@ -5,6 +5,9 @@ import {
 } from '@egret/engine/world3d';
 import { loadGltfFromUrl3D, loadTexture3D } from '@egret/engine/webgl2/world3d';
 import { createDetailBatch, wallFrame, releaseBatch } from './dream-craft.mjs';
+import { seatTile } from './story-seats.mjs';
+import { dressHouse } from './house-emblems.mjs';
+import { placeStyle } from './place-style.mjs';
 import { createCourtIdentity } from './court-identity.mjs';
 import { panelBay, makeRoofStrip } from './dream-courtyard.mjs';
 import { createDrift } from './dream-drift.mjs';
@@ -36,7 +39,26 @@ const wallModel = {
   door: ['wood-door', .19, 1.92], gate: ['wood-door', .32, 2.18],
 };
 const blocking = new Set([...Object.values(wallModel).map(([name]) => name), 'clay-roof', 'iron']);
-const structural = ['earth', 'building', 'buildingHeight', 'decoration', 'decorationHeight'];
+const structural = ['earth', 'building', 'buildingHeight', 'decoration', 'decorationHeight', 'eventIndex'];
+// Surface wear lives in world space so adjacent fitted blocks share a
+// waterline. No additional maps, decorative colliders or overlaid quads.
+const stoneFinish = `vec4 customFragment(vec4 c, vec3 p, vec3 normal, vec2 uv) {
+  vec2 st = vec2(p.x+p.z,p.y);
+  float vein = sin(st.x*4.31+sin(st.y*5.8)+.54*sin(st.x*15.));
+  float damp = 1.-smoothstep(.03,.42+.091*vein,st.y);
+  float lime = sin(42.*st.y+sin(st.x*3.)+2.4*vein);
+  float grit = clamp(.42+.24*vein+.27*lime,0.,1.);
+  float ledge = 1.-smoothstep(.024,.29,min(uv.x,1.-uv.x));
+  float moss = damp*smoothstep(.12,.82,grit);
+  c.rgb *= 1.-.19*damp-.065*ledge+.085*grit;
+  c.rgb = mix(c.rgb,c.rgb*vec3(.51,.78,.51),moss);
+  if (uCustom[0].x>.5) {
+    float seam = (1.-smoothstep(.01,.29,abs(vein+lime*.116)))*grit;
+    c.rgb *= mix(vec3(.75,.89,.93),vec3(1.08,.99,.82),grit);
+    c.rgb += vec3(.05,.066,.072)*seam;
+  }
+  return c;
+}`;
 const motion = {
   'tree-broad': [.105, .027], 'tree-tall': [.082, .020], 'tree-slim': [.112, .034], 'snow-pine': [.072, .016],
   palm: [.135, .045], bare: [.062, .012], reeds: [.225, .044], 'garden-grass': [.195, .038],
@@ -131,7 +153,12 @@ export function createNativeSubmapScenery(kits, textures, { sprite, storyTile } 
     ['iron', box, undefined, 0x666b68], ['snow-cap', snow, undefined, 0xe1eae5],
     ['snow-rock', snow, textures.rock, 0x8b857b],
   ]) {
-    const material = createStandardMaterial3D({ color, map, roughness: .88 });
+    const material = createStandardMaterial3D({ color, map, roughness: name==='iron' ? .48 : name==='cave-rock' ? .69 : .88,
+      metallic: name==='iron' ? .61 : 0 });
+    if (name==='plaster' || name==='masonry' || name==='cave-rock' || name==='brick') {
+      material.shader = createCustomShader3D({key:'jianghu-masonry', uniforms:[name==='cave-rock'?1:0],glsl:stoneFinish});
+      material.touch();
+    }
     owned.push(material);
     register(name, new Mesh3D(geometry, material));
   }
@@ -198,6 +225,8 @@ export function createNativeSubmapScenery(kits, textures, { sprite, storyTile } 
     const walls = Array.from(layers.building, raw => submapBuildingKind(picture(raw)));
     const details = createDetailBatch();
     const court = createCourtIdentity(map, details);
+    const house = dressHouse(map, details);
+    const houseStyle = placeStyle(map.id);
     const snow = layers.earth.some(id => picture(id)===471);
     const tiles = new Map(), coverage = new Map(), placements = new Map();
 
@@ -253,13 +282,13 @@ export function createNativeSubmapScenery(kits, textures, { sprite, storyTile } 
       if (kind==='gate' || kind==='door') {
         const frame = wallFrame(details,x,yWorld,y,Boolean(angle));
         for (const side of [-1,1]) {
-          frame.beam(side*.45,.01,0,.092,h+.04,depth+.055,0x7a3d27,0x321714);
+          frame.beam(side*.45,.01,0,.092,h+.04,depth+.055,houseStyle?.wood ?? 0x7a3d27,0x321714);
           frame.beam(side*.45,.07,0,.133,.17,depth+.098,0x666754);
         }
         frame.beam(0,h-.069,0,1.06,.133,depth+.08,0x80472f,0x351e18);
         for (const side of [-1,1]) {
           frame.panel(side*.197,.071,depth*.5+.011,.368,h*.413,0x49221e,0x8e4428);
-          frame.panel(side*.197,.125,depth*.5+.017,.282,h*.35,0x7c3924,0x673326);
+          frame.panel(side*.197,.125,depth*.5+.017,.282,h*.35,houseStyle?.silk ?? 0x7c3924,houseStyle?.wood ?? 0x673326);
           frame.beam(side*.074,h*.44,depth*.5+.015,.061,.112,.04,0xdaa553);
         }
       }
@@ -294,11 +323,11 @@ export function createNativeSubmapScenery(kits, textures, { sprite, storyTile } 
       const random = variation(x, y, id), angle = random > .5 ? 0 : turn;
       const plant = plantModel[kind], furniture = furnitureModel[kind];
       let converted;
-      if (map.id === 57 && rank === 1 && (id === 1377 || id === 1378)) {
-        place('wood-block', x, y, yWorld, .72, .41, 1, 0, 0x957153);
-        place('wood-block', x, y, yWorld + .40, .79, .12, 1.01);
-        converted = place('wood-block', x - .33, y, yWorld + .50, .13, .48, 1.01);
-      } else if (map.id === 57 && rank === 1 && id === 1438) {
+      if (rank === 1 && seatTile(map,details,id,x,y,yWorld)) {
+        modeled++;
+        return;
+      }
+      if (map.id === 57 && rank === 1 && id === 1438) {
         converted = place('cabinet', x, y, yWorld, .74, .64, .70, angle);
       } else if (plant) {
         const [name, w, h, d] = plant, size = .87 + random * .24;
@@ -308,7 +337,7 @@ export function createNativeSubmapScenery(kits, textures, { sprite, storyTile } 
         converted = place(furniture[0], x, y, yWorld, ...furniture.slice(1), angle);
         if (converted && kind === 'table') {
           const top = yWorld + furniture[2];
-          const dressed = rank === 1 && court?.table(x, y, top, angle);
+          const dressed = rank === 1 && (court?.table(x, y, top, angle) || house?.table(x,y,top,angle));
           if (!dressed && random > .66) details.tea(x, top + .002, y);
         }
       } else if (wallModel[kind]) {
@@ -361,6 +390,7 @@ export function createNativeSubmapScenery(kits, textures, { sprite, storyTile } 
     }
 
     court?.finish(placements);
+    house?.finish(placements);
     terrain.build(map, tiles, coverage, cave);
     if (!details.empty) fittings = decor.addChild(details.finish('Courtyard fittings'));
     if (!cave && (coverage.get('snow')>480 || coverage.get('grass')>480)) {
@@ -390,8 +420,11 @@ export function createNativeSubmapScenery(kits, textures, { sprite, storyTile } 
           mat4Multiply(matrix, position, origin);
           mat4Multiply(matrix, matrix, source.matrixWorld);
           batch.setMatrixAt(i, matrix);
-          if (color !== 0xffffff) {
-            colorFromHex(tint, color);
+          const mineral = name==='cave-rock' || name==='masonry' || name==='plaster' || name==='brick';
+          const trim = mineral ? houseStyle?.stone : name==='post' ? houseStyle?.wood : undefined;
+          if (color !== 0xffffff || trim) {
+            colorFromHex(tint, trim ?? color);
+            if (trim) for (let k=0;k<3;k++) tint[k]=.6+.59*tint[k];
             batch.setColorAt(i, tint[0], tint[1], tint[2]);
           }
         }

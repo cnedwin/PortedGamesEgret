@@ -1,0 +1,3 @@
+full-game.json text eol=lf
+groups/*.jyg -text
+offline-client.json text eol=lf

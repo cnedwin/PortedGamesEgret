@@ -1,32 +1,14 @@
 import '../vendor/node-register.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { open, readdir } from 'node:fs/promises';
+import baseline from './baseline/dream-cast.json' with { type: 'json' };
 import { createHash } from 'node:crypto';
 
 const { AnimationClip3D, AnimationMixer3D, Bone3D, Mesh3D, Skeleton3D } = await import('@egret/engine/world3d');
 const { createDreamActor } = await import('../web/jyx2/actors/dream-cast.mjs');
 const { cloneNativeSceneActor } = await import('../web/jyx2/scene/native-scene-actor.mjs');
-const base = new URL('../web/jyx2/', import.meta.url);
 const doll = 'home3d-actors/doll';
 const animals = new Set([98,99,100,101,102].map(n => 'actors/troop-' + n));
-
-// Read the actual GLB JSON chunks. The two model manifests do not include
-// every numbered move, and the inn and home do not have the same clips.
-async function originalClips(key) {
-  const file = await open(new URL(key + '.glb', base));
-  try {
-    const header = Buffer.alloc(20);
-    await file.read(header);
-    assert.equal(header.toString('ascii', 0, 4), 'glTF');
-    const json = Buffer.alloc(header.readUInt32LE(12));
-    await file.read(json);
-    const { animations } = JSON.parse(json);
-    return animations.map(clip => clip.name);
-  } finally {
-    await file.close();
-  }
-}
 
 function onlyMesh(root) {
   const meshes = [];
@@ -37,14 +19,32 @@ function onlyMesh(root) {
 
 function checkMesh(key, mesh) {
   const { geometry: g, material, skeleton } = mesh;
-  assert.ok(skeleton instanceof Skeleton3D && material.vertexColors && !Array.isArray(material));
+  assert.ok(skeleton instanceof Skeleton3D);
+  const surfaces = [material].flat();
+  assert.ok(surfaces.every(surface => surface.vertexColors && surface.alphaMode === 'opaque'));
+  assert.ok(surfaces.length <= 5);
+  if (key !== doll) {
+    const names = new Set(surfaces.map(m => m.name));
+    for (const kind of ['cloth','skin','leather','bronze']) assert.ok(names.has('dream.'+kind),key+' '+kind);
+    assert.equal(g.groups.length,surfaces.length);
+    let count=0;
+    for (const [i,group] of g.groups.entries()) {
+      assert.equal(group.start,count);
+      assert.equal(group.materialIndex,i);
+      count+=group.count;
+    }
+    assert.equal(count,g.drawCount);
+  }
+  const cloth=surfaces.find(m => m.name==='dream.cloth');
+  assert.equal(cloth.map.colorSpace,'srgb');
+  assert.equal(cloth.normalMap.colorSpace,'linear');
   assert.ok(skeleton.bones.every(bone => bone instanceof Bone3D));
   assert.ok(g.vertexCount > (key === doll ? 1000 : 8000) && g.vertexCount < 20000, key);
   assert.ok(g.drawCount > g.vertexCount * 4 && g.index.data.every(i => i < g.vertexCount));
   const [minX,minY,minZ,maxX,maxY,maxZ] = g.boundingBox;
   assert.ok(Math.abs(minY) < .001 && minX < 0 && maxX > 0 && minZ < 0 && maxZ > 0);
   assert.ok(key === doll ? maxY > .82 && maxY < .87 : maxY > 1.5 && maxY < 1.93, key);
-  for (const [name,size] of Object.entries({position:3,normal:3,color:3,joints:4,weights:4})) {
+  for (const [name,size] of Object.entries({position:3,normal:3,uv:2,color:3,joints:4,weights:4})) {
     const attr = g.getAttribute(name);
     assert.equal(attr.itemSize,size);
     assert.equal(attr.count,g.vertexCount);
@@ -56,11 +56,12 @@ function checkMesh(key, mesh) {
   }
   const weights = g.getAttribute('weights').data, joints = g.getAttribute('joints').data;
   assert.ok(joints.every(i => i < skeleton.bones.length));
-  assert.ok(weights.every(v => v >= 0 && v <= 1));
+  assert.ok(g.getAttribute('weights').normalized && weights instanceof Uint8Array);
+  assert.ok(g.getAttribute('color').normalized && g.getAttribute('color').data instanceof Uint16Array);
   let blended = 0;
   for (let i=0; i<weights.length; i+=4) {
-    assert.ok(Math.abs(weights[i]+weights[i+1]+weights[i+2]+weights[i+3]-1)<1e-5);
-    if (weights[i+1] > .01 && weights[i] > .01 && joints[i] !== joints[i+1]) blended++;
+    assert.ok(weights[i]+weights[i+1]+weights[i+2]+weights[i+3]===255);
+    if (weights[i+1] > 2 && weights[i] > 2 && joints[i] !== joints[i+1]) blended++;
   }
   assert.ok(blended > 100, key);
   assert.ok(skeleton.inverseBindMatrices.every(Number.isFinite));
@@ -79,7 +80,7 @@ function skinBounds(mesh,frame) {
     const x=pos[i],y=pos[i+1],z=pos[i+2];
     let X=0,Y=0,Z=0;
     for (let j=v; j<v+4; j++) {
-      const w=weights[j];
+      const w=weights[j]/255;
       if (!w) continue;
       const n=ids[j]*16;
       X+=w*(matrices[n]*x+matrices[n+4]*y+matrices[n+8]*z+matrices[n+12]);
@@ -165,35 +166,31 @@ function playAll(key,asset) {
 test('the native cast covers all 95 supplied keys, source clips, posed geometry and independent skins', async () => {
   let files=0, models=0;
   const appearances=new Map();
-  for (const dir of ['home3d-actors','inn3d-actors','actors']) {
-    for (const file of await readdir(new URL(dir+'/',base))) {
-      if (!file.endsWith('.glb')) continue;
-      files++;
-      const key=dir+'/'+file.slice(0,-4);
-      const asset=await createDreamActor(key);
-      if (animals.has(key)) {
-        assert.equal(asset,undefined);
-        continue;
-      }
-      assert.ok(asset,key);
-      const mesh=onlyMesh(asset.scene);
-      try {
-        const names=new Set(asset.animations.map(clip=>clip.name));
-        assert.equal(asset.animations.length,names.size);
-        for (const name of await originalClips(key)) assert.ok(names.has(name),key+' '+name);
-        if (key!==doll) for (const name of ['idle','walk','hit','attack','guard','dodge','defeat','sit'])
-          assert.ok(names.has(name),key+' '+name);
-        checkMesh(key,mesh);
-        playAll(key,asset);
-        const digest=createHash('sha256').update(mesh.geometry.getAttribute('position').data)
-          .update(mesh.geometry.getAttribute('color').data).digest('hex');
-        appearances.set(key,digest);
-        models++;
-      } finally {
-        asset.dispose();
-        asset.dispose();
-        assert.ok(mesh.geometry.isDisposed && mesh.material.isDisposed);
-      }
+  for (const [key,original] of Object.entries(baseline.models)) {
+    files++;
+    const asset=await createDreamActor(key);
+    if (animals.has(key)) {
+      assert.equal(asset,undefined);
+      continue;
+    }
+    assert.ok(asset,key);
+    const mesh=onlyMesh(asset.scene);
+    try {
+      const names=new Set(asset.animations.map(clip=>clip.name));
+      assert.equal(asset.animations.length,names.size);
+      for (const name of Object.keys(original.clips)) assert.ok(names.has(name),key+' '+name);
+      if (key!==doll) for (const name of ['idle','walk','hit','attack','guard','dodge','defeat','sit'])
+        assert.ok(names.has(name),key+' '+name);
+      checkMesh(key,mesh);
+      playAll(key,asset);
+      const digest=createHash('sha256').update(mesh.geometry.getAttribute('position').data)
+        .update(mesh.geometry.getAttribute('color').data).digest('hex');
+      appearances.set(key,digest);
+      models++;
+    } finally {
+      asset.dispose();
+      asset.dispose();
+      assert.ok(mesh.geometry.isDisposed && [mesh.material].flat().every(m => m.isDisposed));
     }
   }
   assert.equal(files,100);
@@ -222,5 +219,5 @@ test('battle-style explicit rebind, action cross-fade and template ownership', a
   assert.ok(nodes.get('RightHand').getWorldPosition()[2]<.45);
   mixer.stopAll();
   a.dispose();
-  assert.ok(!onlyMesh(b.scene).geometry.isDisposed && !onlyMesh(b.scene).material.isDisposed);
+  assert.ok(!onlyMesh(b.scene).geometry.isDisposed && onlyMesh(b.scene).material.every(m=>!m.isDisposed));
 });

@@ -1,5 +1,42 @@
 # 品质验收 · Quality — JY · 江湖侠客梦 · A Wuxia Dream
 
+## 7.6.0 · 战场镜头与操作复查
+
+- 从小虾米居选「先試一招」。用鼠标或触屏点两个不同亮格，移向「前往」时核对落点不会跟着变。确认前不耗体力，移动一步后首回合就能对林平之出拳。核对中毒和内力飘字、结束后的胜负记录、物品和存档版本。
+- 雪地检查选格与血条可辨性，在「更多」切换缩放与动镜，再转为竖屏。按系统减少动态效果时，检查镜头没有突进。桃林看落英和草丛，武当看窗光与太极地纹，演武台看战鼓、兵器架及地砖。
+- 区分 140 场规则模拟、22 类有实际排阵的场地及 4 类预留场地。预留场地 9、12、15、18 可用原图层和临时站位验图，不记作剧情触发。
+- 使用 `node --test JY/test/battle-cinema.test.mjs JY/test/battle-surfaces.test.mjs JY/test/battle-landmarks.test.mjs JY/test/native-battle-ui.test.mjs` 复查镜头、选区批次、地表响应、布景和界面。短时渲染帧采样只代表当次场景。
+
+## 7.6.0 · 探索与战斗复查 / Exploration and combat
+
+- 在新建角色页重掷并还原，核对正负号、颜色、姓名和武学提示。武学并列时不指定最强项。序章长段落先翻至末行，回看仍保留原文。
+- 第一次从小虾米居出门，打开「附近」，取消后再进入，选河洛客栈。确认主角沿路步行入场，室内恢复「對話」。到柜台核对价格、可用银两与差额。向店小二完整问话后再交谈，跳过已读，核对没有跳过未读内容。
+- 用雪地上的移动与武学预览核对浅色区域的边线及消耗。切换横竖屏时，已选格与场景保留，结算后战场仍可见。只核对原版数值，不根据模拟器表现推定手机帧率。
+
+Reroll and undo a new character. Leave the study, cancel Nearby, then take the route to Heluo Inn. Check the price and balance before staying, read the waiter's lines and skip them on a repeat visit. Check move and cast previews in sunlight and shadow. Rotate while selecting a tile and after the fight to verify the battlefield remains visible.
+
+## 7.6.0 · 本地开发版 / Local build
+
+在小虾米居向上走一步，与黑帝斯交谈。选「先試一招」可练习移动、点招式名、预览目标、取消与切换自动战斗。回到房内核对自动档版本、物品和胜负未变。「隨機試煉」仍按正式规则结算。开战前可从选人页退出。
+
+In the first room, walk up and talk to the trainer. Try a practice bout, tap a move and target, cancel, then switch to automatic combat. Verify the same save revision, inventory and record after returning. The separate random trial uses the original rewards and penalties.
+
+在 JY 目录运行 / Run in JY
+
+```sh
+node --test test/*.test.mjs
+node tools/verify-world-preservation.mjs
+node tools/verify-world-preservation.mjs --original
+node tools/share-room-materials.mjs --check
+node tools/build-offline-client.mjs --check
+node test/accept.mjs --capture --native-gpu --travel --out "$OUT/travel"
+node test/accept.mjs --capture --native-gpu --travel --battle --battle-order move,restart,skill,restart,item,restart,rest --out "$OUT/battle"
+node test/hosted-offline-browser.mjs "$OUT/slots"
+node test/hosted-client-browser.mjs "$OUT/client"
+```
+
+请将 OUT 设为仓库外的空目录。规则路线、条件探测和渲染覆盖分开记录，见[剧情复跑说明](tools/verify-story.md)。以下保留历次设备记录。 / Set OUT to an empty directory outside the repository. See [story verification](tools/verify-story.md) for route and conditional coverage. Older hardware runs follow.
+
 ## 7.5.0 · 独显复查 / Hardware follow-up
 
 断网恢复后验证了繁体重试按钮。手机英文设置旧版三列的字只有约 12 CSS px，三枚图标没有绘制空间。390 宽初次比对差异 2.69%，升级前在同机也超过 2%（2.28%）。对照字族和像素密度后，改用全宽分行，字号约 16.8 CSS px，每行高 46.4 CSS px。先查看 320 和 390 宽的实拍，再单独替换 390 竖屏设置图。实际触控模拟还暴露出转屏后整块画布多画白边，修复后保留白鹭控件焦点与系统高对比模式。

@@ -1,0 +1,33 @@
+---
+id: play-resolution
+title: Draw play at fewer pixels than its stage, or as sharp as the screen, with pixelRatio
+applies: [play]
+triggers: [play, "resolution", "pixel ratio", "large stage slow", "1280x720 slow", "full screen canvas slow", "frame time", "software rendering", "降低分辨率", "画布太大", "帧时间", "全屏画布卡", "blurry in a large window", "blurry text", "sharp text", "窗口大了发糊", "文字发糊", "画面不清晰", pixelRatio]
+local: [root, host]
+evidence:
+  - { repo: cnedwin/PortedGamesEgret, path: TaiwanMahjong/src/main.mjs, line: 107, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: TaiwanMahjong/src/view.mjs, line: 65, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: TaiwanMahjong/ENGINE-NOTES.md, line: 27, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/Egret_rebuild, path: packages/engine/web/play/BrowserPlay.ts, line: 974, commit: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb, pin: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb }
+engine: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb
+---
+
+# Draw play at fewer pixels than its stage, or as sharp as the screen, with pixelRatio
+
+`play({ width, height, pixelRatio })` draws `pixelRatio` render pixels for each stage unit; layout, input, `game.pointer` and semantic bounds stay in stage units. A 1280 × 720 stage at `pixelRatio: 0.75` draws a canvas of 960 × 540 pixels, which the page shows at its own size.
+
+```js
+const game = await play({ width: 1280, height: 720, pixelRatio: 0.75, setup, update });
+// game.canvas is 960 x 540; everything the game places is still in units of 1280 x 720.
+```
+
+Measure the empty stage first; the cost there is the floor for everything drawn on it. In Taiwan Sixteen-Tile Mahjong at engine `b5628eb`, before play had the option, an empty 1280 × 720 stage ran at 33.4 ms p95 in headless Chromium with SwiftShader, and the game drew a 960 × 540 play under a scaled root to reach 16.8 ms. At engine `2e53f45`, on another run, an empty 1280 × 720 stage was 16.8 ms p95 with and without `pixelRatio: 0.75`: lower the ratio when fill is what costs, which a measurement shows.
+
+Rules:
+
+- Lower `pixelRatio` before cutting what the game draws, and keep text large enough to read at the lower ratio: words drawn at 0.75 are softer.
+- Do not scale `game.world` or a root sprite to fake a smaller stage any more; the old workaround moved every play-drawn effect off its place.
+- The default follows `devicePixelRatio` up to 2. At a default of 2, choosing 1 draws a quarter as many pixels. `wholeScale` requires a ratio of 1.
+- The default does not follow the window: a 1280 × 720 stage that fills a 1920 × 1080 window at a device ratio of 1 is drawn at 1280 × 720 and enlarged, which is blurry. Engine 7.5.0 and later take `pixelRatio: 'screen'`, which draws as many pixels as a unit covers on the screen when the game begins, rounded up, as Egret 5 does. Measure it on a large screen, where it draws several times as many pixels.
+
+Learnt from Taiwan Sixteen-Tile Mahjong (ENGINE-NOTES 3); `pixelRatio` came with engine `e7184a8`.

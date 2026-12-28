@@ -19,11 +19,25 @@ export function floorLight(sceneId) {
   return createCustomShader3D({
     key:'jianghu-casement-floor',
     uniforms:[x,y,reach,drift,...z,halfWidth,home ? 17.06 : 15.08,home ? 24.82 : 30,home ? 25.7 : 26,
-      home ? 1 : 0,river ? 1 : 0,-100,-100],
+      home ? 1 : 0,river ? 1 : 0,0,0],
     glsl:`
 float contact(vec2 p, vec2 center, vec2 radii) {
   vec2 d = (p - center) / radii;
   return 1. - smoothstep(.15, 1., dot(d,d));
+}
+// Desk_03 includes four benches. Fold its measured feet into one quadrant
+// in mesh units so the web shadows stay registered even without SSAO.
+float deskContact(vec2 delta) {
+  vec2 d = abs(delta);
+  vec2 folded = vec2(max(d.x,d.y), min(d.x,d.y));
+  float soft = 1. - smoothstep(.48,1.55,folded.x+.25*folded.y);
+  float feet = contact(folded,vec2(.59,.57),vec2(.225));
+  float bench = contact(folded,vec2(1.046,.521),vec2(.27,.205));
+  return min(1.,.68*soft+.56*feet+.77*bench);
+}
+float cabinet(vec2 delta, vec2 halfSize) {
+  vec2 edge = max(abs(delta)-halfSize,vec2(0.));
+  return 1.-smoothstep(0.,.24,dot(edge,edge));
 }
 vec4 customFragment(vec4 c, vec3 p, vec3 n, vec2 uv) {
   if (p.y > .154) return c;
@@ -48,31 +62,38 @@ vec4 customFragment(vec4 c, vec3 p, vec3 n, vec2 uv) {
   vec3 shaded = c.rgb * mix(vec3(.39,.46,.54),vec3(.73,.79,.82),bounce);
   float contactShade;
   if (home > .5) {
-    contactShade = contact(p.xz,vec2(19.,17.7),vec2(3.2,1.06)) +
-                   contact(p.xz,vec2(18.28,22.55),vec2(2.15,2.15));
+    contactShade = max(deskContact((p.xz-vec2(18.282,22.553))/vec2(1.2813,1.1995)),
+                       max(.72*contact(p.xz,vec2(19.,17.7),vec2(3.2,1.06)),
+                           cabinet(p.xz-vec2(22.943,17.67),vec2(1.58,.357))));
   } else {
-    contactShade = contact(p.xz,vec2(19.5,17.5),vec2(1.83)) +
-                   contact(p.xz,vec2(19.5,22.5),vec2(1.83)) +
-                   contact(p.xz,vec2(24.5,22.5),vec2(1.83)) +
-                   contact(p.xz,mix(vec2(22.5,18.1),vec2(25.8,18.1),river),vec2(2.77,1.21));
+    // The tables are five tiles apart. Only the nearest can touch this
+    // fragment. The high inn has an L-shaped return, the river shop a bar.
+    vec2 center = p.z < 20. ? vec2(19.5,17.5) : vec2(p.x < 22. ? 19.5 : 24.5,22.5);
+    float counter = river > .5 ? cabinet(p.xz-vec2(26.,18.13),vec2(2.18,.392)) :
+                max(cabinet(p.xz-vec2(22.275,18.287),vec2(1.703,.304)),
+                    cabinet(p.xz-vec2(23.589,17.25),vec2(.39,1.341)));
+    contactShade = max(counter,deskContact((p.xz-center)/vec2(1.07545,.90384)));
   }
   float sun = (pane * .86 + window * .18 + soft * .27) * (1. - .78*contactShade);
   // Restrict the highlight to textures with a nonzero diffuse response.
   float response = smoothstep(.012,.145,dot(c.rgb,vec3(.25,.67,.08)));
-  float treetop = sin(p.x*3.1+p.z*2.) + sin(p.x*5.64-p.z*2.19) + .7*sin(p.x*3.2+p.z*9.);
+  float breeze = .21*sin(uCustom[3].z*1.1+p.z)+.064*sin(uCustom[3].z*2.67+p.x);
+  float treetop = sin(p.x*3.1+p.z*2.+breeze) + sin(p.x*5.64-p.z*2.19-breeze) + .7*sin(p.x*3.2+p.z*9.+2.*breeze);
   float leaves = 1.-.43*smoothstep(.36,1.94,treetop);
   float weave = smoothstep(.003,.008,p.y-wall.y);
   vec3 pigment = mix(vec3(1.),clamp(c.rgb*2.38,.063,.81),weave);
-  shaded += vec3(.365,.211,.078) * sun * leaves * (.16 + .84*response) * pigment;
+  shaded += mix(vec3(.352,.182,.055),vec3(.328,.222,.097),river) * sun * leaves * (.16 + .84*response) * pigment;
   shaded += .18*weave*c.rgb;
-  shaded *= 1. - .47 * contactShade;
   float firelight = contact(p.xz, vec2(wall.x+.53,limits.y+.7),vec2(2.08)) +
                     contact(p.xz, vec2(limits.z-.72,limits.y+.67),vec2(2.7));
   shaded += vec3(.105,.039,.009) * firelight;
-  // The near shadow is keyed to the same pose that the picking pass sees.
-  vec2 underfoot = uCustom[3].zw;
-  shaded *= 1. - .52*contact(p.xz,underfoot,vec2(.36,.28))
-               - .22*contact(p.xz,underfoot+vec2(.17,.026),vec2(.69,.43));
+  shaded *= 1. - .61 * contactShade;
+  // Let daylight spill past the worn threshold. Actor contacts are
+  // drawn separately across the floor, carpets and the exterior path.
+  if (home < .5) {
+    float threshold = contact(p.xz, vec2(22.,25.89),vec2(1.49,3.64));
+    shaded += mix(vec3(.032,.045,.054),vec3(.056,.104,.142),river)*threshold*response;
+  }
   return vec4(mix(c.rgb,shaded,smoothstep(-.32,.12,edge)),c.a);
 }`
   });

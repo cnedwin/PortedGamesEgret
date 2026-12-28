@@ -1,25 +1,6 @@
-import { Mesh3D, createGeometry3D, createStandardMaterial3D, setColor3D } from '@egret/engine/world3d';
-
-// Signature weapons use the grip and silhouette that match the character's model.
-const blades = new Map([
-  [1, { length: .83, width: .057, curve: .13, fitting: 0x9b926f, grip: 0x48382c }],
-  [3, { length: .87, width: .033, fitting: 0xa8b5bd, grip: 0x332b27 }],
-  [6, { length: .94, width: .040, fitting: 0xc8b36e, grip: 0x4d4641 }],
-  [7, { length: .73, width: .041, fitting: 0x99928a, grip: 0x3d2822 }],
-  [19, { length: .83, width: .047, fitting: 0xbda06c, grip: 0x3b2e29 }],
-  [24, { length: .73, width: .031, fitting: 0x8f9780, grip: 0x454437 }],
-  [29, { length: .73, width: .057, curve: .11, fitting: 0xa89368, grip: 0x594027 }],
-  [35, { length: .87, width: .039, fitting: 0xc2ab7d, grip: 0x39322c }],
-  [36, { length: .69, width: .035, fitting: 0xbb9362, grip: 0x53352a }],
-  [43, { length: .89, width: .036, fitting: 0xa0b5c4, grip: 0x414b50 }],
-  [51, { length: .79, width: .042, fitting: 0xc5a871, grip: 0x332f40 }],
-  [54, { length: .82, width: .036, curve: .07, fitting: 0xc39e4f, grip: 0x50442a }],
-  [58, { length: 1.02, width: .072, fitting: 0x807762, grip: 0x343438, hand: 'left', dark: true }],
-  [59, { length: .72, width: .031, fitting: 0xadaa9c, grip: 0x88898e }],
-  [68, { length: .76, width: .043, fitting: 0xa79d78, grip: 0x504038 }],
-]);
-const swordSchoolHeads = new Set([76, 77, 78, 81, 82, 83, 84, 85, 86, 90, 95]);
-const schoolSword = { length: .72, width: .030, fitting: 0x9b977b, grip: 0x463d37 };
+import { Mesh3D, Object3D, createBoneSocket3D, createGeometry3D, setColor3D } from '@egret/engine/world3d';
+import { surfaceMaterial, releaseSurface } from '../actors/dream-surfaces.mjs';
+import { weaponDesign } from '../actors/dream-weapons.mjs';
 
 function swordGeometry({ length, width, fitting, grip, curve = 0, dark = false }) {
   const positions = [], colors = [];
@@ -47,69 +28,63 @@ function swordGeometry({ length, width, fitting, grip, curve = 0, dark = false }
   const taper = ring(-length * .82, width * .76, .0055);
   span(shoulder, taper, steel);
   span(taper, ring(-length, .0005, .0005), steel);
-  const guard = ring(-.08, width * 1.53, .017);
+  const steelCount = positions.length / 3;
+  const guard = ring(-.08, width * 1.63, .017);
   span(ring(-.065, width * 1.32, .012), guard, [fitting]);
   span(guard, shoulder, [fitting]);
-  span(ring(.063, .013, .013), ring(-.065, .013, .013), [grip]);
-  span(ring(.089, .004, .005), ring(.063, .021, .018), [fitting]);
-  span(ring(.063, .021, .018), ring(.051, .013, .013), [fitting]);
-  return createGeometry3D({ positions, colors });
+  span(ring(.103, .005, .006), ring(.083, .022, .02), [fitting]);
+  span(ring(.083, .022, .02), ring(.068, .014, .014), [fitting]);
+  for (let i = 0; i < 4; i++) {
+    const start = -.061+i*.04;
+    span(ring(start+.005, .016, .016), ring(start, .016, .016), [fitting]);
+  }
+  const woodStart = positions.length / 3;
+  span(ring(.074, .015, .015), ring(-.065, .015, .015), [grip]);
+  const geometry = createGeometry3D({ positions, colors });
+  geometry.addGroup(0,steelCount,0);
+  geometry.addGroup(steelCount,woodStart-steelCount,1);
+  geometry.addGroup(woodStart,geometry.vertexCount-woodStart,2);
+  return geometry;
 }
 
 export function createBattleCharacterArt() {
   const geometries = new Map();
-  let swordMaterial;
-
-  function finishMaterials(scene) {
-    const finished = new Set();
-    scene.traverse(mesh => {
-      if (!(mesh instanceof Mesh3D) || !mesh.skeleton) return;
-      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const material of materials) {
-        if (finished.has(material) || material.shading !== 'standard' || !material.map) continue;
-        finished.add(material);
-        // Keep the source's paint and cutouts. Trilinear sampling and a restrained
-        // cloth sheen preserve folds and hems when viewed from the tactical camera.
-        material.map.anisotropy = 4;
-        material.sheen = .24;
-        material.sheenRoughness = .65;
-        setColor3D(material.sheenColor, 0xd4c6ae);
-        if (!material.emissiveMap && material.emissive.every(value => value === 0)) {
-          material.emissiveMap = material.map;
-          material.setEmissive([1, 1, 1]);
-          material.emissiveIntensity = .075;
-        }
-        material.touch();
-      }
-    });
-  }
+  let materials;
 
   function equip(actor, role) {
-    const design = blades.get(role.id) ?? (role.id >= 81 && swordSchoolHeads.has(role.headId) ? schoolSword : undefined);
+    const design = weaponDesign(role);
     if (!design) return;
-    const grip = new RegExp((design.hand ?? 'right') + '_?hand$', 'i');
-    let hand;
-    actor.traverse(node => {
-      if (node.kind === 'bone' && grip.test(node.name)) hand = node;
-    });
-    if (!hand?.parent) return;
-    const wrist = hand.getWorldPosition(), elbow = hand.parent.getWorldPosition();
-    const forearmLength = Math.hypot(wrist[0] - elbow[0], wrist[1] - elbow[1], wrist[2] - elbow[2]);
-    const scale = Math.hypot(...hand.matrixWorld.subarray(0, 3));
-    if (!(forearmLength > 0) || !(scale > 0)) return;
-    const palm = wrist.map((coordinate, axis) => coordinate + (coordinate - elbow[axis]) * .057 / forearmLength);
-    const offset = hand.worldToLocal(new Float32Array(3), palm);
+    const left = design.hand === 'left';
+    const hand = left ? 'LeftHand' : 'RightHand';
+    let skin;
+    actor.traverse(node => { if (node.skeleton) skin = node.skeleton; });
+    if (!skin?.bones.some(bone => bone.name === hand)) return;
+    const socket = createBoneSocket3D(skin, hand);
+    socket.name = 'Grip';
+    // The knuckles fold around the hilt. The grip is specified relative to
+    // the wrist, in metres, before any terrain or arena scale is applied.
+    socket.setPosition(left ? -.028 : .028, -.074, 0).setRotation(.64,Math.PI,0);
     if (!geometries.has(design)) geometries.set(design, swordGeometry(design));
-    swordMaterial ??= createStandardMaterial3D({
-      vertexColors: true, side: 'double', metallic: .28, roughness: .52,
-    });
-    const sword = hand.addChild(new Mesh3D(geometries.get(design), swordMaterial));
-    sword.name = 'Battle sword';
-    sword.setPosition(...offset).setScale(1 / scale).lookAt(palm[0], palm[1] + .25, palm[2] + 1);
+    materials ??= ['steel','bronze','wood'].map(surfaceMaterial);
+    const blade = socket.addChild(new Mesh3D(geometries.get(design), materials));
+    blade.name = 'Battle sword';
+    const tip = socket.addChild(new Object3D()).setPosition(design.curve ?? 0, 0, -design.length);
+    tip.name = 'BladeTip';
+    return { socket, blade, tip };
   }
 
-  return { finishMaterials, equip, dispose() {
-    swordMaterial?.dispose();
+  // A previously cached battle-view calls this on the loaded skin. Existing
+  // painted GLBs may use the older sampler. Never mutate the new dye maps.
+  function finishMaterials(scene) {
+    scene.traverse(node => {
+      if (!node.skeleton || Array.isArray(node.material)) return;
+      const map = node.material.map;
+      if (map && !node.material.name.startsWith('dream.')) map.anisotropy = Math.max(map.anisotropy,2);
+    });
+  }
+
+  return { equip, finishMaterials, dispose() {
+    materials?.forEach(releaseSurface);
     for (const geometry of geometries.values()) geometry.dispose();
     geometries.clear();
   } };

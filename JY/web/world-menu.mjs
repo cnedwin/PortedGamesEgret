@@ -96,7 +96,7 @@ export async function showWorldMenu({ menu, signal, game, catalog, actions, bagO
     const portrait = menu.portraitUrl?.(member.headId) ?? `/art/head/${member.headId}.png`;
     return {
       ...option(`${member.name} · ${level}${health}`, member.id, { menuRole: member.id }, portrait),
-      title: member.name, detail: `${level}${health}`, headId: member.headId, portrait: true,
+      title: member.name, hp: member.hp, maxHp: member.maxHp, detail: `${level}${health}`, headId: member.headId, portrait: true,
     };
   });
   const command = bagOnly ? 'bag' : await choose(tr('江湖選單'), [
@@ -126,7 +126,9 @@ export async function showWorldMenu({ menu, signal, game, catalog, actions, bagO
         const name = catalog.magics[magic.id]?.name ?? String(magic.id);
         const rank = Math.trunc(magic.level / 100) + 1;
         const level = en ? `Lv. ${rank}` : `${rank} 級`;
-        return { ...option(`${name} · ${level}`, magic.id), title: name, trailing: level };
+        const slots = (member.equippedMagics ?? []).flatMap((id, i) => id === magic.id ? [i + 1] : []);
+        const detail = slots.length ? (en ? 'Equipped · ' : '已裝備 · ') + slots.join(' / ') : '';
+        return { ...option([`${name} · ${level}`, detail].filter(Boolean).join(' · '), magic.id), title: name, trailing: level, detail };
       }),
       ...(catalog.leaveEvents.has(id) ? [option(tr('請隊友暫時離隊'), 'leave', { worldAction: 'leave' })] : []),
     ], { variant: 'member', heading: member.name, detail: stats, member });

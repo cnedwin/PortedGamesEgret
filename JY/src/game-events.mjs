@@ -56,6 +56,34 @@ function setMagic(role, index, id, level) {
   role.learnedMagics.sort((a, b) => a.slot - b.slot);
 }
 
+// Quote only a straight-line rest offer. Dialogue can mention a different
+// price. The script still owns refusal, the funds check, rest and payment.
+function restPrice(program, moneyItemId) {
+  if (!Array.isArray(program)) return;
+  const call = (node, name) => node?.kind === 'call' && node.name === name;
+  const literal = node => node?.kind === 'literal' ? node.value : undefined;
+  const simple = node => node.kind === 'literal' || node.kind === 'negate' && node.operand.kind === 'literal';
+  const presentation = node => node.kind === 'call' && node.args.every(simple)
+    && ['talk', 'newtalk', 'darkscene', 'lightscene', 'oldsetsceneposition', 'settowards'].includes(node.name);
+  const guard = (node, name) => node?.kind === 'if' && node.condition.kind === 'not'
+    && call(node.condition.operand, name) && !node.no.length && call(node.yes.at(-1), 'exit')
+    && node.yes.slice(0, -1).every(presentation);
+  const steps = program.filter(node => !presentation(node));
+  // Literal inventory changes before the prompt are already in staged funds.
+  const start = steps.findIndex(node => guard(node, 'askrest'));
+  if (start < 0 || !steps.slice(0, start).every(node =>
+    (call(node, 'additem') || call(node, 'additemwithouthint')) && node.args.every(simple))) return;
+  const tail = steps.slice(start + 1);
+  if (tail.length === 1 && call(tail[0], 'rest')) return 0;
+  const [check, rest, charge] = tail;
+  if (tail.length !== 3 || !guard(check, 'checkenoughmoney') || !call(rest, 'rest')
+      || !call(charge, 'additemwithouthint')) return;
+  const price = literal(check.condition.operand.args[0]);
+  const [item, amount] = charge.args;
+  if (Number.isInteger(price) && price > 0 && price <= 0x7fffffff && Number.isInteger(moneyItemId)
+      && literal(item) === moneyItemId && amount.kind === 'negate' && literal(amount.operand) === price) return price;
+}
+
 /** Execute original event hosts on staged state so an interrupted script cannot partly save. */
 export async function playGameEvent({ program, run, game, catalog, sceneId, eventSlot, usedItem, view }) {
   const notes = invitationNotes();
@@ -201,7 +229,11 @@ export async function playGameEvent({ program, run, game, catalog, sceneId, even
     modifyevent: modify,
     askjoin: async () => notes.answer(await view.ask(generated('event.askJoin', {}, '是否要求加入？'))),
     askbattle:()=>view.ask(generated('event.askBattle',{},'是否與之過招？')),
-    askrest:()=>view.ask(generated('event.askRest',{},'請選擇是或否？')),
+    askrest() {
+      const title = generated('event.askRest', {}, '請選擇是或否？');
+      const price = restPrice(program, catalog.moneyItemId);
+      return price === undefined ? view.ask(title) : view.ask(title, { price, money: inventory.get(catalog.moneyItemId) ?? 0 });
+    },
     trybattle: battle,
     join,
     leaveteam(id) { if (id !== 0 && party.includes(id)) party.splice(party.indexOf(id), 1); },

@@ -457,6 +457,7 @@
     "vendor/engine/dist/rendering/world3d/ShadowPlan3D.js",
     "vendor/engine/dist/web/world3d/index.js",
     "play/jyx2/actors/dream-loader.mjs",
+    "play/jyx2/scene/scene-lighting.mjs",
     "play/jyx2/scene/dream-horizon.mjs",
     "play/jyx2/scene/world3d-renderer.mjs",
     "play/jyx2/scene/native-scene-actor.mjs",
@@ -479,6 +480,8 @@
     "vendor/engine/dist/web/world3d/WebGL2Renderer3D.js",
     "vendor/engine/dist/web/world3d/shared3D.js",
     "vendor/engine/dist/web/world3d/BrowserPlay3D.js",
+    "play/jyx2/actors/dream-roles.mjs",
+    "play/jyx2/actors/dream-reserve.mjs",
     "play/jyx2/scene/dream-craft.mjs",
     "vendor/engine/dist/rendering/world3d/winding3D.js",
     "vendor/engine/dist/web/world3d/frame3D.js",
@@ -507,10 +510,15 @@
     "vendor/engine/dist/web/world3d/regionStream3D.js",
     "vendor/engine/dist/web/world3d/frameTrace3D.js",
     "vendor/engine/dist/web/world3d/adaptiveFrame3D.js",
+    "play/jyx2/actors/dream-loom.mjs",
+    "play/jyx2/actors/dream-motion.mjs",
+    "play/jyx2/actors/dream-doll.mjs",
     "vendor/engine/dist/rendering/world3d/wireIndices3D.js",
     "vendor/engine/dist/web/world3d/textureResidency3D.js",
     "vendor/engine/dist/rendering/world3d/shaderMath3D.js",
     "vendor/engine/dist/web/world3d/adaptiveQuality3D.js",
-    "vendor/engine/dist/web/world3d/overlayScreenReport.js"
+    "vendor/engine/dist/web/world3d/overlayScreenReport.js",
+    "play/jyx2/actors/dream-surfaces.mjs",
+    "play/jyx2/actors/dream-weapons.mjs"
   ]
 }

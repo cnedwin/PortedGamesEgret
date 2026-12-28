@@ -3,11 +3,13 @@ import {
   AnimationMixer3D, Object3D, Raycaster3D, Scene3D, colorFromHex, createDirectionalLight3D,
   createHemisphereLight3D, createPerspectiveCamera3D, createSprite3D, vec3TransformMat4,
 } from '@egret/engine/world3d';
-import { createAtmosphere3D, loadGltfFromUrl3D } from '@egret/engine/webgl2/world3d';
+import { createAtmosphere3D } from '@egret/engine/webgl2/world3d';
 import { bindWorldCameraInput, createWorldCameraMotion, placeWorldCamera, projectWorldTile, worldCameraStops } from './world-camera.mjs';
+import { lightProbe } from './scene-lighting.mjs';
 import { createRiverSkies } from './river-skies.mjs';
 import { createWorldRenderer, phoneSceneRatio } from './world3d-renderer.mjs';
 import { createWorldTerrainData, worldMist } from './world-map-data.mjs';
+import { createFishingFleet } from './river-ferries.mjs';
 import { createRiverLife } from './river-life.mjs';
 import { createRiverGarden } from './river-garden.mjs';
 import { createRiverRegions } from './river-regions.mjs';
@@ -17,7 +19,6 @@ import { createNativeWorldTerrain } from './native-world-terrain.mjs';
 import { createNativeWorldScenery } from './native-world-scenery.mjs';
 import { createSailMark } from './river-sail-mark.mjs';
 import { createNativeWorldShip, worldHeadings } from './native-world-ship.mjs';
-import { shadeSceneHero } from './native-scene-actor.mjs';
 import { createWorldCanvasTexture } from './native-world-canvas-texture.mjs';
 import { palette as uiColor, skin as uiSkin, layerBehind, displayFont } from '../ui/native/theme.mjs';
 
@@ -68,7 +69,7 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
   const data = createWorldTerrainData(world);
   const loaded = await Promise.allSettled([
     createNativeWorldTerrain(data),
-    loadDreamActor('/jyx2/home3d-actors/0.glb', loadGltfFromUrl3D),
+    loadDreamActor('home3d-actors/0'),
   ]);
   const [terrain, heroAsset] = loaded.map(result => result.value);
   const cleanup = [];
@@ -103,6 +104,7 @@ function assembleWorld(viewport,overlay,{ world, places, canEnter, uiGame, langu
   canvas.dataset.camera = 'perspective';
   canvas.setAttribute('aria-hidden', 'true');
   const scene = new Scene3D();
+  own(lightProbe(scene,[83,137,157],[227,222,185],[66,86,69],.82));
   const skies = own(createRiverSkies(scene,worldMist.color));
   scene.background = mistColor;
   const nearFog = { kind: 'linear', color: mistColor, near: worldMist.near, far: worldMist.far };
@@ -115,7 +117,6 @@ function assembleWorld(viewport,overlay,{ world, places, canEnter, uiGame, langu
   scene.addChild(createDirectionalLight3D({ color:0xfff6dc, intensity:.33 })).setPosition(10,7,19).lookAt(0,0,0);
 
   const hero = scene.addChild(new Object3D());
-  heroAsset.scene.traverse(shadeSceneHero);
   hero.addChild(heroAsset.scene);
   const mixer = new AnimationMixer3D(heroAsset.scene);
   const actions = new Map(heroAsset.animations.map(clip => [clip.name, mixer.clipAction(clip)]));
@@ -141,6 +142,7 @@ function assembleWorld(viewport,overlay,{ world, places, canEnter, uiGame, langu
   const {chunks} = regions;
   const garden = own(createRiverGarden(scene,data,world));
   const life = own(createRiverLife(scene,data,world));
+  const fleet = own(createFishingFleet(scene,data,world));
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const haze = new Float32Array([0, 0, 1 / chunkSize, 0, ...mistColor]);
   const motion = createWorldCameraMotion();
@@ -219,7 +221,18 @@ function assembleWorld(viewport,overlay,{ world, places, canEnter, uiGame, langu
       () => visible && !disposed && !lost && chunks.size > 0 && canUseCamera(), changed);
   }
   let renderer, width, height, visible = true, lost = false, disposed = false;
-  let lastDraw = -Infinity;
+  let lastDraw = -Infinity, lastFocus, lastHeading, lastSailing;
+  // Only coast arrivals need the sail and foam programs before the first
+  // step. Keep an inland arrival independent of these water-only shaders.
+  function nearWater(x,y) {
+    const {width,height,biomes} = data;
+    for (let z=Math.max(0,Math.floor(y)-14); z<=Math.min(height-1,y+14); z++) {
+      for (let a=Math.max(0,Math.floor(x)-14); a<=Math.min(width-1,x+14); a++) {
+        if (biomes[(z*width+a)*4]===255) return true;
+      }
+    }
+    return false;
+  }
 
   // Keep the loading view responsive while the CPU builds the local
   // window and WebGL uploads only the geometry selected for this lens.
@@ -240,6 +253,17 @@ function assembleWorld(viewport,overlay,{ world, places, canEnter, uiGame, langu
       }
     }
     try {
+      if (nearWater(x,y) && renderer.context.getExtension('KHR_parallel_shader_compile')) {
+        const programs=[];
+        for (const mesh of [...vessel.ship.children,vessel.wake,fleet.batch]) {
+          const material=mesh.material;
+          geometries.add(mesh.geometry);
+          programs.push({mesh,material,fog:true,environment:true,receiveShadows:renderer.shadowsEnabled});
+          if (mesh.castShadow && renderer.shadowsEnabled) programs.push({mesh,material,pass:'shadow'});
+        }
+        await renderer.preparePrograms(programs);
+        if (disposed || lost) return;
+      }
       await renderer.prepareGeometries([...geometries],{budgetMs:3,maxPerSlice:12,signal:warming.signal});
       canvas.dataset.preparedGeometries=String(geometries.size);
     } catch(error) {
@@ -322,7 +346,7 @@ function assembleWorld(viewport,overlay,{ world, places, canEnter, uiGame, langu
     }
   }
 
-  function update({ x, y, direction, moving, elapsedMs, sailing, opacity = 1 }) {
+  function update({ x, y, direction, moving, elapsedMs, sailing, force, opacity = 1 }) {
     if (!visible || lost || disposed) return;
     if (focusLayer) updateCameraFocus();
     canvas.style.opacity = opacity;
@@ -339,7 +363,9 @@ function assembleWorld(viewport,overlay,{ world, places, canEnter, uiGame, langu
       height = nextHeight;
       renderer.setSize(width, height);
       canvas.dataset.renderSize = width + 'x' + height;
-    } else if (elapsedMs - lastDraw < 30) {
+    } else if (!force && !moving && elapsedMs - lastDraw < 30
+      && lastHeading === direction && lastSailing === sailing && !vessel.wake.visible
+      && lastFocus?.range === motion.target && lastFocus.x === x && lastFocus.z === y) {
       // Use otherwise idle display ticks to prepare the next strip in small slices.
       terrain.pump();
       return;
@@ -351,6 +377,9 @@ function assembleWorld(viewport,overlay,{ world, places, canEnter, uiGame, langu
     const heightAtHero = data.heightAt(x, y);
     const time = reducedMotion.matches ? 0 : elapsedMs / 1000;
     const focus = motion.sample(x, heightAtHero, y, elapsedMs, reducedMotion.matches);
+    lastFocus = focus;
+    lastHeading = direction;
+    lastSailing = sailing;
     const { range } = focus;
     placeWorldCamera(camera, focus, aspect);
     regions.reveal(camera);
@@ -376,9 +405,10 @@ function assembleWorld(viewport,overlay,{ world, places, canEnter, uiGame, langu
     haze[1] = y;
     const farBlend = Math.max(0, (range - 1) / (worldCameraStops.far - 1));
     haze[3] = phone ? farBlend * .063 : 0;
-    terrain.tick(time, haze);
+    terrain.tick(time, haze, sailing ? worldHeadings[direction] : undefined);
     garden.update(x,y,range,time,Boolean(sailing),reducedMotion.matches);
     life.update(x,y,range,time,Boolean(sailing),reducedMotion.matches);
+    canvas.dataset.ferries = String(fleet.update(x,y,time));
     scenery.tick(time, haze, hero.position[1], camera);
     const post = renderer.postProcess;
     post.enabled = farBlend > .01 && !phone;

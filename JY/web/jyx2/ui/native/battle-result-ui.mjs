@@ -62,19 +62,25 @@ function resultRows(result,upright){
   ];
 }
 export function buildBattleResult(W=battleWords(),result=normalizeResultCopy({},W)){
-  // A short receipt should leave the battlefield visible in portrait. Large
-  // parties and crafting lists can still scroll without hiding Continue.
-  const receiptHeight=Math.min(430,Math.max(300,205+27*(result.lines.length+result.detailLines.length)));
-  const build=profile=>col([
-    text('result-title',result.title,{height:51,size:profile.upright?31:35,fontFamily:displayFont,align:'center',
-      color:result.won===false?C.hp:C.gold}),
-    panel([],{semantic:false,width:'40%',height:1,color:C.edge,alpha:.43}),
-    col(resultRows(result,profile.upright),{name:'result-scroll',scroll:'vertical',height:F,padding:6,gap:3}),
-    {type:'button',name:'continue',text:W.continue,width:194,height:B,color:C.gold,textColor:C.night,size:18}
-  ],{name:'battle-paper',anchor:'center',width:profile.width,height:profile.height,padding:20,gap:6,align:'center'});
-  return {label:result.title,area:'safe',skin:{...skin,radius:7},modal:true,
-    root:build({width:'74%',height:'86%'}),portrait:build({width:'94%',height:receiptHeight,upright:true}),
-    tablet:build({width:560,height:receiptHeight}),tabletPortrait:build({width:'86%',height:receiptHeight,upright:true})};
+  // Measure the actual wrapping of each variant. Guessing from the
+  // generic row count can hide the final line of the save notice.
+  const build=({width,upright=false,landscapePhone=false})=>{
+    const rows=resultRows(result,upright);
+    const padding=20,gap=6,titleHeight=51,ruleHeight=1,scrollPadding=6,rowGap=3;
+    const fixed=padding*2+gap*3+titleHeight+ruleHeight+B;
+    const content=scrollPadding*2+rows.reduce((total,row)=>total+row.height,0)+rowGap*Math.max(0,rows.length-1);
+    const height=landscapePhone?'90%':Math.min(430,Math.max(300,fixed+content));
+    return col([
+      text('result-title',result.title,{height:titleHeight,size:upright?31:35,fontFamily:displayFont,align:'center',
+        color:result.won===false?0xb4dddc:C.gold}),
+      panel([],{semantic:false,width:'40%',height:ruleHeight,color:C.edge,alpha:.43}),
+      col(rows,{name:'result-scroll',scroll:'vertical',height:F,padding:scrollPadding,gap:rowGap}),
+      {type:'button',name:'continue',text:W.continue,width:194,height:B,color:result.won===false?0xb4dddc:C.gold,textColor:C.night,size:19,fontFamily:displayFont}
+    ],{name:'battle-paper',anchor:'center',width,height,padding,gap,align:'center'});
+  };
+  return {label:result.title,area:'safe',skin:{...skin,radius:4,dim:.44},modal:true,
+    root:build({width:'74%',landscapePhone:true}),portrait:build({width:'94%',upright:true}),
+    tablet:build({width:560}),tabletPortrait:build({width:'86%',upright:true})};
 }
 
 export function createBattleResultUi(game,{
@@ -94,9 +100,9 @@ export function createBattleResultUi(game,{
   }
   function present(op){
     const description=buildBattleResult(words(),op.copy);
-    return game.show(description,{built:panel=>finishBattlePaper(panel,description),
+    return game.show(description,{built:panel=>finishBattlePaper(panel,description,op.copy.won),
       state:()=>op.copy,gamepad:true,initialFocus:'continue',dismiss:()=>{},bind:{
-        'result-title':{text:()=>op.copy.title,color:()=>op.copy.won===false?C.hp:C.gold},
+        'result-title':{text:()=>op.copy.title,color:()=>op.copy.won===false?0xb4dddc:C.gold},
         continue:{text:()=>words().continue,tap:()=>settle(op,true)}
       }
     });

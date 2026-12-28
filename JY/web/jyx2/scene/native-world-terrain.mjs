@@ -60,6 +60,51 @@ vec3 riverMeadow(vec3 base, vec2 p, float pixel) {
   return base;
 }
 
+// Look through the rippled surface along the reflected camera ray.
+// The low cabin, curved cedar hull and one oblique sail use the ship's
+// actual orientation, without a second render of all 16 terrain chunks.
+vec3 vesselReflection(vec3 water, vec2 tile, vec3 view, vec2 slope, float flicker) {
+  vec2 offset = tile-uCustom[2].xy;
+  if (uCustom[0].w < .5 || dot(offset,offset)>64.) return water;
+  vec2 keel = uCustom[0].yz;
+  vec2 side = vec2(keel.y,-keel.x);
+  vec2 flow = view.xz/max(.19,view.y);
+  vec2 wake = offset + slope*(.76+flicker*.23);
+  float beam = dot(wake,side);
+  float lengthwise = dot(wake,keel);
+  float footprint = length(vec2(beam/.82,lengthwise/1.97));
+  float contact = 1.-smoothstep(.58,1.24,footprint);
+  vec2 deck = wake-flow*.34;
+  float hull = 1.-smoothstep(.79,1.27,length(vec2(dot(deck,side)/.87,dot(deck,keel)/1.84)));
+  vec2 roof = wake-flow*.86;
+  float cabin = 1.-smoothstep(.42,.74,max(abs(dot(roof,side)),abs(dot(roof,keel))));
+  // A shallow angle gradually dissolves the cloth into the sky.
+  float angle = dot(flow,side);
+  float height = beam*angle/(angle*angle+.014);
+  float reach = dot(wake-flow*height,keel);
+  float sail = smoothstep(.98,1.39,height)*(1.-smoothstep(2.48,2.89,height));
+  sail *= smoothstep(.18,.56,abs(angle))*(1.-smoothstep(.54,.85,abs(reach-1.26)));
+  float post = (1.-smoothstep(.03,.129,abs(reach-.67)))*smoothstep(.3,.7,height)*(1.-smoothstep(2.72,3.,height));
+  water = mix(water, vec3(.025,.065,.071),.42*max(sail,post));
+  water = mix(water, vec3(.054,.079,.068),.48*cabin);
+  water = mix(water, vec3(.114,.074,.045),.51*hull);
+  return water * (1.-.57*contact);
+}
+
+// River pebbles share world coordinates across the gutters. Stagger the
+// bands, then soften their edges well before subpixel details can sparkle.
+vec3 gravel(vec3 sand, vec2 p, float pixel) {
+  vec2 bed = p*vec2(4.29,5.61);
+  bed.x += .5*mod(floor(bed.y),2.);
+  float tone = riverNoise(floor(bed)*2.13);
+  vec2 uv = fract(bed)-.5;
+  uv += vec2(tone-.5,fract(tone*3.52)-.5)*.27;
+  float size = .12+.19*tone;
+  float stone = (1.-smoothstep(size*.56,size+pixel*1.1,length(uv)))*(1.-smoothstep(.035,.12,pixel));
+  vec3 flint = mix(vec3(.081,.073,.052),vec3(.337,.304,.213),tone)*(.8-uv.y);
+  return mix(sand,flint,stone);
+}
+
 vec4 customFragment(vec4 lit, vec3 world, vec3 normal, vec2 uv) {
   float edge = lit.a;
   float shore = smoothstep(.21, .70, edge);
@@ -85,9 +130,10 @@ vec4 customFragment(vec4 lit, vec3 world, vec3 normal, vec2 uv) {
   vec2 p = vec2(dot(tile,across),dot(tile,along));
   float eddy = riverNoise(p*vec2(.46,.64)+vec2(.023,-.041)*time);
   float veil = riverNoise(p*vec2(.128,.19)+.52*eddy);
-  float swell = sin(3.71*p.y+.95*p.x+5.3*eddy-.91*time);
-  float ripple = sin(9.4*p.y-1.76*p.x+4.8*eddy+1.12*swell+1.41*time);
-  float chop = sin(15.6*p.y+3.98*p.x+2.27*swell+.86*ripple-2.04*time);
+  float wind = riverNoise(p*vec2(1.43,2.32)+vec2(.113,-.224)*time);
+  float swell = sin(3.71*p.y+.95*p.x+5.3*eddy-.91*time+.99*wind);
+  float ripple = sin(9.4*p.y-1.76*p.x+4.8*eddy+1.12*swell+1.41*time+3.67*wind);
+  float chop = sin(15.6*p.y+3.98*p.x+2.27*swell+.86*ripple-2.04*time-3.12*wind);
   float fine = 1.-smoothstep(.072,.24,pixel);
 
   // Approximate the reflected sky with a sloped normal and two bands of
@@ -97,26 +143,39 @@ vec4 customFragment(vec4 lit, vec3 world, vec3 normal, vec2 uv) {
              + across*(.077*(eddy-.5)+.041*ripple);
   vec3 reflected = reflect(-view,normalize(vec3(slope.x,1.,slope.y)));
   float horizon = 1.-smoothstep(.03,.74,reflected.y);
-  float amber = smoothstep(.62,.97,dot(reflected.xz,vec2(-.827,-.562)));
-  float sun = smoothstep(.28,.85,veil)*(.39+.61*amber);
-  vec3 sky = mix(vec3(.224,.409,.464),vec3(.546,.675,.628),horizon);
-  sky = mix(sky,vec3(.94,.702,.418),sun*horizon);
-  float shallow = 1.-smoothstep(.46,.96,edge);
-  vec3 water = mix(vec3(.013,.093,.127),vec3(.061,.236,.233),.82*veil+.18*eddy);
-  water = mix(water,vec3(.112,.324,.258),.74*shallow);
-  water = mix(water,sky,.089+.37*horizon*horizon+.084*sun);
-  float spark = smoothstep(.63,.985,.64*ripple+.36*chop)
-              * smoothstep(.18,.87,swell*.62+eddy);
-  water += mix(vec3(.27,.39,.36),vec3(.94,.679,.332),sun)*spark*fine;
+  float amber = smoothstep(.843,.998,dot(normalize(reflected.xz),vec2(-.745,-.667)));
+  float sun = smoothstep(.28,.85,veil)*(.16+.84*amber);
+  vec3 sky = mix(vec3(.188,.368,.422),vec3(.528,.677,.637),horizon);
+  vec2 reflection = normalize(reflected.xz);
+  float ridge = .083+.059*sin(reflection.x*31.)+.041*sin(reflection.y*87.);
+  sky = mix(vec3(.133,.255,.286),sky,smoothstep(ridge-.095,ridge+.13,reflected.y));
+  sky = mix(sky,vec3(1.,.703,.362),sun*horizon);
+  float shallow = 1.-smoothstep(.48,.995,edge);
+  vec3 water = mix(vec3(.006,.057,.089),vec3(.037,.189,.182),.78*veil+.22*eddy);
+  water = mix(water,vec3(.096,.323,.261),.81*shallow);
+  water = mix(water,sky,.057+.43*horizon*horizon+.085*sun);
+  float glint = smoothstep(.67,.982,.59*ripple+.41*chop)
+              * smoothstep(.44,.96,.68*wind+.36*eddy+.15*swell);
+  float path = smoothstep(.81,.99,dot(reflected,normalize(vec3(-.754,.314,-.641))));
+  water += mix(vec3(.105,.23,.232),vec3(1.02,.81,.45),path)*glint*fine;
+  water += vec3(.091,.072,.031)*path*(.1+max(0.,swell))*(.44+.56*wind);
+  water = vesselReflection(water,tile,view,slope,chop);
   water *= mix(vec3(.61,.69,.76),vec3(1.),smoothstep(.85,1.30,exposure));
 
   // The bed shows through inside the existing mask. Break up the wet
   // fringe along its contour without moving the land/water transition.
-  vec3 sand = mix(lit.rgb,vec3(.262,.207,.111),wash*.56);
+  vec3 sand = mix(lit.rgb,vec3(.262,.207,.111),wash*.58);
+  if (shallow > .001) {
+    float wet = smoothstep(.21,.395,edge);
+    sand = mix(sand,gravel(sand,tile+slope*wet*.11,pixel),wet);
+    sand *= mix(vec3(1.),vec3(.62,.73,.76),wet);
+    float caustic = 1.-smoothstep(.01,.18+.98*pixel,abs(ripple*.44+swell+.56*chop));
+    sand += vec3(.134,.172,.135)*wet*caustic*fine;
+  }
   float phase = edge*34.+time*1.44+3.84*eddy+.61*ripple;
   float lace = 1.-smoothstep(.08,.47+contour*14.,abs(mod(phase,6.283185)-3.141593));
-  float foam = wash*lace*(.29+.71*smoothstep(.09,.66,eddy+.31*chop));
-  water = mix(water,sand*vec3(.73,1.07,1.22),wash*.28);
+  float foam = wash*lace*(.14+.86*smoothstep(.24,.75,wind+.24*chop));
+  water = mix(water,sand*vec3(.73,1.07,1.22),shallow*.57);
   water += vec3(.356,.416,.332)*foam;
   return vec4(landscape(mix(sand, water, shore), world), 1.0);
 }`;
@@ -306,8 +365,11 @@ export async function createNativeWorldTerrain(data) {
     } };
   }
   return { chunk, prefetch: stream.update, pump: stream.pump, dispose: stream.dispose,
-    tick(time, haze) {
+    tick(time, haze, bearing) {
       shader.uniforms[0] = time;
+      shader.uniforms[1] = bearing === undefined ? 0 : Math.sin(bearing);
+      shader.uniforms[2] = bearing === undefined ? 0 : Math.cos(bearing);
+      shader.uniforms[3] = Number(bearing !== undefined);
       shader.uniforms.set(haze, 8);
     } };
 }

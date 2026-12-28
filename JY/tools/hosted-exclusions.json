@@ -1,0 +1,432 @@
+{
+  "revision": "824fa1c8a1944153644c6c0b9b93bdcccb80211f",
+  "source": "9a09199453028cd5fc1797712efba5b0d3d407e1190fd212ba1f970722a2107c",
+  "reason": "Desktop title frames except the two public API frames (203 and 205), and desktop cloud overlays. Neither game server exposes them. No script, configuration or list references them. New title and skies use separate assets.",
+  "excluded": [
+    {
+      "path": "resource/cloud/0.png",
+      "bytes": 8342,
+      "sha256": "87505901f8c0932bc930442f59fe4e3275a925ec9bd2f91f669a373bf0567b40"
+    },
+    {
+      "path": "resource/cloud/1.png",
+      "bytes": 1845,
+      "sha256": "aba700d713c5bbf704ee672553119a67a07111235d8e3ec0aef950d32736d893"
+    },
+    {
+      "path": "resource/cloud/2.png",
+      "bytes": 2208,
+      "sha256": "9edc51735af70c7a1e42df2796d169325444885adf27f2a6cd084ea6c5eb413c"
+    },
+    {
+      "path": "resource/cloud/3.png",
+      "bytes": 679,
+      "sha256": "1b9a9adac5b27d4d07d10692e7c75dcabb3f8a1fcaf39a4a940cc9a95881ec60"
+    },
+    {
+      "path": "resource/cloud/4.png",
+      "bytes": 1259,
+      "sha256": "a66d65d9f74bec8d9d2acfcd1e0282eabf5110d3f630509b87e7595a5f54aa0f"
+    },
+    {
+      "path": "resource/cloud/5.png",
+      "bytes": 1869,
+      "sha256": "cf544712525e1d6a4b8cd9b8cad449646bfadb35a4de7b386b1a3901562c672a"
+    },
+    {
+      "path": "resource/cloud/6.png",
+      "bytes": 2258,
+      "sha256": "d6fc6af48e4a723202cdf49d31bb5c90c99059e78bacff8299188c1821975bf6"
+    },
+    {
+      "path": "resource/cloud/7.png",
+      "bytes": 688,
+      "sha256": "77faf493cd56240e175276cdd7d2dc5e0fa298f2f477fa3925f1916adcea5457"
+    },
+    {
+      "path": "resource/cloud/8.png",
+      "bytes": 70032,
+      "sha256": "dd92751252d5251e7c1d28d0a827fc9ddda6f742010c9d3deccf8d1c63335e08"
+    },
+    {
+      "path": "resource/cloud/9.png",
+      "bytes": 87642,
+      "sha256": "da36fd6406b815153edf578f9446752c01a83604a9856a7c148b58e23060d2b5"
+    },
+    {
+      "path": "resource/cloud/index.ka",
+      "bytes": 40,
+      "sha256": "fe0deace3a26b9c51f287641d0b617943be763ab85d3436e5ca6a3b2f454fe58"
+    },
+    {
+      "path": "resource/cloud/index.txt",
+      "bytes": 76,
+      "sha256": "6db604ddc802efbe1c3c3a957195b526a15568e2fccca0a5fbde43e3735a3860"
+    },
+    {
+      "path": "resource/title/101.png",
+      "bytes": 912,
+      "sha256": "70ee7182beca975b272ae27d256e4b6bcf587fdbd39bf7cd0b7ec5cc2850daf1"
+    },
+    {
+      "path": "resource/title/102.png",
+      "bytes": 29377,
+      "sha256": "cd180107e066b93988ffc1526a8b6b9bfbb1e4506a0335b1df4a25ed8738b5ce"
+    },
+    {
+      "path": "resource/title/103.png",
+      "bytes": 16895,
+      "sha256": "10e06496f5e3bce7e69126d8c5cdb027067d53325c4544fb9689eeafeed104ae"
+    },
+    {
+      "path": "resource/title/104.png",
+      "bytes": 3624,
+      "sha256": "c4e5fa9c7af725ae7337115a50366137b76237350daf1005d3ecf8ef33d2d4d3"
+    },
+    {
+      "path": "resource/title/105.png",
+      "bytes": 3652,
+      "sha256": "d0933f6c2f6bbcc12940852a8fa1b68cfee589b0a2380b7618f78c6583a64d67"
+    },
+    {
+      "path": "resource/title/122.png",
+      "bytes": 4310,
+      "sha256": "c7905b0b3eee53c7ea09c8c23ed00cda5cfcc6fda462cfc2a04bf742849eb898"
+    },
+    {
+      "path": "resource/title/123.png",
+      "bytes": 4155,
+      "sha256": "84b684243fdf3cad9867bd87db7849b02281c83855465eadbb314ea43209fd07"
+    },
+    {
+      "path": "resource/title/124.png",
+      "bytes": 4023,
+      "sha256": "f97e216c5027102c31c782fe5397c85a8299a2f53edcfc003d1e285f2adf04f8"
+    },
+    {
+      "path": "resource/title/125.png",
+      "bytes": 4061,
+      "sha256": "55400cd322426c83375896f4802c6eda98409cbd4e52259b8ace4a94cbee7434"
+    },
+    {
+      "path": "resource/title/126.png",
+      "bytes": 1753165,
+      "sha256": "2fb96b22c5cea63c3071d5b0f6c207284bfae3a5c67bb077c8997cd6747bcbd8"
+    },
+    {
+      "path": "resource/title/127 - 副本.png",
+      "bytes": 1244,
+      "sha256": "f74815daf4f39204461f2dc88f2500461c5467b26c9fdf5c82c22380a3737427"
+    },
+    {
+      "path": "resource/title/127.png",
+      "bytes": 1208,
+      "sha256": "d526326bc186b546b92eb76075a2884c3301bdcac9143619502e6e77ba6ed99d"
+    },
+    {
+      "path": "resource/title/150.png",
+      "bytes": 531538,
+      "sha256": "88a944357a72df7dae0e886033c7bddf42a21c6618de65a1804d70a5fef85951"
+    },
+    {
+      "path": "resource/title/151.png",
+      "bytes": 921524,
+      "sha256": "afd64c2e8d0a9b9feaa7942b8dfb1e61d42a072a240e3b2caa1a80567a001077"
+    },
+    {
+      "path": "resource/title/152.png",
+      "bytes": 1047359,
+      "sha256": "c7430326a06c08dc42bab93d7f15a4b2002a27a4a400d68d1626994dd5a98ccb"
+    },
+    {
+      "path": "resource/title/153.png",
+      "bytes": 1064790,
+      "sha256": "9cf0db04105627485c279a137e2cd84d27be865b0ea6210ce22351a1c0cefe33"
+    },
+    {
+      "path": "resource/title/154.png",
+      "bytes": 404438,
+      "sha256": "8153637736f443e023538d62e5bd6caa693e070e8fc8b6e57f00d02d7b3b1264"
+    },
+    {
+      "path": "resource/title/155.png",
+      "bytes": 1611565,
+      "sha256": "433b8ed62bb5e80a30b9db08700161f187b56489c0485ceefbec4e606653d901"
+    },
+    {
+      "path": "resource/title/2007.png",
+      "bytes": 24118,
+      "sha256": "f182d259716b45489c0157dcaffa6101eb6a3793f902af6b93fc6bcac25bbecd"
+    },
+    {
+      "path": "resource/title/2009.png",
+      "bytes": 3319,
+      "sha256": "1dd7614925d3aea002ae4383fb21cff27f34613798cbe86ec5a2b3e1058a3c1b"
+    },
+    {
+      "path": "resource/title/201.png",
+      "bytes": 622,
+      "sha256": "bf58aeb77b56458d22334fd370b47f4cecc1014507b156f0d64ba433f2553fcc"
+    },
+    {
+      "path": "resource/title/2010.png",
+      "bytes": 3344,
+      "sha256": "0376dd4f46a28dd2e79edb34521767d70146830c584c63a7be55044a6e0228e2"
+    },
+    {
+      "path": "resource/title/2011.png",
+      "bytes": 4283,
+      "sha256": "30f9fc419420daad76df27152f6e9b40f2d32e2c465889ecfc690156b8777ef0"
+    },
+    {
+      "path": "resource/title/2012.png",
+      "bytes": 3315,
+      "sha256": "4ffc667e50135542a39505f695a20a3a4ac683bfaa26100b6a89cdc1fafd8b9b"
+    },
+    {
+      "path": "resource/title/2013.png",
+      "bytes": 4182,
+      "sha256": "6c9e6c0f30340e69b58c635c09452ce77002e08c00a956122e0ea80f2d9fc98d"
+    },
+    {
+      "path": "resource/title/202.png",
+      "bytes": 73480,
+      "sha256": "ed6e8514e402f1967508392e48f0e6ccf4dd3a0eded1ea47f2f1d56a9ec241ae"
+    },
+    {
+      "path": "resource/title/2020.png",
+      "bytes": 115271,
+      "sha256": "908cce618ba8c8e9bcc83b82da793452e0b74641545ec68e5ac1701fd063ef08"
+    },
+    {
+      "path": "resource/title/2021.png",
+      "bytes": 22999,
+      "sha256": "f00c8d1b0aaedd8e29b7ea615a33269e7a010f6197e4e0998da555132eb78d71"
+    },
+    {
+      "path": "resource/title/2022.png",
+      "bytes": 1044859,
+      "sha256": "d32e7ce1b97655ef1cd0cc6ef2d5bc90c45d4fe1ff55638ee2b4ef4fb5bf739f"
+    },
+    {
+      "path": "resource/title/204.png",
+      "bytes": 481139,
+      "sha256": "8b9f92e90954c579047ff6a280e981418421b74e8fed63ed8ffc76470b61ca9b"
+    },
+    {
+      "path": "resource/title/206.png",
+      "bytes": 1676889,
+      "sha256": "43c6b48d7cab9d321591277d2409c5004799e25cf879bd78d6abf18bafba2a74"
+    },
+    {
+      "path": "resource/title/2100_0.png",
+      "bytes": 7764,
+      "sha256": "960c671b2abe3c4dd3d1ed6bc0c7184fbc6ed427939ec1bf5ea880f124f55534"
+    },
+    {
+      "path": "resource/title/2100_1.png",
+      "bytes": 7971,
+      "sha256": "96d9d6fedbe05bd81541d0265d7e37160dbb12595a239045085d7185ec75f0b2"
+    },
+    {
+      "path": "resource/title/2100_2.png",
+      "bytes": 7834,
+      "sha256": "f119ee04270b324572e1fa1ef5d84c3c2db6b29f6acd096e5954566500c81117"
+    },
+    {
+      "path": "resource/title/2100_3.png",
+      "bytes": 7870,
+      "sha256": "decda3f260b2658f34dc961cf36daddb4a197b5d9ffdf948080a9e32b9434df1"
+    },
+    {
+      "path": "resource/title/2100_4.png",
+      "bytes": 8134,
+      "sha256": "9f6d5760193450a5bdc7cb0cfc92029389585dc8e1f588e657bb340dd0eaf815"
+    },
+    {
+      "path": "resource/title/2100_5.png",
+      "bytes": 7974,
+      "sha256": "ab72233a0613e9a1183f13944ef63b558a6414d76ab35cdb98fa71a5dd5d84c3"
+    },
+    {
+      "path": "resource/title/2100_6.png",
+      "bytes": 7997,
+      "sha256": "425dcedfe122a12a4ffe92ea9fe06b109c8413545fb136a3ec5615d896a3c476"
+    },
+    {
+      "path": "resource/title/2100_7.png",
+      "bytes": 8129,
+      "sha256": "e3c62add2f650719a092af23183e421cec7ad767aa739928dd66fa023834b660"
+    },
+    {
+      "path": "resource/title/2101_0.png",
+      "bytes": 8493,
+      "sha256": "80f4cc24165507be5a95dc9405a67101bb26b00a49424110f93f0d93babcf2c1"
+    },
+    {
+      "path": "resource/title/2101_1.png",
+      "bytes": 8700,
+      "sha256": "7ce09a20f37c3413cfd99d67bedcb97f043ceee82244fa85221135bfaa8027b1"
+    },
+    {
+      "path": "resource/title/2101_2.png",
+      "bytes": 8538,
+      "sha256": "fd20d74c1c3f4dbee40152b88f76980f7d286642fc34783d86380d28375fae64"
+    },
+    {
+      "path": "resource/title/2101_3.png",
+      "bytes": 8572,
+      "sha256": "730a7f102e7b7e4c4a97412a7d99027a56ef1b14fbc275731ee715353abc6fbd"
+    },
+    {
+      "path": "resource/title/2101_4.png",
+      "bytes": 8709,
+      "sha256": "81747f29f2394b2418b9857fdbd19c4311f58c1a8f4b8cf19080a31c7eee8b5f"
+    },
+    {
+      "path": "resource/title/2101_5.png",
+      "bytes": 8705,
+      "sha256": "ccdbd098bc53fa4b70bc6a3a0324dd6dfd7c76d64b68e413c6ce507bad230db1"
+    },
+    {
+      "path": "resource/title/2101_6.png",
+      "bytes": 8766,
+      "sha256": "1fefa88a235abaff6111ddb5f9b9f860891bd67b43d88a8be10356e05d008b89"
+    },
+    {
+      "path": "resource/title/2101_7.png",
+      "bytes": 8816,
+      "sha256": "85dc1695ceb9c8ed86cf4da89fa5789b27ec8a7caba7113a893e707186a4d704"
+    },
+    {
+      "path": "resource/title/23.png",
+      "bytes": 10895,
+      "sha256": "6e8396e2296027ebec5f6d37bf06ee2a7b57cd89289ac060495e11cb54031193"
+    },
+    {
+      "path": "resource/title/24.png",
+      "bytes": 10584,
+      "sha256": "72334633e61984708950f9445993621a19c33f4787fec1f51d9f08bbdef51f40"
+    },
+    {
+      "path": "resource/title/25.png",
+      "bytes": 11254,
+      "sha256": "5a76ad9dadfc75ea03191c3aa1286222762b2107c573acbc42d410043713a3d5"
+    },
+    {
+      "path": "resource/title/26.png",
+      "bytes": 11828,
+      "sha256": "a8d59f1ae14367e205d0666c537f839bae7d6329add027615cf075dd93fb55ae"
+    },
+    {
+      "path": "resource/title/27.png",
+      "bytes": 7633,
+      "sha256": "477cdd4faf453cefcf7035d04645846faa6d4a8944f97246893d00241173ec14"
+    },
+    {
+      "path": "resource/title/28.png",
+      "bytes": 7618,
+      "sha256": "bcd0fefa428a7001d7cc3dee8a0e32261791c4392c3307cde14a5c69649ec795"
+    },
+    {
+      "path": "resource/title/29.png",
+      "bytes": 7680,
+      "sha256": "c4c1b2befba35a5c90c9225e5d9946ea6dfdf0af99317c72a146aedd3089fa5c"
+    },
+    {
+      "path": "resource/title/3.png",
+      "bytes": 4389,
+      "sha256": "5d8385212432d9885309f762d4102855185d75b54090f6e9144d3c4cd1f7b12c"
+    },
+    {
+      "path": "resource/title/30.png",
+      "bytes": 7679,
+      "sha256": "cbaeae66b6e6e0c49445ca3258690e46461fe2cb96c5ba95831ff45925f864a1"
+    },
+    {
+      "path": "resource/title/300.png",
+      "bytes": 11208,
+      "sha256": "824ae27a18fe9769eeb8bca6ca86dbe599ea51fc741900abc87058ae8016494d"
+    },
+    {
+      "path": "resource/title/301.png",
+      "bytes": 10050,
+      "sha256": "dedc7027c1212756d13292854b6d6ae456e8fa5f60d4e2ef7d4b66da5692c8cd"
+    },
+    {
+      "path": "resource/title/302.png",
+      "bytes": 11051,
+      "sha256": "b4c3af901df18b21ffd9a254bfd6a066e83aaae71efface600646b7825bb7590"
+    },
+    {
+      "path": "resource/title/303.png",
+      "bytes": 9896,
+      "sha256": "4545cd72f76f74dc33795ef49faa4b163136f53095c344686413e5357cc510b3"
+    },
+    {
+      "path": "resource/title/304.png",
+      "bytes": 11559,
+      "sha256": "c8c0788a99273f403ae709a3763ba5fb6d6e23cb28b6bdbf609f5fb141ad0f73"
+    },
+    {
+      "path": "resource/title/305.png",
+      "bytes": 10342,
+      "sha256": "d5fb7eeb75a9e0cc8824cc161ef6d7703c64b7f30b71b39e03426d0784882a16"
+    },
+    {
+      "path": "resource/title/306.png",
+      "bytes": 10763,
+      "sha256": "b5e3560ca1f26021e2c75909a00cb134ec5748116bf148ded5624081785d571a"
+    },
+    {
+      "path": "resource/title/307.png",
+      "bytes": 9595,
+      "sha256": "874de121b339cc5a615b56c072882f2b90c37337307b6806bcb04ccd116c8e4b"
+    },
+    {
+      "path": "resource/title/308.png",
+      "bytes": 3711,
+      "sha256": "ab527892ea1f411c9fe49cd3382e5697756d54cae1aa6bb031ad3a86a93f4905"
+    },
+    {
+      "path": "resource/title/310.png",
+      "bytes": 3929,
+      "sha256": "18cc5f361787df65248435e69dccad0c3f1671c5359de3238185e39189aa920d"
+    },
+    {
+      "path": "resource/title/312.png",
+      "bytes": 2816,
+      "sha256": "b4af73e52266be570c2c163d987e64348066db311b41e7a382000529c0136c6b"
+    },
+    {
+      "path": "resource/title/320.png",
+      "bytes": 21970,
+      "sha256": "c39edc759ba1ac642cd978d7ab910f04ea9580f71160cb73c0178a5cb14ad520"
+    },
+    {
+      "path": "resource/title/4.png",
+      "bytes": 4223,
+      "sha256": "db43aaca3cdf446d975342b58a691b5b6ceda058acb1c89090a363b3e9d21f49"
+    },
+    {
+      "path": "resource/title/5.png",
+      "bytes": 4451,
+      "sha256": "99cd9ff316f9d13bfdebba5c3e888c0fd45b32829a139f1ca941027056df6c2f"
+    },
+    {
+      "path": "resource/title/6.png",
+      "bytes": 4667,
+      "sha256": "cca82479cb845c322cecd3de8c8226b26b83b49e6aff8d5c0e07bab6ae6d821a"
+    },
+    {
+      "path": "resource/title/7.png",
+      "bytes": 10568,
+      "sha256": "eb7369ec316300eb2f2b0db55c19f09d0ca4210d5d82c6b0653b38988ae94d5d"
+    },
+    {
+      "path": "resource/title/8.png",
+      "bytes": 11786,
+      "sha256": "b88233f2219c2f56405daf012837181eb6f2c6db500343dd193b23d7666d99e1"
+    }
+  ]
+}

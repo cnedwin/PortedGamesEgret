@@ -47,11 +47,11 @@ async function loadModules() {
     hook.deregister();
   }
 }
-const [sevenZip, { createPackData }, { createPackFetch }, { findTilePath }, { worldBuildingKind, worldBuildingFootprints },
+const [sevenZip, { createPackData }, { createPackFetch }, { findTilePath, createTravelRules, unpackMap: decodeMap }, { worldBuildingKind, worldBuildingFootprints },
   { createWorldTerrainData }, { createWorldPlacements }, { createNativeWorldShip }, { Object3D }] = await loadModules();
 
 // Use the same archive decoder, SQLite reader, art list and map API as the shipped browser build.
-async function openWorld() {
+async function openArchive() {
   const zip = await sevenZip({ print() {}, wasmBinary: bytes('browser/vendor/sevenzip-wasm/sevenzip-wasm.wasm') });
   const files = [
     'config/kysmod.ini', 'save/0.zip', 'resource/mmap.zip',
@@ -65,6 +65,10 @@ async function openWorld() {
     paths: files.concat(zip.FS.readdir('/game/script/event-cifa').map(name => 'script/event-cifa/' + name)),
     read: async path => files.includes(path) ? zip.FS.readFile('/game/' + path) : undefined,
   };
+  return store;
+}
+async function openWorld() {
+  const store = original ? await openArchive() : await (await import('./hosted-store.mjs')).openHostedStore();
   // Only the packaged SQL.js WASM is requested via fetch in this Node process.
   const fetch = globalThis.fetch;
   try {
@@ -91,7 +95,7 @@ async function openWorld() {
 // The movement handlers live inside the page closure. Run their exact bodies without
 // booting the DOM or copying their decisions into a second navigation implementation.
 // Reject missing or ambiguous boundaries instead of silently skipping a handler.
-function readMovement() {
+function readHistoricalMovement() {
   const source = bytes('web/main.mjs').toString().replaceAll('\r\n', '\n');
   function declaration(name) {
     const pattern = new RegExp('^( *)(?:const ' + name + ' = [^\\n]*?;$|const ' + name
@@ -136,7 +140,36 @@ function readMovement() {
   return (scene, isWorld = false) => factory(scene, isWorld, findTilePath, data, catalog, scenes, available);
 }
 const { data, json, catalog, available, scenes } = await openWorld();
-const movement = readMovement();
+// Use the same live navigation API as the play shell. Only the immutable
+// historical revision above still requires the legacy source adapter.
+function currentMovement(scene, isWorld = false) {
+  const game = { ...data.base, party: data.party, scenePatches: new Map(), roleState: [] };
+  const rules = createTravelRules({ scene, isWorld, scenes, game, config: data.config, catalog, available });
+  return { game, ...rules, unpackMap: decodeMap, route(from, to) {
+    const plan = rules.plan(from, to);
+    if (!plan?.path) return null;
+    const route = plan.path.map(step => [step.x, step.y, step.facing]);
+    let { x, y } = from, facing = 0, movedTo;
+    for (const step of plan.path) {
+      facing = step.facing;
+      const next = rules.step(x, y, facing);
+      assert.ok(!next.blocked && step.x === next.x && step.y === next.y);
+      x = next.x;
+      y = next.y;
+      const door = isWorld && rules.entranceAt(x, y);
+      if (door) {
+        movedTo = rules.enter(door, x, y, facing);
+        break;
+      }
+    }
+    if (!movedTo && plan.target) {
+      facing = rules.turn(x, y, plan.target);
+      if (facing >= 0 && plan.entrance) movedTo = rules.enter(plan.entrance, x, y, facing);
+    }
+    return { route, x, y, facing, movedTo, sailing: rules.sailingAt(x, y) };
+  }};
+}
+const movement = original ? readHistoricalMovement() : currentMovement;
 const { unpackMap } = movement(data.world, true);
 const world = unpackMap(await json('world'));
 const { width, height, layers } = world;

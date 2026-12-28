@@ -20,9 +20,9 @@ The original default names, events, combat rules, save format and `JY/` address 
 
 ## 浏览器完整版 · Full browser game
 
-请通过 HTTPS 或本机 localhost 打开试玩页。先呈现原生资料准备页、设置和帮助，后台下载并检查约 37.4 MB 的原版运行数据；数据就绪后可进入游戏。回访时直接使用浏览器里的数据和存档。如果在线数据不可用，可以导入自备的 4in1 `.7z` 压缩包或其中的 `game` 文件夹。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/JY/)
+通过 HTTPS 或 localhost 打开[试玩页](https://cnedwin.github.io/PortedGamesEgret/JY/)。首次进入读取核心资料，选好人物或存档后按目的地加载。想在无网络时游玩，可在地址后加 `?offline=1` 先完整预备。仍可导入自备的 4in1 `.7z` 或 `game` 文件夹。
 
-Use HTTPS or localhost. The native preparation screen offers settings and help while approximately 37.4 MB of runtime data is downloaded and validated in the background. Play becomes available once the data is ready. Returning players use the game data and saves stored in their browser. If hosted data is unavailable, import your own 4in1 `.7z` archive or its `game` folder. [Play online](https://cnedwin.github.io/PortedGamesEgret/JY/)
+Use HTTPS or localhost. [Play online](https://cnedwin.github.io/PortedGamesEgret/JY/) with a small core group and destination-specific downloads. Use `?offline=1` while online to prepare the full game in that browser. The original 4in1 archive and folder imports remain available.
 
 [原项目的 4in1 资源说明 · Original 4in1 resource information](https://github.com/scarsty/kys-cpp#readme)
 
@@ -38,11 +38,12 @@ Set out commits the automatic save. Back leaves the previous character intact. I
 
 ## 探索与操作 · Travel and controls
 
-- 标题左侧开始或继续旅程，读档、设定和指南独立排列。拖动左下摇杆移动和连续转向，松开即停。也可点地面寻路。右下方可对话、开行囊或呼出江湖选单。
-- 在对白里点「回看」翻阅手卷。在江湖行囊里点选物品查看说明，再点同一件或按「使用」。战斗道具仍可直接选择。
-- 触屏战斗只有一个可走格时会自动预览该格，按确认才会移动。取消可重新选指令。
+- 标题左侧开始或继续旅程，读档、设定和指南独立排列。拖动左下摇杆移动和连续转向，松开即停。也可点地面寻路。右下方可开行囊或呼出江湖选单。大地图按「附近」或 Enter 可查看可到达的地点和实际路程，选定后沿路前往。室内按「對話」与面前的人物交谈。身旁只有一个目标并且未面向对方时，先转身，再次确认才互动。
+- 在对白里点「回看」翻阅手卷。长段落先翻到末行再继续。同一次游玩中，完整读过的场景对白再次出现时可点「跳過已讀」，遇到新台词、选择或其他事件指令会停下。在江湖行囊里点选物品查看说明，再点同一件或按「使用」。战斗道具仍可直接选择。
+- 客栈确认页列出房价、余额、缺少的银两或付款后的余款。钱不够仍可选择住店，掌柜会按原剧情答复。
+- 触屏战斗只有一个可走格时会自动预览该格，按确认才会移动。取消可重新选指令。空放、满血医疗和未中毒时解毒会显示红色感叹号，仍可确认执行。
 
-Drag the stick to steer, release to stop or tap terrain to navigate. The lower-right controls open dialogue, the inventory and the travel menu. Review past lines on the scroll. Tap an inventory item once to inspect it, then tap it again or press Use. In battle, item selection stays immediate. A sole legal movement tile previews automatically and still needs confirmation.
+Drag the stick to steer, release to stop or tap terrain to navigate. On the world map, Nearby or Enter lists reachable gates by walking distance. Choose one to follow a route. Indoors, Talk turns to a single adjacent target if needed. Confirm again to interact. At inns the room price and available silver appear before the choice. Review past lines on the scroll. Continue reveals any remaining lines before advancing. Skip read works on repeated scene dialogue in the current journey and pauses at new lines, choices and other script commands. Tap an inventory item once to inspect it, then tap it again or press Use. In battle, item selection stays immediate. A sole legal movement tile previews automatically and still needs confirmation.
 
 ### 看路与行船 · Camera and sailing
 
@@ -62,13 +63,15 @@ Look for the brush and half-open scroll in the study. Follow the runner past the
 
 ## 运行与开发 · Run and develop
 
+[架构与运行边界 · Architecture](ARCHITECTURE.md)
+
 游戏使用白鹭原生 World3D 和 WebGL2。角色移动、剧情事件、战斗和存档使用同一套游戏状态。项目内的 `web/` 是浏览器客户端，`src/` 是游戏规则，`tools/` 负责本地资源读取和启动。
 
 The game uses Egret World3D and WebGL2. Movement, story events, combat, and saves share the same game state. The browser client lives in `web/`, the game rules in `src/`, and local launch and data tools in `tools/`.
 
-大地图上点地面或地标即可寻路。路线和终点会显示在画面上，点另一处可以改道。战斗中，手机点高亮格可预览移动路线、武学范围或暗器目标，再按「确定」执行。PC 可悬停预览移动、单击执行，武学和暗器点选后按 Enter 确认。
+大地图上点地面或地标即可寻路。路线和终点会显示在画面上，点另一处可以改道。战斗中，青色表示移动范围，朱色表示攻击范围。点亮格预览路线或招式，选定后按「前往」「出招」或 Enter 执行。落点有误可改选，按 Esc 可取消。按「更多」调整镜头、开关动镜或休息。
 
-Select terrain or a landmark on the world map to see your route and destination. Select another point to reroute. In combat, tap a highlighted tile to preview movement, a skill area, or a thrown-weapon target, then confirm. On PC, hover to preview movement and click to move. Select a skill or thrown-weapon target and press Enter to confirm.
+Select terrain or a landmark on the world map to see your route and destination. Select another point to reroute. In combat, jade marks movement and vermilion marks attacks. Pick a tile to preview the path or technique. Choose Go, Cast or Enter to commit. Pick another tile to change your aim or press Esc to cancel. Open More to rest, zoom or toggle camera motion.
 
 高像素密度手机按可见区域分别设置大地图、室内和战斗画布。地名在接近时才绘制，拉远镜头能看到随高度变化的雾效。小虾米居与客栈的木框、铺石、茶具和人物衣饰沿用原有贴图。详见[真机对照记录](QUALITY.md)。
 
@@ -76,22 +79,9 @@ On high-density phones, the world, rooms and battle board each have their own pi
 
 ### 部署在线游戏数据 · Deploy hosted game data
 
-使用有公开分发授权的原版运行数据制作 `.7z`，保留 `game/` 顶层目录。原版需要 `game/` 下的配置、资源、事件脚本、音乐、音效、清单和初始存档 `save/0.zip`。把 `data/full-game.json` 放进 JY 的站点部署产物。下面的 `bytes` 必须填入归档文件的实际字节数，可以用 `node -p "require('node:fs').statSync(process.argv[1]).size" path/to/jy-original.7z` 获取。
+请一并部署 [资料清单、分组和离线索引](data/README.md)，切勿把原始整包和角色备份放回站点。导出时必须在仓库根使用项目的 Pages 工具，先还原共享引擎，再打包场景。若改动入口、资源或模块，请按文末顺序更新两个清单。
 
-Build a `.7z` archive from original game data licensed for public distribution, preserving its top-level `game/` directory. Include the runtime configuration, resources, event scripts, music, sound effects, lists, and the initial save `save/0.zip` within `game/`. Publish `data/full-game.json` with the JY site. Set `bytes` to the exact archive size in bytes, which the command above prints.
-
-```json
-{
-  "version": 1,
-  "enabled": true,
-  "archive": "./jy-original.7z",
-  "bytes": 37440245
-}
-```
-
-`archive` 可以是相对于清单的路径，也可以是允许本站跨域读取的 HTTPS 地址。归档地址须直接返回文件，无需登录且无需重定向。将 `enabled` 设为 `false` 时，公开站点使用本机导入。
-
-Set `archive` to a path relative to the manifest or a direct HTTPS URL whose CORS policy allows the game site. The URL must return the file without authentication or redirects. Set `enabled` to `false` for a local-import-only deployment.
+Deploy the [manifest, data groups and offline index](data/README.md) together. Use the repository Pages tools to hydrate the shared engine before packing the scenes. Regenerate both lists after changing entry points, resources or modules.
 
 ### 本地试玩 · Local play
 
@@ -146,20 +136,26 @@ When you invite a companion and the dialogue leaves the refusal unexplained, a t
 | 战斗：移动、武学、状态 · Battle: move, martial art, status | M、I、V | 点高亮格预览，再按「确定」 · tap a highlighted tile to preview, then confirm | 按键映射见 `web/jyx2/ui/native/input-mapping.mjs` · see the native mapping |
 | 战斗：切换武学、休息、药品暗器、支援 · Battle: change art, rest, items, support | Q / F、L、B、T | 战斗菜单 · the battle menu | |
 | 战斗：取消、投降、重开本场 · Battle: cancel, give up, restart | Esc、Esc、R | 战斗菜单 · the battle menu | |
+| 战斗镜头 · Battle camera | `=`、`-`、`C` | 更多 → 拉近、拉远、动镜 · More → zoom in, zoom out, camera motion | |
 
-PC 上悬停可预览移动路线，单击执行；武学和暗器选好目标后按 Enter 确认。 · On PC, hover to preview a move and click to make it; confirm a martial art or thrown weapon with Enter.
+PC 上悬停预览移动路线，单击锁定落点，再按「前往」或 Enter。教学切磋「先試一招」双方相隔两格。移动一步就能试拳，切磋不计战绩。系统开启「减少动态效果」时停用动态镜头。
+
+Hover to preview a move on PC. Click to lock a tile, then choose Go or press Enter. The practice duel starts two tiles apart. Step once to get into punching range. Practice leaves the record unchanged. The camera respects the system reduced motion setting.
 
 ## 引擎能力对照表 · Engine capabilities
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/display` · `createRenderTexture2D`, `cacheAsBitmap`, `enablePixelHit` | 建角饰纹、缓存和像素命中 · Character creation art, cache and hit testing | `web/jyx2/ui/native/birth-view.mjs` |
+| `@egret/engine/world3d` · `createTrail3D`, `createDecal3D`, `createGpuParticles3D` | 跟随兵器的尾迹、地面痕迹与接触火花 · Weapon trails, contact marks and sparks | `web/jyx2/effects/steel-and-dust.mjs` |
+| `@egret/engine/web/audio` · `createBrowserAudio` | 依场景切换环境声，隔离打击与脚步 · Cancellable ambience and separate impact and footstep voices | `web/jyx2/effects/acoustics.mjs`, `web/main.mjs` |
 | `@egret/engine/world3d` · `createCustomShader3D` (7.4) | 航行时旧水痕跟随杉木船舷起伏，船尾白浪仍留在水面上。 · Water stains follow the rolling cedar hull while the wake stays on the water. | `web/jyx2/scene/native-world-ship.mjs` |
 | `@egret/engine/play` · `browser.prepareTextures` (7.5) | 战斗开始前按图集页预热闪光及平面棋盘招式，3D 战场自行管理招式。预热返回 false 时仍可按需上传。 · Battle setup prepares each flash and flat-board attack page once. The 3D arena owns its moves. A busy host can still upload on first use. | `web/battle-view.mjs` |
 | `@egret/engine/play` `play`, `fit: expand`, `portrait`, `uiScale` | 游戏内原生 2D 宿主、单一时钟、横竖屏与安全区 · native in-game host, one clock, responsive orientation and safe area | [web/game-host.mjs](web/game-host.mjs)、[web/main.mjs](web/main.mjs) |
 | `PlayGame.browser.host.whenIdle`, `onFrameTiming`, `staticLayers` | 等待真正接受的 2D 帧及批量地图缓存；World3D 渲染器各自拥有场景画布 · accepted frame and static layers; independent World3D scene canvases | [web/game-host.mjs](web/game-host.mjs)、[web/jyx2/scene/gpu-ground.mjs](web/jyx2/scene/gpu-ground.mjs) |
 | `@egret/engine/webgl2/world3d` `createWebGL2Renderer3D` | 大地图、场景和战场的 3D 绘制 · drawing the world map, places and battlefields | `web/jyx2/scene/world3d-renderer.mjs` |
 | `@egret/engine/webgl2/world3d` `createRegionStream3D` | 分帧预绘大地图前方地块，所有地块共享固定 UV 缓冲 · prepaint incoming terrain in slices and share static UV buffers | `web/jyx2/scene/world-terrain-stream.mjs`, `web/jyx2/scene/native-world-terrain.mjs` |
-| `loadGltfFromUrl3D`、`loadTexture3D` | 载入场景、战场和人物模型与贴图 · loading scenes, battlefields, figures and textures | `web/jyx2/scene/native-battle-view.mjs` |
+| `loadGltfFromUrl3D`、`loadTexture3D` | 载入场景和战场模型与贴图 · loading scenery, battlefield meshes and textures | `web/jyx2/scene/native-battle-view.mjs` |
 | `createAtmosphere3D` | 普通像素密度下的远景高度雾 · overview haze at standard pixel densities | `web/jyx2/scene/native-world-view.mjs` |
 | `createCustomShader3D`、`createGeometry3D`、`createStandardMaterial3D` | 程序生成的大地图地形 · the world map's generated terrain | `web/jyx2/scene/native-world-terrain.mjs` |
 | `AnimationMixer3D`、`Skeleton3D` | 场景人物的骨骼动画 · skinned figures in the places | `web/jyx2/scene/native-scene-actor.mjs` |
@@ -225,11 +221,11 @@ PC 上悬停可预览移动路线，单击执行；武学和暗器选好目标�
 - 第一次进战斗时链接着色器卡顿：在加载画面里对战场所有网格调用 `renderer.preparePrograms`；还没有网格的纸片人用替身网格预编译（`58783c3`、`e8db2ea`，ENGINE-NOTES 第 2 条）。 · The first battle stalled on shader links; every battlefield mesh is prepared under the loading screen, with a stand-in for the billboard actors (item 2).
 - 经典战斗的结算错误（`04313eb`）；手机横屏下战斗按钮和结算按钮被挤出屏幕、竖屏对白超出短屏（`7e61c85`、`6f33093`、`58783c3`）。 · Classic battle settlement; battle and settlement controls pushed off short landscape screens, and dialogue overflowing short portrait screens.
 
-## 未完成 · Unfinished
+## 验收边界 · Scope
 
-- 实体 iPhone、实体手柄、读屏软件及全战役的覆盖仍不完整；单一归档的分段传输和 JY#2 原生材质预热缺口仍保留。 · Physical iOS, hardware gamepad, assistive reader and full-campaign coverage remain incomplete; archive segmentation and the native material-only preparation gap are outstanding.
-- 已将标题和资料准备解耦；现有归档尚未按场景拆分。 · Title and data preparation are decoupled; the existing archive is not split by scene.
-- 实体折叠屏内屏与转屏、密集战斗的同机显存/GPU 时间及完整流程音频复验。 · Inner-screen/physical rotation, measured VRAM/GPU duration for mass encounters and whole-flow audio qualification.
+84 个内景和 140 场战斗分别经过桌面渲染检查。[剧情回归](tools/verify-story.md) 中一条按规则到结局的路线触发了 994 个脚本中的 155 个。分支探测与脚本签名独立统计，仍有隐藏条件及互斥路线待玩家逐项确认。场景 17 的第二入口沿用基线阻挡。
+
+All 84 interiors and 140 encounters received desktop rendering checks. The [rules-based route](tools/verify-story.md) reached an ending and fired 155 of 994 scripts. Branch probes and matching signatures have separate coverage. Some secrets and mutually exclusive routes remain unplayed. Scene 17 retains its blocked second gate.
 
 ## 目录结构 · Layout
 
@@ -248,14 +244,16 @@ PC 上悬停可预览移动路线，单击执行；武学和暗器选好目标�
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0）的官方发行模块，由 `tools/vendor-game.mjs` 按实际入口生成。浏览器服务工作线程和本地服务读取正式的 `vendor/importmap.json`，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0）的官方发行模块，由 `tools/vendor-game.mjs` 按实际入口生成。浏览器服务工作线程和本地服务读取正式的 `vendor/importmap.json`，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy uses release packages from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0). It was generated for the actual entries by `tools/vendor-game.mjs`. The service worker and local server consume the generated `vendor/importmap.json`. See [vendor/SOURCE.md](vendor/SOURCE.md).
+The engine copy uses release packages from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `ebe0a1984fa517f1a98365ffd75a57297c5d5c45` (v7.6.0). It was generated for the actual entries by `tools/vendor-game.mjs`. The service worker and local server consume the generated `vendor/importmap.json`. See [vendor/SOURCE.md](vendor/SOURCE.md).
 
 引擎副本、标题入口或小蝦米居渲染器的静态导入变更后，在 `JY/` 下重新生成托管版的模块预载清单。 · Regenerate the hosted title and Home scene module hints after updating the engine copy or either entry's static imports.
 
 ```sh
 node --experimental-vm-modules tools/generate-startup-preloads.mjs
+node tools/build-offline-client.mjs
+node tools/build-offline-client.mjs --check
 ```
 
-本次副本使用的正式入口 · Actual vendor entries: `@egret/engine`, `@egret/engine/text`, `@egret/engine/web/audio`, `@egret/engine/web/gamepad`, `@egret/engine/web/keyboard`, `@egret/engine/web/text`, `@egret/engine/webgl2`, `@egret/engine/webgl2/world3d`, `@egret/engine/world3d`, `@egret/engine/play`, `@egret/engine/kit`, `@egret/engine/web/kit`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/ui/testing`, `@egret/engine/web/semantics`, `@egret/engine/web/view`（测试 / tests）.
+本次副本使用的正式入口 · Actual vendor entries: `@egret/engine`, `@egret/engine/display`, `@egret/engine/text`, `@egret/engine/web/audio`, `@egret/engine/web/gamepad`, `@egret/engine/web/keyboard`, `@egret/engine/web/text`, `@egret/engine/webgl2`, `@egret/engine/webgl2/world3d`, `@egret/engine/world3d`, `@egret/engine/play`, `@egret/engine/kit`, `@egret/engine/web/kit`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/ui/testing`, `@egret/engine/web/semantics`, `@egret/engine/web/view`（测试 / tests）.

@@ -1,8 +1,10 @@
+import { createFootprints, lightProbe } from './scene-lighting.mjs';
+import { placeStyle, sunlightAt } from './place-style.mjs';
 import { courtDaylight, lightCourt } from './hall-light.mjs';
 import { loadDreamActor } from '../actors/dream-loader.mjs';
 import {
   Object3D, Raycaster3D, Scene3D,
-  colorFromHex, createDirectionalLight3D, createHemisphereLight3D, createOrthographicCamera3D,
+  colorFromHex, createDirectionalLight3D, createHemisphereLight3D, createOrthographicCamera3D, createPointLight3D,
   createPerspectiveCamera3D, vec3Cross, vec3Dot, vec3Normalize,
 } from '@egret/engine/world3d';
 import { loadGltfFromUrl3D } from '@egret/engine/webgl2/world3d';
@@ -11,14 +13,10 @@ import { cloneNativeSceneActor } from './native-scene-actor.mjs';
 import { createNativeSceneSprites } from './native-scene-sprites.mjs';
 import { createNativeStoryProps, nativeStoryEventProp } from './native-story-props.mjs';
 import { loadNativeSubmapScenery } from './native-submap-scenery.mjs';
-import { submapStoryActor, submapStoryRoles } from './story-cast.mjs';
+import { storyStrips, submapModelKey, submapStoryActor, submapStoryRoles } from './story-cast.mjs';
 
 const headings = [Math.PI, Math.PI / 2, -Math.PI / 2, 0];
 const here = name => new URL(name, import.meta.url).href;
-const sunDirection = vec3Normalize(new Float32Array(3), [-17, 30, -12]);
-const shadowRight = vec3Normalize(new Float32Array(3), vec3Cross(new Float32Array(3), [0, 1, 0], sunDirection));
-const shadowUp = vec3Normalize(new Float32Array(3), vec3Cross(new Float32Array(3), sunDirection, shadowRight));
-const shadowAxes = [shadowRight, shadowUp];
 // A directional light receives one quadrant of the atlas.
 const shadowAtlasSize = 2048, shadowTexel = 46 / (shadowAtlasSize / 2);
 
@@ -44,6 +42,7 @@ function actor(scene, asset, player = false) {
       if (current !== name) {
         active?.stop();
         active = actions.get(name).reset().play();
+        if (!player) active.time = active.clip.duration * ((x * 17 + z * 37) % 97) / 97;
         current = name;
       }
       mixer.update(delta);
@@ -53,9 +52,9 @@ function actor(scene, asset, player = false) {
 
 export async function createNativeSubmapView(viewport, overlay, { map, textures = new Map(), width, height, scale = 1 }) {
   const roleIds = [...submapStoryRoles(map.id)];
-  const required = [loadGltfFromUrl3D(here('story-props.glb')), loadDreamActor(here('../home3d-actors/0.glb'), loadGltfFromUrl3D)];
+  const required = [loadGltfFromUrl3D(here('story-props.glb')), loadDreamActor('home3d-actors/0')];
   const requests = await Promise.allSettled([
-    ...required, ...roleIds.map(id => loadDreamActor(here(`../actors/story-${id}.glb`), loadGltfFromUrl3D)),
+    ...required, ...roleIds.map(id => loadDreamActor(submapModelKey(id))),
   ]);
   const resources = requests.filter(result => result.status === 'fulfilled').map(result => result.value);
   const failed = requests.slice(0, required.length).find(result => result.status === 'rejected');
@@ -67,9 +66,10 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
   const models = new Map();
   for (const [i, id] of roleIds.entries()) {
     const result = requests[required.length + i];
-    if (result.status === 'fulfilled') models.set(Number(id), result.value);
+    if (result.status === 'fulfilled') models.set(id, result.value);
     else console.warn(`Native story actor ${id} could not load; using the original sprite.`, result.reason);
   }
+  const strips = storyStrips(map.id,map.events,models);
   const canvas = document.createElement('canvas');
   canvas.className = 'scene3d-canvas submap3d-canvas native-world3d-canvas';
   canvas.dataset.engine = 'egret-world3d';
@@ -89,11 +89,19 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
   const sunlight = scene.addChild(createDirectionalLight3D({ color: 0xffedd5, castShadow: true }));
   Object.assign(sunlight.shadow, { extent: 23, near: .5, far: 94, radius: 2.02, normalBias: .021 });
   const ambient = scene.addChild(createHemisphereLight3D({ color: 0xd9f1ff, groundColor: 0x807668 }));
+  const bounce = scene.addChild(createDirectionalLight3D({ color:0xffebd2, intensity:.45 }));
+  bounce.setPosition(16,3.5,13).lookAt(0,0,0);
   const ray = new Raycaster3D();
   const actors = new Map(), originalEvents = new Map();
   const story = createNativeStoryProps(scene, props, map.id);
-  let lights,litRevision;
+  const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+  let lights, litRevision, contacts, probe, travelLight;
+  // Snap in each light's own basis. A different scene on another canvas
+  // must be free to use a different bearing at the same time.
+  const sunDirection = new Float32Array(3);
+  const shadowAxes = [new Float32Array(3),new Float32Array(3)];
   let scenery, renderer, player, events, location, cells, previousSize, forcedHero;
+  let lastX, lastY, lastHeading;
   let lastDraw = -Infinity, visible = true, lost = false, disposed = false;
   let targets = [];
 
@@ -107,9 +115,28 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
     scenery.setMap(next);
     scene.background = Array.from(colorFromHex(new Float32Array(3), scenery.cave ? 0x1b2020 : 0x586156));
     if(litRevision!==scenery.layoutRevision){
+      travelLight?.removeFromParent();
+      // A warm travelling pool keeps the party visible against cold rock.
+      // Only light the traversable space, never the uncharted void.
+      const cavern = scenery.cave || next.id === 72 || next.id === 74;
+      travelLight = cavern ? scene.addChild(createPointLight3D({
+        color:0xffbd71, intensity:4.8, range:5.7,
+      })) : undefined;
+      if (cavern) scene.background = Array.from(colorFromHex(new Float32Array(3),0x0e171d));
       const [sun,sky,direct,fill]=courtDaylight(next.id,scenery.cave);
+      const [,,,,bearing,elevation] = sunlightAt(next.id,scenery.cave);
+      sunDirection.set([Math.sin(bearing)*Math.cos(elevation),Math.sin(elevation),-Math.cos(bearing)*Math.cos(elevation)]);
+      vec3Normalize(shadowAxes[0],vec3Cross(shadowAxes[0],[0,1,0],sunDirection));
+      vec3Normalize(shadowAxes[1],vec3Cross(shadowAxes[1],sunDirection,shadowAxes[0]));
+      const style = placeStyle(next.id);
+      colorFromHex(ambient.groundColor,style?.stone ?? 0x807668);
       colorFromHex(ambient.color,sky);
+      const rgb = hex => [hex>>16,hex>>8&255,hex&255];
+      probe?.dispose();
+      probe = lightProbe(scene,rgb(sky),rgb(sun),rgb(style?.wood ?? 0x807668),scenery.cave ? .28 : .54);
+      canvas.dataset.climate = style?.climate ?? 'clear';
       colorFromHex(sunlight.color,sun);
+      bounce.intensity=scenery.cave ? .21 : .46;
       ambient.intensity=fill/Math.PI;
       sunlight.intensity=direct/Math.PI;
       const replacement=lightCourt(scene,next,scenery.cave);
@@ -170,7 +197,11 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
       if (preservePerspective) camera.fov = tall
         ? 2 * Math.atan(Math.tan(38 * Math.PI / 360) * (width / height) / camera.aspect) * 180 / Math.PI : 38;
       else camera.orthographicHeight = (tall ? width / camera.aspect : height) / units;
-    } else if (!force && elapsedMs - lastDraw < 28) return;
+    } else if (!force && !moving && !cameraFocus && heroPicture === undefined
+      && lastX === x && lastY === y && lastHeading === direction && elapsedMs - lastDraw < 28) return;
+    lastX = x;
+    lastY = y;
+    lastHeading = direction;
     const delta = Number.isFinite(lastDraw) ? Math.min(.10, Math.max(0, (elapsedMs - lastDraw) / 1000)) : 0;
     lastDraw = elapsedMs;
     const fx = cameraFocus?.x ?? x, fy = cameraFocus?.y ?? y;
@@ -184,6 +215,11 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
     sunlight.setPosition(...target.map((value, i) => value + sunDirection[i] * 42)).lookAt(...target);
 
     const playerHeight = scenery.heightAtActor(x, y);
+    if (travelLight) {
+      travelLight.visible = !hidden;
+      travelLight.setPosition(x+.92,playerHeight+1.78,y+.85);
+      travelLight.intensity = quiet.matches ? 4.8 : 4.8+.114*Math.sin(elapsedMs*.0041)+.067*Math.sin(elapsedMs*.0089);
+    }
     if (forcedHero) forcedHero.visible = false;
     if (!hidden && heroPicture !== undefined) {
       if (!forcedHero) {
@@ -198,13 +234,17 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
     player.root.visible = !hidden && !forcedHero?.visible;
     const heroMotion = player.root.visible ? player.pose(x, playerHeight, y, direction, moving, delta) : '';
     for (const { root } of actors.values()) root.visible = false;
+    contacts.begin(camera,canvas.height);
+    contacts.mark(player.root);
     story.begin();
     for (const mesh of originalEvents.values()) mesh.visible = false;
     targets = [];
     const actorStates = [], propStates = [], originalStates = [];
     let skins = player.root.visible ? player.skins : 0;
     let bones = player.root.visible ? player.bones : 0;
+    const covered = strips(sceneEvents);
     for (const cell of cells) {
+      if (covered.has(cell.slot)) continue;
       const event = sceneEvents[cell.slot];
       const picture = eventPicture(event, animationTick, animateEvents);
       if (picture <= 0) continue;
@@ -218,6 +258,7 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
         const [dx, dz] = state.visualOffset ?? [0, 0];
         guest.root.visible = true;
         guest.pose(cell.x + dx, h, cell.y + dz, state.direction, false, delta, state.action ?? state.pose);
+        contacts.mark(guest.root,state.pose);
         actorStates.push(`${cell.slot}:${state.role}`);
         skins += guest.skins;
         bones += guest.bones;
@@ -242,6 +283,7 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
     lights?.update(elapsedMs);
     scenery.updateWind(elapsedMs);
     renderer.render(scene, camera);
+    canvas.dataset.contacts = String(contacts.count);
     canvas.dataset.nativeFrame = String(renderer.info.frame);
     canvas.dataset.drawCalls = String(renderer.info.drawCalls);
     canvas.dataset.triangles = String(renderer.info.triangles);
@@ -290,6 +332,9 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
   function dispose() {
     if (disposed) return;
     disposed = true;
+    travelLight?.removeFromParent();
+    contacts?.dispose();
+    probe?.dispose();
     renderer?.dispose();
     lights?.dispose();
     scenery?.dispose();
@@ -310,6 +355,7 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
     });
     scene.addChild(scenery.root);
     player = actor(scene, mainAsset, true);
+    contacts = createFootprints(scene, 201);
     renderer = createWorldRenderer({ canvas, shadowAtlasSize, toneMapping: 'none',
       onContextLost() { lost = true; }, onContextRestored() { lost = false; } });
     setScene(map);

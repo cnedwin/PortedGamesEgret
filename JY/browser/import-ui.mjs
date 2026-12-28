@@ -6,9 +6,7 @@ import { createShellWords } from '../web/jyx2/ui/native/words.mjs';
 import { palette, skin, startTitle, refitDecorations, finishView, displayFont } from '../web/jyx2/ui/native/theme.mjs';
 import { titleBranding as branding, titleHelpSections, titleArt } from "../web/jyx2/ui/native/branding.mjs";
 import { readPreferences, writePreferences, visualOptions } from '../web/jyx2/ui/native/preferences.mjs';
-import { downloadHostedPack, findHostedPack } from './hosted-pack.mjs';
-import { importGamePack, openPackStore } from './pack-import.mjs';
-import { createPreparationController, registerPackWorker, requirePackSupport, withPackAccess } from './preparation-controller.mjs';
+import { controller, firstPreparation, onPreparationChange, entering, enterRuntime } from './prepare-journey.mjs';
 
 const holder = document.querySelector('#native-title-holder');
 const starting = document.querySelector('#native-starting');
@@ -27,78 +25,9 @@ let titleTextReady = false, titleReady = false, checkingFrame = false;
 // The shared verification tool must not mistake canvas allocation for a usable title.
 globalThis.egretGame = Object.freeze({ get ready() { return titleReady; } });
 
-async function checkPack(store) {
-  const { createPackData } = await import('./pack-data.mjs');
-  const pack = await createPackData(store);
-  pack.dispose?.();
-}
-
-function prepare(source, signal, report) {
-  const options = { signal, onProgress: progress => report(progress.phase === 'complete' ? { phase: 'initializing' } : progress), validate: checkPack };
-  const preparePack = async () => {
-    let input = source;
-    if (!input) {
-      // Recheck storage after acquiring the cross-tab lock; do not replace an active generation until validated.
-      const cached = await withPackAccess('storage', openPackStore);
-      if (cached) return cached;
-      const hosted = await findHostedPack(signal);
-      if (!hosted) throw Error('站點未提供線上資料，請從本機匯入。');
-      input = await downloadHostedPack(hosted, options);
-    }
-    const pack = await importGamePack(input, options);
-    navigator.serviceWorker.controller?.postMessage({ type: 'pack-replaced' });
-    return pack;
-  };
-  return navigator.locks ? navigator.locks.request('ported-games-egret:jy:prepare', { signal }, preparePack) : preparePack();
-}
-
-async function readyWorker(registration, signal) {
-  const pending = registration.installing ?? registration.waiting;
-  const subscription = new AbortController();
-  const updated = pending && new Promise((resolve, reject) => {
-    function checkState() {
-      if (pending.state === 'activated') resolve();
-      else if (pending.state === 'redundant') reject(Error('遊戲服務啟動失敗。'));
-    }
-    pending.addEventListener('statechange', checkState, { signal: subscription.signal });
-    checkState();
-  });
-  let timer;
-  try {
-    await Promise.race([
-      Promise.all([navigator.serviceWorker.ready, updated]),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(Error('遊戲服務啟動逾時。')), 12000); }),
-      new Promise((_, reject) => {
-        if (signal.aborted) reject(signal.reason);
-        else signal.addEventListener('abort', () => reject(signal.reason), { once: true, signal: subscription.signal });
-      })
-    ]);
-  } finally {
-    clearTimeout(timer);
-    subscription.abort();
-  }
-}
-
-const controller = createPreparationController({
-  changed(state) {
-    if (state.error) dataError = state.error;
-    else if (state.phase !== 'error') dataError = '';
-    front?.refresh();
-  },
-  async prepare({ source, signal, report }) {
-    requirePackSupport();
-    const worker = new URL('../browser-sw.mjs', import.meta.url);
-    const pendingPack = prepare(source, signal, report);
-    const [registration, pack] = await Promise.all([
-      registerPackWorker(() => navigator.serviceWorker.register(worker, { type: 'module', updateViaCache: 'none' }), signal, pendingPack),
-      pendingPack
-    ]);
-    signal.throwIfAborted();
-    report({ phase: 'worker' });
-    await withPackAccess('service', () => readyWorker(registration, signal));
-    signal.throwIfAborted();
-    return pack;
-  }
+onPreparationChange(state => {
+  dataError = state.error ?? '';
+  front?.refresh();
 });
 
 function continueToRuntime() {
@@ -107,17 +36,13 @@ function continueToRuntime() {
   // Do not close settings, guide, or a native file picker while the background work completes.
   if (snapshot.modal || snapshot.waiting.length) return;
   navigating = true;
-  const target = new URL('../play/', import.meta.url);
-  target.search = location.search;
-  if (!['title', 'preview', 'play'].some(key => target.searchParams.has(key))) target.searchParams.set('title', '1');
-  target.searchParams.set('pack', completedPack.id);
-  location.replace(target);
+  enterRuntime(completedPack);
 }
 
-async function startPreparation(source) {
+async function startPreparation(source, existing) {
   if (activePreparation) return false;
   completedPack = undefined;
-  const pending = controller.start(source);
+  const pending = existing ?? controller.start(source);
   activePreparation = pending;
   try {
     const pack = await pending;
@@ -232,9 +157,9 @@ async function boot() {
       }
     }
   });
-  // Large data transfer is independent of title raster preparation and the Play setup promise.
+  // Keep an error, import dialog or accessibility focus on the root title usable.
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  void startPreparation();
+  void startPreparation(undefined, firstPreparation);
 }
 
 function startupFailed(error) {
@@ -242,4 +167,4 @@ function startupFailed(error) {
   starting.hidden = false;
   starting.textContent = tr('遊戲介面無法啟動。請重新載入。', 'The game interface could not start. Please reload.') + ' ' + String(error?.message ?? error);
 }
-void boot().catch(startupFailed);
+if (!entering) void boot().catch(startupFailed);

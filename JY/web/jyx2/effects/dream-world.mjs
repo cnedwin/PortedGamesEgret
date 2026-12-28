@@ -6,7 +6,7 @@ import { technique } from './dream-techniques.mjs';
 const units = 18 * Math.SQRT2;
 const viewUp = [0, 1, 0];
 
-function batch(group, wash, additive) {
+export function washBatch(group, wash, additive) {
   const geometry = new Geometry3D();
   const material = createUnlitMaterial3D({ side: 'double', vertexColors: true, depthWrite: false,
     alphaMode: 'blend', blending: additive ? 'additive' : 'normal', toneMapped: false, fog: false });
@@ -18,6 +18,7 @@ function batch(group, wash, additive) {
   let positions, colors;
 
   return {
+    mesh,
     update() {
       mesh.visible = wash.count > 0;
       if (!mesh.visible) return;
@@ -63,7 +64,7 @@ function project(wash, start, cue, right, up, toward, height) {
 
 export function createDreamWorld(group, boardUnits) {
   const brush = new Brush();
-  const ink = batch(group, brush.ink, false), light = batch(group, brush.light, true);
+  const ink = washBatch(group, brush.ink, false), light = washBatch(group, brush.light, true);
   const up = new Float32Array(3);
   return {
     begin(facing) {
@@ -73,7 +74,12 @@ export function createDreamWorld(group, boardUnits) {
     add(frame, right, toward) {
       const cue = frame.dream;
       const i = brush.ink.vertices, j = brush.light.vertices;
-      drawGesture(brush, technique(cue.magicId), cue.phase, cue.t, frame.alpha, cue.compact);
+      const style = technique(cue.magicId);
+      // Palm strikes overlap the fist, trailing ribbon and contact flare.
+      // Leave the hand readable and preserve the velocity of the outer arc.
+      const opacity = style.form !== 'palm' || cue.phase === 'gather' ? 1
+        : cue.phase === 'hit' ? .54 : .68;
+      drawGesture(brush, style, cue.phase, cue.t, frame.alpha * opacity, cue.compact);
       const height = frame.z / (boardUnits * Math.sqrt(.75));
       project(brush.ink, i, cue, right, up, toward, height);
       project(brush.light, j, cue, right, up, toward, height);

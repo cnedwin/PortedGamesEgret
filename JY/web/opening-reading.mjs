@@ -31,3 +31,35 @@ export function createOpeningReading(edition, storage) {
     },
   };
 }
+
+// Remember only completely read commands for this journey. The exact line,
+// speaker and source slot all matter. Some inns replace their script after a
+// first visit, so a slot number alone cannot tell us whether a line is new.
+const historyByJourney=new WeakMap();
+export function createEventReading(game,scene,slot,event){
+  let history=historyByJourney.get(game);
+  if(!history)historyByJourney.set(game,history=new Set());
+  let active,position=0,skipping=false;
+  const known=()=>active!==undefined&&history.has(active);
+  return {
+    known,
+    skip(){
+      if(!known())return false;
+      skipping=true;
+      return true;
+    },
+    boundary(){skipping=false;},
+    async read({text,head,style,voice},present){
+      const key=JSON.stringify([scene,slot,event,position++,head,style,voice,text]);
+      if(skipping&&history.has(key))return;
+      skipping=false;
+      active=key;
+      try {
+        if(await present()){
+          if(history.size>=512)history.delete(history.values().next().value);
+          history.add(key);
+        }
+      } finally {active=undefined;}
+    }
+  };
+}

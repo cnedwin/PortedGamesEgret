@@ -52,8 +52,16 @@ export function adaptHero(source) {
 // pin the title and decoders, never the archive, imported files or saves.
 const jyDecoder = 'browser/vendor/sevenzip-wasm/sevenzip-wasm.wasm';
 const jyBoot = new Set([jyDecoder, 'third-party/sql.js/sql-wasm-browser.wasm',
-  'web/title-art/jianghu-script.png', 'web/title-art/wuxia-dawn.webp',
+  'web/title-art/jianghu-script.webp', 'web/title-art/wuxia-dawn.webp',
   'web/title-art/jade-peaks.webp', 'web/title-art/cinnabar.webp']);
+
+// Runtime identities for the procedural cast are not downloadable models.
+// Reject a stale staging tree before any of the other games are repacked.
+function retiredJYAsset(path) {
+  return path === 'data/jy-original.7z' || path === 'web/title-art/jianghu-script.png' ||
+    path === 'web/jyx2/ui/native/command-bridge.mjs' ||
+    /^web\/jyx2\/(?:(?:actors|home3d-actors|inn3d-actors)\/.+|scene\/world-ship)\.glb(?:\.pack)?$/i.test(path);
+}
 
 function jyTransport(table) {
   const request = '(' + recoverPacks + ')(self.fetch.bind(self), "JY/")';
@@ -110,6 +118,7 @@ export function packSite(directory) {
     if (!item.isFile()) continue;
     const [game, ...segments] = relative(site, join(item.parentPath, item.name)).split(sep);
     const name = segments.join('/');
+    if (game === 'JY' && retiredJYAsset(name)) throw new Error('Retired JY asset: ' + name);
     const snowIndex = game === 'SnowTemple' && /^assets\/(characters\/index|models-(high|mid|low|stock-characters))\.json$/.test(name);
     if ((game === 'JY' && jyBoot.has(name)) || snowIndex || (withArt.has(game) && /^assets\/[a-zA-Z0-9_./-]+\.(png|webp|jpg|json|tmj)$/.test(name))) {
       if (game === 'LoveElective' && name !== 'assets/characters/remake/cover.webp') continue;
@@ -128,7 +137,7 @@ export function packSite(directory) {
     groups.get(game).push(name);
   }
   for (const game of unreviewed) console.warn('::warning::Unreviewed transport, keeping raw assets for ' + game);
-  const summary = { count: 0, raw: 0, packed: 0, overhead: 0, backup: 0, games: {} };
+  const summary = { count: 0, raw: 0, packed: 0, overhead: 0, games: {} };
   for (const [game, names] of groups) {
     const root = join(site, game);
     const files = Object.create(null);
@@ -146,9 +155,6 @@ export function packSite(directory) {
       summary.raw += bytes.length;
       summary.packed += packed.length;
       summary.count++;
-      if (game === 'JY' && /^web\/jyx2\/(actors|home3d-actors|inn3d-actors)\//.test(name)) {
-        summary.backup += bytes.length - packed.length;
-      }
     }
     const count = Object.keys(files).length;
     if (!count && !art.has(game)) continue;
@@ -197,8 +203,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const result = packSite(process.argv[2]);
   const savings = result.raw - result.packed - result.overhead;
   const log = 'Pages assets: ' + result.count + ' verified GLB/BIN files in ' + Object.keys(result.games).length +
-    ' games. ' + savings.toLocaleString('en-US') + ' bytes saved after loader overhead. ' +
-    'JY fallback models account for ' + result.backup.toLocaleString('en-US') + ' bytes before overhead.';
+    ' games. ' + savings.toLocaleString('en-US') + ' bytes saved after loader overhead.';
   console.log(log, result.games);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, log + '\n');
 }

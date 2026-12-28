@@ -1,7 +1,7 @@
 import '../vendor/node-register.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { registerHooks, createRequire } from 'node:module';
+import { openHostedStore } from '../tools/hosted-store.mjs';
 import { test } from 'node:test';
 import { decodeSubmap } from '../src/kys-formats.mjs';
 import { unpackFlatZip } from '../browser/pack-zip.mjs';
@@ -16,22 +16,8 @@ const file = path => readFile(new URL('../'+path,import.meta.url));
 
 // Only the initial save is unpacked, entirely inside the decoder's memory.
 async function originalScenes() {
-  const decoder = new URL('../browser/vendor/sevenzip-wasm/sevenzip-wasm.js',import.meta.url);
-  const hook = registerHooks({
-    load(url,context,next) {
-      return next(url, url===decoder.href ? {...context,format:'commonjs'} : context);
-    },
-  });
-  let seven;
-  try {
-    seven = createRequire(import.meta.url)('../browser/vendor/sevenzip-wasm/sevenzip-wasm.js');
-  } finally {
-    hook.deregister();
-  }
-  const zip = await seven({ print() {} });
-  zip.FS.writeFile('/game.7z',await file('data/jy-original.7z'));
-  assert.equal(zip.callMain(['x','-bd','-y','/game.7z','game/save/0.zip']),0);
-  const pack = unpackFlatZip(zip.FS.readFile('/game/save/0.zip'));
+  const store = await openHostedStore();
+  const pack = unpackFlatZip(await store.read('save/0.zip'));
   const names = {11:'光明頂',18:'古墓',19:'重陽宮',26:'黑木崖',27:'嵩山派',28:'少林寺',
     33:'峨嵋派',36:'青城派',43:'武當派',57:'華山派',75:'桃花島'};
   return id => ({id,name:names[id],...decodeSubmap(pack.get('s1.grp'),pack.get('d1.grp'),id)});

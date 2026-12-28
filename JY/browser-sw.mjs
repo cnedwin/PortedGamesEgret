@@ -2,6 +2,9 @@ import { makeGameImports, shippedGameFile } from './src/browser-imports.mjs';
 import { startupModules } from './src/browser-startup-modules.mjs';
 import { createPackData } from './browser/pack-data.mjs';
 import { createPackFetch } from './browser/pack-api.mjs';
+import { clientGeneration } from './browser/offline-generation.mjs';
+import { cacheClient } from './browser/offline-cache.mjs';
+import { setSqliteTransport } from './browser/pack-sqlite.mjs';
 import { openPackStore } from './browser/pack-import.mjs';
 
 const root = new URL('./', self.location.href);
@@ -11,15 +14,75 @@ const preloads = startupModules.map(path => `<link rel="modulepreload" href="${n
 let gameImports;
 let active;
 const sessions = new Map();
+const prefetches = new Map();
+const cachePrefix = 'jy-client:760:' + root.pathname + ':';
+const cacheName = cachePrefix + clientGeneration;
+setSqliteTransport(url => publicAsset(url));
+let cache;
+async function publicCache() {
+  cache ??= caches.open(cacheName).catch(error => { cache = undefined; throw error; });
+  return cache;
+}
+
+// Only static, same-origin game client resources enter the offline cache.
+// Keep normal revalidation online (including engine upgrades). Never cache
+// requests to the virtual save, game data, or imported media handlers.
+async function publicAsset(url, request = () => fetch(url), event) {
+  let response;
+  try { response = await request(); }
+  catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    const saved = await (await publicCache()).match(url);
+    if (saved) return saved;
+    throw error;
+  }
+  if (response.status !== 200 || response.redirected || event?.request.method === 'HEAD') return response;
+  const copy = response.clone();
+  const saved = publicCache().then(store => store.put(url, copy)).catch(error => {
+    console.warn('游戏客户端离线缓存写入失败。', error);
+  });
+  if (event) event.waitUntil(saved);
+  else await saved;
+  return response;
+}
 
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('activate', event => {
+  event.waitUntil(self.clients.claim());
+  // Limit stale *public client* data to one previous build. Leave IndexedDB,
+  // other games and caches from unrelated scopes alone.
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys
+    .filter(name => name.startsWith(cachePrefix) && name !== cacheName)
+    .slice(0, -1).map(name => caches.delete(name)))).catch(error => console.warn('离线缓存检查失败。', error)));
+});
 self.addEventListener('message', event => {
-  if (event.data?.type === 'pack-replaced') active = undefined;
+  const { type } = event.data ?? {};
+  if (type === 'pack-replaced') active = undefined;
+  if (type === 'offline-client' && event.ports[0]) {
+    event.waitUntil(cacheClient(event.ports[0], root, publicCache, shippedFetch));
+    return;
+  }
+  const id = event.source?.id;
+  if (!id) return;
+  if (type === 'cancel-prefetch') prefetches.get(id)?.abort();
+  if (type !== 'prefetch-world' || prefetches.has(id) || self.navigator.connection?.saveData) return;
+  const job = new AbortController();
+  prefetches.set(id, job);
+  event.waitUntil((async () => {
+    try {
+      const pack = await sessionPack(id, { referrer: event.source.url });
+      await pack?.store.warm?.('world', { signal: job.signal });
+    } catch (error) {
+      if (!job.signal.aborted) console.warn('大地图预取失败，将在进入时重试。', error);
+    } finally {
+      prefetches.delete(id);
+    }
+  })());
 });
 
 function importedModules() {
-  gameImports ??= fetch(new URL('vendor/importmap.json', root), { cache: 'no-cache' }).then(async response => {
+  const manifest = new URL('vendor/importmap.json', root);
+  gameImports ??= publicAsset(manifest, () => fetch(manifest, { cache: 'no-cache' })).then(async response => {
     // Revalidate the actual vendored entry closure when a worker starts after an engine upgrade.
     if (!response.ok) throw Error('Cannot load the engine import map.');
     return response.json();
@@ -51,7 +114,7 @@ function responseText(message, status) {
 }
 
 async function gameShell(url, event) {
-  const shellParts = Promise.all([fetch(new URL('web/index.html', root)), importedModules()]);
+  const shellParts = Promise.all([publicAsset(new URL('web/index.html', root)), importedModules()]);
   // A missing or outdated pack redirects without waiting for the public shell.
   void shellParts.catch(() => {});
   const pack = await openActivePack();
@@ -95,18 +158,26 @@ async function sessionPack(clientId, request) {
 }
 
 function packHandler(pack) {
-  pack.handler ??= createPackData(pack.store).then(data => createPackFetch(pack.store, data, fetch)).catch(error => {
+  pack.handler ??= createPackData(pack.store, { lazy: pack.store.kind === 'groups' }).then(data => createPackFetch(pack.store, data, url => publicAsset(url))).catch(error => {
     pack.handler = undefined;
     throw error;
   });
   return pack.handler;
 }
 
-async function shippedResponse(path, request) {
+// This literal fetch is also the single integration point used by the Pages
+// exporter for packed GLBs. Offline and interactive paths share the mapping.
+function shippedFetch(path, options) {
+  return fetch(new URL(shippedGameFile(path), root), options);
+}
+
+async function shippedResponse(path, request, event) {
   if (!/^[a-z0-9_./-]+$/i.test(path) || path.split('/').some(part => part === '.' || part === '..')) {
     return responseText('Invalid game resource path.', 400);
   }
-  const response = await fetch(new URL(shippedGameFile(path), root), { method: request.method, signal: request.signal });
+  const source = new URL(shippedGameFile(path), root);
+  const response = await publicAsset(source, () =>
+    shippedFetch(path, { method: request.method, signal: request.signal }), event);
   if (!response.ok) return responseText('Game resource not found.', response.status);
   const headers = new Headers(response.headers);
   headers.delete('Content-Encoding');
@@ -119,6 +190,24 @@ self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);
   if (url.origin !== root.origin) return;
+  if (request.mode === 'navigate' && [root.pathname, root.pathname + 'index.html'].includes(url.pathname)) {
+    event.respondWith(fetch(request).catch(async () => {
+      const pack = await openActivePack();
+      if (!pack) return responseText('联网准备游戏资料后即可继续。', 503);
+      const target = new URL(play);
+      target.search = url.search;
+      target.searchParams.set('pack', pack.id);
+      return Response.redirect(target, 302);
+    }));
+    return;
+  }
+  if (url.pathname.startsWith(root.pathname) && /^(?:(?:vendor|third-party|web)\/|cast\.html$)/.test(url.pathname.slice(root.pathname.length))
+    && request.method === 'GET' && !request.headers.has('Range')) {
+    const key = new URL(url);
+    if (key.pathname.endsWith('/cast.html')) key.search = '';
+    event.respondWith(publicAsset(key, () => fetch(request), event));
+    return;
+  }
   const inGame = url.pathname.startsWith(play.pathname);
   const route = inGame ? url.pathname.slice(play.pathname.length) : url.pathname.slice(1);
   const privateData = /^(?:api|art|audio)\//.test(route);
@@ -136,7 +225,7 @@ self.addEventListener('fetch', event => {
       return serve('/' + route + url.search, request);
     }
     if (!['GET', 'HEAD'].includes(request.method)) return responseText('Method not allowed.', 405);
-    return shippedResponse(route, request);
+    return shippedResponse(route, request, event);
   })().catch(error => {
     console.error('JY browser runtime', error);
     return responseText('读取游戏数据失败。请重新打开游戏检查浏览器中的游戏数据。', 500);

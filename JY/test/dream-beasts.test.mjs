@@ -1,9 +1,9 @@
 import '../vendor/node-register.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import referenceCast from './baseline/dream-cast.json' with { type: 'json' };
 
-const { AnimationClip3D, AnimationMixer3D, Bone3D, Mesh3D, Skeleton3D, loadGltf3D } =
+const { AnimationClip3D, AnimationMixer3D, Bone3D, Mesh3D, Skeleton3D } =
   await import('@egret/engine/world3d');
 const { createDreamBeast } = await import('../web/jyx2/actors/dream-beasts.mjs');
 const { cloneNativeSceneActor } = await import('../web/jyx2/scene/native-scene-actor.mjs');
@@ -122,10 +122,7 @@ for (const id of ids) {
   test(key + ' retains the original scale and clips on independently cloned native skins', async t => {
     const asset = await createDreamBeast(key);
     t.after(() => asset.dispose());
-    const file = await readFile(new URL('../web/jyx2/' + key + '.glb', import.meta.url));
-    const original = await loadGltf3D(file, { decodeImage: () =>
-      ({ width: 1, height: 1, data: new Uint8Array([255,255,255,255]) }) });
-    t.after(() => original.dispose());
+    const original = referenceCast.models[key];
     const source = meshOf(asset.scene);
     validateSkin(source);
     const actor = cloneNativeSceneActor(asset), battle = battleCopy(asset);
@@ -136,18 +133,17 @@ for (const id of ids) {
     assert.ok(a.skeleton.bones.every((bone,i) => bone !== b.skeleton.bones[i] && bone !== source.skeleton.bones[i]));
     const names = new Set(a.skeleton.bones.map(bone => bone.name));
     assert.equal(names.size, actor.bones);
-    for (const clip of original.animations) {
-      const action = actor.actions.get(clip.name);
-      assert.ok(action && Math.abs(action.clip.duration - clip.duration) < 1e-5, clip.name);
+    for (const [name,duration] of Object.entries(original.clips)) {
+      const action = actor.actions.get(name);
+      assert.ok(action && Math.abs(action.clip.duration - duration) < 1e-5, name);
     }
     for (const name of ['idle', 'walk', 'attack', 'hit', 'guard', 'dodge', 'defeat']) assert.ok(actor.actions.has(name));
 
-    const reference = sampler(cloneNativeSceneActor(original))('idle', 0);
     const sample = sampler(actor), seek = sampler(battle);
     const rest = sample('idle', 0);
     assert.ok(Math.abs(rest.floor) < .001);
     rest.size.forEach((length,i) => {
-      const ratio = length / reference.size[i];
+      const ratio = length / original.idleSize[i];
       assert.ok(ratio > .68 && ratio < 1.38, 'axis ' + i + ' ratio ' + ratio);
     });
     const baseline = a.skeleton.boneMatrices.slice();
@@ -179,7 +175,6 @@ for (const id of ids) {
       Math.abs(v-source.skeleton.bones[i].quaternion[k]) > .01)));
     asset.dispose();
     assert.ok(source.geometry.isDisposed && source.material.isDisposed);
-    assert.ok(!meshOf(original.scene).geometry.isDisposed);
   });
 }
 

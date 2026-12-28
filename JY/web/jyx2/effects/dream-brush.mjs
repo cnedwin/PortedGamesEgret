@@ -20,7 +20,7 @@ function pigment(hex) {
 }
 
 // Reuse storage up to the largest gesture seen this encounter.
-class Wash {
+export class Wash {
   constructor() {
     this.reset();
     this.reserve(512);

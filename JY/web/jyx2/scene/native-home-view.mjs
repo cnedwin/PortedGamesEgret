@@ -15,13 +15,30 @@ function prepareProps(environment, spec) {
   const props = new Map();
   const nodes = new Map();
   environment.scene.traverse(node => { if (!nodes.has(node.name)) nodes.set(node.name, node); });
-  for (const { slot, node, lid, openAxis, openAngle, position } of spec.props ?? []) {
+  // Keep the east canopy outside the camera path to the two silver chests.
+  const maple = nodes.get('Tree_14');
+  if (maple) maple.setPosition(37.65, maple.position[1], 18.65);
+  for (const { slot, model, node, lid, openAxis, openAngle, position: anchor } of spec.props ?? []) {
     const object = nodes.get(node);
     const hinge = nodes.get(lid);
     const axis = axes[openAxis];
     if (!object || !hinge || !axis || !Number.isFinite(openAngle)) continue;
+    // The two imported chests are reversed relative to original events 693 and 700.
+    const position = anchor.slice();
+    if (slot === 6 || slot === 7) {
+      position[0] = slot === 6 ? 26.70 : 28.10;
+      object.setPosition(...position);
+    }
+    // Box_2 and Box_3 have their lids extending towards local -X, behind the
+    // hinge. Turn their top faces into the footprint of the chest first.
     const closed = hinge.quaternion.slice();
-    const rotation = quatFromAxisAngle(new Float32Array(4), axis, openAngle);
+    const reversedLid = model === 'Box_2' || model === 'Box_3';
+    if (reversedLid) {
+      quatMultiply(closed, hinge.quaternion, quatFromAxisAngle(new Float32Array(4), axes.z, Math.PI));
+    }
+    // The arched lid is .516 deep for a .59 opening. Stop short of the wall.
+    if (model === 'Box_3') hinge.setScale(1.14, 1, 1);
+    const rotation = quatFromAxisAngle(new Float32Array(4), axis, reversedLid ? Math.PI * .42 : openAngle);
     const opened = quatMultiply(new Float32Array(4), closed, rotation);
     props.set(slot, { object, hinge, closed, opened, position });
   }

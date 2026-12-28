@@ -82,7 +82,9 @@ vec4 customFragment(vec4 lit, vec3 world, vec3 normal, vec2 uv) {
   float trail = smoothstep(2.87,3.71,aft)*(1.-smoothstep(.17,.93,abs(uv.x)));
   float foam = crest*(.52+.48*broken)+.55*spray*broken
              + trail*(.105+.33*smoothstep(.38,.98,curl));
-  float fade = smoothstep(.02,.54,aft)*(1.-smoothstep(2.7,7.05,aft));
+  float speed = uCustom[0].y;
+  float tail = mix(2.7,7.05,speed);
+  float fade = smoothstep(.02,.54,aft)*(1.-smoothstep(tail*.39,tail,aft));
   return vec4(mix(vec3(.29,.59,.56),vec3(.90,.91,.76),broken),lit.a*foam*fade);
 }`;
 
@@ -117,7 +119,7 @@ export function createNativeWorldShip({ sail } = {}) {
   const wake = createWake();
   const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const rider = new Float32Array(3), yawRotation = new Float32Array(4), tilt = new Float32Array(4);
-  let time, power = 0, disposed = false;
+  let time, previousX, previousZ, power = 0, disposed = false;
   ship.visible = wake.visible = false;
 
   return { ship, wake,
@@ -126,7 +128,12 @@ export function createNativeWorldShip({ sail } = {}) {
       const delta = Math.max(0, Math.min(90, elapsedMs - (time ?? elapsedMs)));
       time = elapsedMs;
       ship.visible = sailing;
-      if (!sailing) { power = 0; wake.visible = false; return; }
+      if (!sailing) {
+        power = 0;
+        previousX = previousZ = undefined;
+        wake.visible = false;
+        return;
+      }
       const animate = !reducedMotion?.matches;
       const seconds = animate ? elapsedMs*.001 : 0;
       const phase = seconds / .53;
@@ -142,12 +149,18 @@ export function createNativeWorldShip({ sail } = {}) {
       wind.uniforms[1] = Math.cos(yaw+trim);
       wind.uniforms[2] = -Math.sin(yaw+trim);
       wind.uniforms[3] = Number(animate);
-      const target = moving ? 1 : 0;
-      power += (target-power)*(animate ? delta/165 : 1);
+      // Sample interpolated travel, not the number of input events.
+      // Leave a short bow ripple as a step finishes, then coast to rest.
+      const speed = previousX===undefined || !delta ? 0 : Math.hypot(x-previousX,y-previousZ)*1000/delta;
+      previousX = x;
+      previousZ = y;
+      const target = moving ? .25+.75*Math.min(1,speed/7.5) : 0;
+      power += (target-power)*(animate ? 1-Math.exp(-delta/135) : 1);
       wake.visible = power > .03;
       wake.setPosition(x,yWorld+.022,y).setRotation(0,yaw,0);
       wake.material.opacity = .78*power;
       wake.material.shader.uniforms[0] = seconds;
+      wake.material.shader.uniforms[1] = power;
       ship.updateWorldMatrices();
       return vec3TransformMat4(rider,deck,ship.matrixWorld);
     },

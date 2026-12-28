@@ -198,7 +198,8 @@ export async function acceptNativeBattle(page,{out,stamp,check,finish='auto-afte
        if(!await p.usable('Confirm team'))await p.named('Toggle all');
      }else if(!await p.usable('Confirm team'))await p.firstVisibleRow('first available team choice');
      await p.named('Confirm team');teamSelected=true;
-   }else if(await p.usable('Continue')){await p.named('Continue');openingPages++;}
+   }else if(await p.usable('Random challenge')){await p.named('Random challenge');}
+   else if(await p.usable('Continue')){await p.named('Continue');openingPages++;}
    else if(await p.usable('Yes'))await p.named('Yes');
    else await sleep(page,200);
  }
