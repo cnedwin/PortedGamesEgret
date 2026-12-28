@@ -6,7 +6,13 @@ export function makePassage(from, to) {
   const path = route(from, to);
   if (!path.nm) throw new RangeError('Departure and destination must differ');
   const days = Math.ceil(path.nm / (5 * 24));
-  return { path, days, nm: path.nm, length: Math.round(106 + path.nm / 31), freight: Math.floor(path.nm / 360) };
+  return {
+    path,
+    days,
+    nm: path.nm,
+    length: Math.round(106 + Math.min(path.nm, 2600) / 31 + Math.log1p(Math.max(0, path.nm - 2600) / 2000) * 42),
+    freight: Math.min(18, Math.floor(path.nm / 360)),
+  };
 }
 export function setPassage(v, from, to) {
   const plan = makePassage(from, to);

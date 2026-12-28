@@ -1,10 +1,11 @@
 import { Bitmap, DisplayObjectContainer, Sprite } from '@egret/engine';
 import { position } from './sim/world.mjs';
-import { ports, route, locate } from './sim/routes.mjs';
+import { ports, route, locate, lanes } from './sim/routes.mjs';
 
 // Same equirectangular projection as the Natural Earth chart (95...140 E, 5 S...40 N).
 const project = ([lon, lat], size) => [((lon - 95) * size) / 45, ((40 - lat) * size) / 45];
 export function createAtlas(game, layer, app) {
+  const earth = createEarth(game, layer, app);
   const group = layer.addChild(game.scope.use(new DisplayObjectContainer()));
   const sheet = group.addChild(game.scope.use(new DisplayObjectContainer()));
   const symbols = group.addChild(game.scope.use(new Sprite()));
@@ -26,8 +27,11 @@ export function createAtlas(game, layer, app) {
   }
   function hide() {
     group.visible = false;
+    earth.hide();
   }
-  function draw(ui, x, y, size, from, to, fraction, labels, choose, world, focus) {
+  function draw(ui, x, y, size, from, to, fraction, labels, choose, world, focus, overview = false) {
+    if (overview || from >= 4 || to >= 4)
+      return earth.draw(ui, x, y, size, from, to, fraction, labels, world, focus, overview, choose);
     prepare();
     if (!printed) return;
     group.visible = true;
@@ -61,7 +65,7 @@ export function createAtlas(game, layer, app) {
         mark(cx, cy, 3.5, 0x159c95);
       }
     }
-    for (const [id, pt] of ports.entries()) {
+    for (const [id, pt] of ports.slice(0, 4).entries()) {
       const [cx, cy] = project(pt, size),
         active = id === to,
         home = id === from;
@@ -106,7 +110,7 @@ export function createAtlas(game, layer, app) {
     if (world && symbols.labelsKey !== key) {
       const traffic = [...world.fleets, ...world.pirates].sort((a, b) => Number(a === focus) - Number(b === focus));
       for (const f of traffic) {
-        if (f.disabled) continue;
+        if (f.disabled || f.port >= 4 || f.to >= 4) continue;
         const [cx, cy] = project(position(f), size);
         const col = f.pirate ? 0xff6754 : f.affinity >= 40 ? 0xb8f486 : 0x68e2ff;
         const dock = f.port === f.to;
@@ -128,4 +132,182 @@ export function createAtlas(game, layer, app) {
     symbols.labelsKey = key;
   }
   return { draw, hide, prepare };
+}
+
+// Keep a continuous track on either side of the date line. Crop the original
+// atlas in at most two pieces. Route points never interpolate through Greenwich.
+const arc = (angle) => ((angle + 900) % 360) - 180;
+export function projection(path, size, overview = false) {
+  let last = path.points[0][0];
+  const track = path.points.map(([lon, lat]) => [(last += arc(lon - last)), lat]);
+  const xs = track.map((p) => p[0]),
+    ys = track.map((p) => p[1]);
+  const west = Math.min(...xs),
+    east = Math.max(...xs),
+    south = Math.min(...ys),
+    north = Math.max(...ys);
+  const width = overview ? 360 : Math.min(360, Math.max(18, (east - west) * 1.24, (north - south) * 1.45));
+  const height = Math.min(180, width * 0.79);
+  const middle = (west + east) * 0.5,
+    top = Math.min(90, Math.max(-90 + height, (north + south + height) * 0.5));
+  const left = middle - width / 2,
+    scale = size / width,
+    h = height * scale;
+  const project = ([lon, lat]) => [(arc(lon - middle) + width / 2) * scale, (top - lat) * scale];
+  return { project, width, height, h, top, left, scale };
+}
+function createEarth(game, layer, app) {
+  const group = layer.addChild(game.scope.use(new DisplayObjectContainer()));
+  const sheet = group.addChild(game.scope.use(new DisplayObjectContainer()));
+  const graphics = group.addChild(game.scope.use(new Sprite())).graphics;
+  let ready, parts, oldKey;
+  function draw(ui, x, y, size, from, to, fraction, labels, world, focus, overview, choose) {
+    if (!parts) {
+      ready ??= game
+        .loadTexture(new URL('../assets/earth.jpg', import.meta.url).href)
+        .then((tex) => {
+          parts = [0, 1].map(() => sheet.addChild(game.scope.use(new Bitmap(tex))));
+          app.dirty = true;
+        })
+        .catch((err) => {
+          console.warn('World chart unavailable', err);
+          app.inform(app.c.lang === 'zh' ? '海图载入失败，仍可从列表选港' : 'Chart unavailable. Select a port below.');
+        });
+      return;
+    }
+    const path = route(from, to),
+      m = projection(path, size, overview);
+    const { h, project } = m;
+    const lang = app.c.lang,
+      zh = lang === 'zh',
+      band = size < 246 ? 24 : 34;
+    group.visible = true;
+    group.x = x;
+    group.y = y + (size - h) * 0.5;
+    const key = [size, from, to, fraction, world?.day, focus?.id, focus?.pirate, overview].join('/');
+    const g = graphics;
+    const dot = (x, y, r, col) => g.lineStyle(0).beginFill(col).drawCircle(x, y, r).endFill();
+    const inside = ([x, y], pad = 0) => x >= pad && y >= pad && x <= size - pad && y <= h - pad;
+    if (key !== oldKey) {
+      oldKey = key;
+      const unit = 2304 / 360,
+        offset = Math.round((arc(m.left) + 180) * unit) % 2304,
+        sw = Math.round(m.width * unit),
+        first = Math.min(2304 - offset, sw);
+      for (const [i, p] of parts.entries()) {
+        const w = i ? sw - first : first;
+        p.visible = w > 0;
+        if (!w) continue;
+        p.sourceRect = {
+          x: i ? 0 : offset,
+          y: Math.round((90 - m.top) * unit),
+          width: w,
+          height: Math.round(m.height * unit),
+        };
+        p.scaleX = size / sw;
+        p.scaleY = h / Math.round(m.height * unit);
+        p.x = i ? first * p.scaleX : 0;
+      }
+      g.clear();
+      g.lineStyle(1.2, 0xe0bd7b).drawRect(0, 0, size, h).lineStyle(0);
+      for (const top of [-band, h]) g.beginFill(0x062635, 0.98).drawRect(0, top, size, band).endFill();
+      if (overview) {
+        g.lineStyle(0.7, 0x507983);
+        for (const [a, b] of lanes) {
+          let prev = null;
+          for (const point of route(a, b).points) {
+            const p = project(point);
+            if (prev && Math.abs(prev[0] - p[0]) < size / 2) g.lineTo(...p);
+            else g.moveTo(...p);
+            prev = p;
+          }
+        }
+      }
+      for (const [w, col] of [
+        [size < 320 ? 3 : 5, 0x281d1d],
+        [size < 320 ? 1.45 : 2.4, 0xffbf51],
+      ]) {
+        g.lineStyle(w, col);
+        let prev;
+        for (const pt of path.points) {
+          const p = project(pt);
+          if (prev && Math.abs(prev[0] - p[0]) < size * 0.6) g.lineTo(...p);
+          else g.moveTo(...p);
+          prev = p;
+        }
+      }
+      for (const [id, coords] of ports.entries()) {
+        const p = project(coords);
+        if (!inside(p, 3)) continue;
+        const important = id === from || id === to;
+        const r = important ? (size < 320 ? 4.4 : 6.4) : path.via.includes(id) ? 3.6 : size < 340 ? 1.8 : 2.8;
+        dot(...p, r + 1.1, 0x092936);
+        dot(...p, r, id === from ? 0x52f9d5 : id === to ? 0xffb244 : app.c.reputation[id] ? 0x7ed7c3 : 0xfff2cb);
+      }
+      if (world && !overview)
+        for (const f of [...world.pirates, ...world.fleets]) {
+          if (f.disabled || (!focus && size < 220)) continue;
+          const p = project(position(f));
+          if (!inside(p, 13)) continue;
+          const [u, v] = p;
+          if (f === focus) g.lineStyle(1.5, 0xffdf78).drawCircle(u, v, 10);
+          g.lineStyle(1.3, 0x071d2c)
+            .moveTo(u, v)
+            .lineTo(u, v - 11)
+            .beginFill(f.pirate ? 0xfe6252 : 0x6ee8ff)
+            .moveTo(u, v - 11)
+            .lineTo(u + 8, v - 8)
+            .lineTo(u, v - 5)
+            .endFill();
+        }
+      if (fraction != null) {
+        const p = project(locate(path, fraction));
+        dot(...p, 7, 0x001824);
+        dot(...p, 5, 0xffffff);
+        dot(...p, 3, 0x16cbbd);
+      }
+    }
+    const oy = group.y,
+      fs = size < 246 ? 12 : size < 380 ? 14 : 17;
+    ui.text('●  ' + labels[from], x + 8, oy - band, size * 0.46, band, fs, 0x65f3d8, 0, true);
+    ui.text(labels[to] + '  ●', x + size * 0.5, oy - band, size * 0.5 - 9, band, fs, 0xffce7b, 1, true);
+    const via = path.via.slice(1, -1);
+    const subtitle =
+      (via.length
+        ? (zh ? '途经 ' : 'Via ') +
+          via
+            .slice(0, 3)
+            .map((id) => labels[id])
+            .join(' · ') +
+          (via.length > 3 ? ' …' : '')
+        : zh
+          ? '直航'
+          : 'Direct') +
+      '    /    ' +
+      path.nm +
+      (zh ? ' 海里' : ' nm');
+    ui.text(subtitle, x + 8, oy + h, size - 16, band, fs - 1, 0xffedc3, 0.5, true);
+    if (overview && choose && size >= 240) {
+      // Keep small neighbouring targets disjoint. The directory also offers a
+      // full-sized button for each area, including on very short screens.
+      const pins = ports.map(project);
+      pins.forEach(([cx, cy], id) => {
+        if (id === from && id < 4) return;
+        const gap = Math.min(
+          ...pins.map(([u, v], j) => (j === id ? Infinity : Math.max(Math.abs(u - cx), Math.abs(v - cy)))),
+        );
+        const r = Math.min(gap * 0.47, 17, cx, cy, size - cx, h - cy);
+        if (r >= 3) ui.button('pin' + id, '', x + cx - r, oy + cy - r, 2 * r, 2 * r, () => choose(id), 4);
+      });
+    }
+    if (overview && size >= 210) {
+      ui.text('NATURAL EARTH    /    GeoNames', x, oy + h + band + 2, size, 19, 11, 0xffffff, 0.5, true);
+    }
+  }
+  return {
+    hide() {
+      group.visible = false;
+    },
+    draw,
+  };
 }

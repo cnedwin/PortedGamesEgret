@@ -59,9 +59,9 @@ Play 30 Egret demos in your browser (13 2D, 17 3D). Each case study includes gam
 
 ### 航海世家 · House of Sails
 
-泉州湾外，两盏引航灯同时亮起了白光。从八位船长中选一位，往来泉州、马六甲、长崎和会安。第一卷查清双灯疑案，第二卷登岛集齐四方潮印，迎战黑帆提督。
+从泉州启航，追查双灯疑案，或乘季风驶向世界各地的 28 座历史港口。沿途可签订商约、邀请向导上船，靠两封回信换来当地造船图。
 
-Two beacons shine white off Quanzhou. Choose one of eight captains and trade with Melaka, Nagasaki and Hội An. In Book I, solve the mystery of the lights. In Book II, seek four island seals and face the admiral.
+Sail from Quanzhou to solve the mystery of the twin lights or follow the monsoon to 28 historic ports. Secure trading rights, recruit local guides and collect ship plans by answering letters in paired ports.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Tidewake/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/tidewake) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/tidewake) · [游戏指南 / Guide](Tidewake/README.md)
 

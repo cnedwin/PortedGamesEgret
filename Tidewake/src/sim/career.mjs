@@ -18,11 +18,13 @@ export const berth = [0, -1, -1, 2, 1, 3, 0];
 export const requirements = [0, 1, 1, 2, 2, 2, 3];
 export const favour = [0, 1, 1, 2, 3, 3, 4];
 export const tonnage = [4, 5, 11, 7, 6, 4, 14];
-export const base = [29, 24, 38, 32];
+import { count, prices, premium as demand, vesselName, freshSeas, validSeas, visit, extraFreight } from './overseas.mjs';
+export const base = prices;
 const row = (n, x) => Array.from({ length: n }, () => x);
 const vessel = () => ({ deck: 0, room: 4, tier: row(8, 0), staff: row(8, -1) });
 export function newLog() {
   return {
+    seas: freshSeas(),
     tales: freshTales(),
     legacy: freshLegacy(),
     world: freshWorld(),
@@ -36,13 +38,13 @@ export function newLog() {
     owned: [0],
     line: [0],
     fleet: hulls.map(vessel),
-    reputation: [1, 0, 0, 0],
-    yards: row(4, 1),
+    reputation: [1, ...row(count - 1, 0)],
+    yards: row(count, 1),
     xp: [0, -1, -1, -1, -1, -1, -1, -1],
     learned: [true, false, false, false, true, false, false, false],
-    found: row(4, false),
-    cargo: row(4, 0),
-    pressure: row(16, 0),
+    found: row(count, false),
+    cargo: row(count, 0),
+    pressure: row(count * count, 0),
     history: [],
     pact: 0,
     prizes: 0,
@@ -65,7 +67,7 @@ export function validLog(c) {
     validDiscoveries(c.discoveries) &&
     c.discoveries.last < c.day &&
     int(c.gold) &&
-    int(c.port, 3) &&
+    int(c.port, count - 1) &&
     int(c.last, 7, -1) &&
     int(c.pact, 2) &&
     int(c.story, 4) &&
@@ -78,12 +80,12 @@ export function validLog(c) {
     c.line.length <= 3 &&
     c.line.every((i) => c.owned.includes(i)) &&
     list(c.xp, 8, (x) => int(x, 1e8, -1)) &&
-    list(c.yards, 4, (x) => int(x, 3, 1)) &&
-    list(c.reputation, 4, (x) => int(x)) &&
+    list(c.yards, count, (x) => int(x, 3, 1)) &&
+    list(c.reputation, count, (x) => int(x)) &&
     list(c.learned, 8, (x) => typeof x === 'boolean') &&
-    list(c.found, 4, (x) => typeof x === 'boolean') &&
-    list(c.cargo, 4, (x) => int(x, 150)) &&
-    list(c.pressure, 16, (x) => int(x, 20, -20)) &&
+    list(c.found, count, (x) => typeof x === 'boolean') &&
+    list(c.cargo, count, (x) => int(x, 150)) &&
+    list(c.pressure, count * count, (x) => int(x, 20, -20)) &&
     Array.isArray(c.history) &&
     c.history.length <= 8 &&
     c.history.every((x) => typeof x === 'string' && x.length < 180) &&
@@ -112,6 +114,7 @@ export function validLog(c) {
     ) &&
     validTraining(c) &&
     validLegacy(c) &&
+    validSeas(c) &&
     validRig(c) &&
     validTimes(c.times) &&
     occupied(c) <= capacity(c)
@@ -128,12 +131,7 @@ export function capacity(c) {
 }
 export function quote(c, p, g, sell = false) {
   const tide = ((c.day * 11 + g * 13 + p * 7) % 11) + ((c.day * (3 + g) + 5 * p) % 9) - 9;
-  const q =
-    base[g] +
-    (p === g ? -9 : 12 + ((g + 1) % 4 === p ? 9 : 0)) +
-    Math.round(tide * 0.65) +
-    c.pressure[p * 4 + g] +
-    c.world.pressure[p * 4 + g];
+  const q = base[g] + demand(p, g) + Math.round(tide * 0.65) + c.pressure[p * count + g] + c.world.pressure[p * count + g];
   const merchant = c.line.some((i) => c.fleet[i].staff.includes(3));
   // A transaction moves the quote by two. Keep the spread wider even with both benefits.
   const buy = Math.max(7, q - (c.pact === 1 ? 2 : 0));
@@ -141,8 +139,9 @@ export function quote(c, p, g, sell = false) {
   return sell ? Math.max(3, Math.min(buy - 2, q - (merchant ? 5 : 8) + (c.legacy.ending === 1 ? 2 : 0))) : buy;
 }
 export function exchange(c, g, sell) {
+  if (!Number.isInteger(g) || g < 0 || g >= count) return false;
   const q = quote(c, c.port, g, sell),
-    k = c.port * 4 + g;
+    k = c.port * count + g;
   if (sell ? c.cargo[g] < 1 : c.gold < q || occupied(c) >= capacity(c)) return false;
   c.gold += sell ? q : -q;
   c.cargo[g] += sell ? -1 : 1;
@@ -247,7 +246,7 @@ export function manifests(c, names) {
     const v = c.fleet[i];
     return {
       kind: hulls[i],
-      name: names[i],
+      name: vesselName(c, i, names),
       mods: [modules[v.deck], modules[v.room]],
       crew: v.staff.filter((id) => id >= 0).map((id) => roles[id]),
     };
@@ -299,7 +298,7 @@ export function settle(c, o, choice) {
   if (
     !Number.isInteger(p) ||
     p < 0 ||
-    p > 3 ||
+    p >= count ||
     !Number.isInteger(route) ||
     route < 0 ||
     route > 2 ||
@@ -310,7 +309,7 @@ export function settle(c, o, choice) {
     return false;
   if (o.finds && (o.finds.dest !== p || o.finds.mode !== route || (o.finds.landed && !o.island))) return false;
   const plan = makePassage(c.port, p);
-  const freight = route === 0 ? (plan.freight + underwriting(c, p)) * c.cargo[c.port] : 0;
+  const freight = route === 0 ? (plan.freight + underwriting(c, p) + extraFreight(c)) * c.cargo[c.port] : 0;
   const boarded = o.prizes > 0,
     first = o.discovery && !c.found[p];
   // A verdict at this port affects only the next voyage.
@@ -328,19 +327,21 @@ export function settle(c, o, choice) {
   const tale = letter(c, o, c.lang),
     replied = c.tales.replies[tale.id];
   closeLedger(c, o, choice);
-  const result = o.finale ? legacyLine(c) : resolveStory(c, o, choice);
+  const local = visit(c, o, choice);
+  const result = p >= 4 ? local.result : o.finale ? legacyLine(c) : resolveStory(c, o, choice);
   if (!replied && c.tales.replies[tale.id]) c.training.relic[tale.id] = true;
   const { silver, trust } = creditPassage(c, o.talent);
   const bounty = landTraffic(c, o, plan.days);
   const finds = o.finds ? settleFinds(c, o.finds) : { silver: 0, ids: [], blueprints: [] };
   const premium = awardTime(c, o);
-  const purse = passage + silver + freight + bounty + finds.silver + premium;
+  const purse = local.reward + passage + silver + freight + bounty + finds.silver + premium;
   c.gold += purse;
   c.reputation[p] += 1 + choice + trust;
   c.day++;
   c.pressure = c.pressure.map((x) => Math.trunc(x * Math.pow(0.52, plan.days / 10)) || 0);
-  c.pressure[4 * p + (event % 4)] += choice ? 4 : -3;
-  if (!c.pact) c.pact = choice ? 2 : 1;
+  const market = count * p + (p >= 4 ? p : event % 4);
+  c.pressure[market] = Math.min(14, Math.max(-14, c.pressure[market] + (choice ? 4 : -3)));
+  if (p > 0 && p < 4 && !c.pact) c.pact = choice ? 2 : 1;
   if (o.discovery) c.found[p] = true;
   const blueprint = boarded || o.kills ? 1 : route === 1 && o.discovery ? 2 : 5;
   const candidates = [
@@ -352,12 +353,12 @@ export function settle(c, o, choice) {
   ];
   const learned = candidates.find((m) => !c.learned[m]);
   if (learned !== undefined) c.learned[learned] = true;
-  const partner = choice && !o.finale ? tale.id : -1;
+  const partner = choice && p < 4 && !o.finale ? tale.id : -1;
   if (choice && partner >= 0 && c.xp[partner] < 0) c.xp[partner] = 0;
   c.prizes += o.prizes;
   c.port = p;
   c.last = event;
   c.story = c.tales.clues.filter(Boolean).length + Number(!!c.tales.ending);
   o.paid = true;
-  return { purse, first, learned, partner, result, freight, bounty, finds, premium };
+  return { local, purse, first, learned, partner, result, freight, bounty, finds, premium };
 }

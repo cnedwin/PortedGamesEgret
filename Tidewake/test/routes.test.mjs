@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { route, locate, ports } from '../src/sim/routes.mjs';
+import { route, locate, ports, lanes, neighbors } from '../src/sim/routes.mjs';
 
 const pairs = [
   [0, 1, 1823],
@@ -37,8 +37,9 @@ test('six entire chart polylines match the geometry checked against land, minor 
   assert.equal(checksum.digest('hex'), 'f5b70e06aea9c6d50170fe8b99d65979371aae153c1ddc03d7412bc5680c1fb5');
 });
 
-test('town markers and the four common offshore moorings are separate and in port order', () => {
-  assert.deepEqual(ports, [
+test('town markers and the 28 common offshore moorings are separate and in port order', () => {
+  assert.equal(ports.length, 28);
+  assert.deepEqual(ports.slice(0, 4), [
     [118.59, 24.905667],
     [102.2625, 2.191667],
     [129.87, 32.75],
@@ -54,7 +55,7 @@ test('town markers and the four common offshore moorings are separate and in por
       assert.deepEqual(locate(route(j, i), 1.1), anchor);
     }
   }
-  for (const id of [-1, 4, 0.5, null, NaN]) assert.throws(() => route(id, 1), RangeError);
+  for (const id of [-1, 28, 0.5, null, NaN]) assert.throws(() => route(id, 1), RangeError);
   assert.throws(() => locate(route(2, 0), NaN), RangeError);
 });
 
@@ -104,4 +105,87 @@ test('distance-based progress follows the drawn line in both directions at every
     }
     assert.deepEqual(locate(JSON.parse(JSON.stringify(path)), 0.375), locate(path, 0.375));
   }
+});
+
+test('all 48 global sea lanes and town markers match the world coastline audit', () => {
+  assert.equal(lanes.length, 48);
+  const data = JSON.stringify([ports, lanes.map(([a, b]) => route(a, b))]);
+  assert.equal(
+    createHash('sha256').update(data).digest('hex'),
+    'fd5573aba4476494b0531d74f6e52a0a2a282d6a4313a13d578326c93b769e82',
+  );
+  for (const [a, b] of lanes) {
+    assert.ok(neighbors(a).includes(b) && neighbors(b).includes(a));
+    assert.deepEqual(route(a, b).via, [a, b]);
+    assert.ok(route(a, b).nm > 0);
+    assert.deepEqual(route(a, b).points, [...route(b, a).points].reverse());
+  }
+});
+
+test('every journey uses the shortest connected chain of surveyed legs, with no discontinuity at intermediate ports', () => {
+  // Independent all-pairs closure, including the reciprocal edge for each lane.
+  const best = ports.map((_, i) => ports.map((_, j) => (i === j ? 0 : Infinity)));
+  for (const [a, b] of lanes) best[a][b] = best[b][a] = route(a, b).nm;
+  for (const k of ports.keys())
+    for (const i of ports.keys())
+      for (const j of ports.keys()) {
+        best[i][j] = Math.min(best[i][j], best[i][k] + best[k][j]);
+      }
+  for (const a of ports.keys()) {
+    assert.ok(neighbors(a).length >= 2);
+    assert.equal(new Set(neighbors(a)).size, neighbors(a).length);
+    assert.ok(!neighbors(a).includes(a));
+    for (const b of ports.keys()) {
+      const p = route(a, b);
+      assert.equal(p.nm, best[a][b]);
+      assert.deepEqual([...p.via].reverse(), route(b, a).via);
+      assert.equal(new Set(p.via).size, p.via.length);
+      const full = [...route(a, a).points];
+      for (let i = 1; i < p.via.length; i++) {
+        const s = p.via[i - 1],
+          t = p.via[i];
+        assert.ok(neighbors(s).includes(t));
+        const leg = route(s, t);
+        assert.deepEqual(leg.points[0], full.at(-1));
+        full.push(...leg.points.slice(1));
+      }
+      assert.deepEqual(p.points, full);
+    }
+  }
+  for (const id of [-1, 28, 3.5, '0', null]) assert.throws(() => neighbors(id), RangeError);
+  assert.ok(route(19, 24).via.includes(21), 'Cartagena to Acapulco must round South America');
+  assert.ok(route(17, 9).via.includes(12), 'Alexandria to Aden must round Africa');
+  assert.ok(route(21, 22).points.some(([, lat]) => lat < -56));
+});
+
+test('both directions on every chart line stay in bounds and cross the Pacific by the short longitude arc', () => {
+  let crossings = 0;
+  for (const [a, b] of lanes) {
+    const path = route(a, b);
+    let prior = path.points[0],
+      length = 0;
+    for (const pt of path.points.slice(1)) {
+      const dx = pt[0] - prior[0];
+      const short = dx > 180 ? dx - 360 : dx < -180 ? dx + 360 : dx;
+      const steps = Math.ceil(Math.max(Math.abs(short), Math.abs(pt[1] - prior[1])) * 20);
+      let start = prior;
+      for (let j = 1; j <= steps; j++) {
+        const end = [prior[0] + (j * short) / steps, prior[1] + (j * (pt[1] - prior[1])) / steps];
+        length += nm(start, end);
+        start = end;
+      }
+      prior = pt;
+    }
+    assert.equal(Math.round(length), path.nm);
+    prior = path.points[0];
+    for (let j = 1; j <= 200; j++) {
+      const p = locate(path, j / 200);
+      assert.ok(Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90);
+      assert.ok(nm(prior, p) < (length / 200) * 1.003);
+      assert.ok(nm(p, locate(route(b, a), 1 - j / 200)) < 1e-6);
+      if (Math.abs(p[0] - prior[0]) > 180) crossings++;
+      prior = p;
+    }
+  }
+  assert.equal(crossings, 5);
 });

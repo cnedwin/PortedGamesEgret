@@ -54,7 +54,7 @@ test('twelve directed lanes reach all 16 bilingual entries, with the same sites 
     }
   }
   assert.equal(describeFind(-1), null);
-  assert.equal(describeFind(16), null);
+  assert.equal(describeFind(freshDiscoveries().found.length), null);
 });
 
 test('sailing out of range removes the prompt, and save or retry cannot change an encounter', () => {

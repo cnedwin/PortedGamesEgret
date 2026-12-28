@@ -4,11 +4,23 @@
 
 泉州湾外，高灯引大船进港，低灯只照救生艇能过的浅沟。青瓷船搁浅那夜，两盏灯为什么都亮了白光？选一位船长，带上刻版师沈砚的潮表，驾驶单桅快艇出海。你可以靠贸易养船、登岛寻宝，也可以先追上私掠船，看看是谁拿走了灯罩。
 
-A celadon ship runs aground outside Quanzhou. Both beacons shone white that night, but one should have marked a channel for rescue boats alone. Choose a captain, take Shen Yan’s tide table aboard and earn your way across four ports in this original two-book sailing RPG.
+A celadon ship runs aground outside Quanzhou. Both beacons shone white that night, but one should have marked a channel for rescue boats alone. Choose a captain, take Shen Yan’s tide table aboard and trade between 28 historical ports in this original two-book sailing RPG.
 
-[白鹭引擎 · Egret 7.6.0](https://github.com/cnedwin/Egret_rebuild) · [案例页 · Case study](https://cnedwin.github.io/PortedGamesEgret/#/tidewake) · [合并部署后的试玩地址 · Play URL after deployment](https://cnedwin.github.io/PortedGamesEgret/Tidewake/)
+[白鹭引擎 · Egret 7.6.0](https://github.com/cnedwin/Egret_rebuild) · [案例页 · Case study](https://cnedwin.github.io/PortedGamesEgret/#/tidewake) · [在线试玩 · Play](https://cnedwin.github.io/PortedGamesEgret/Tidewake/)
 
 ## 玩法与操作 · How to play
+
+### 环球志 · World atlas
+
+想从泉州直接出远洋，可以点 **环球志 → 北太平洋 → 檀香山 → 前往**。海图会越过日期变更线，显示沿线海里数与预计航行天数。经过中间港不会自动完成当地委托。要拿到船图，得分别选择两座港口作为终点。
+
+- 在新港口读信，选择上方回信可签商约，以后从这里通商每件本地特产多拿 5 银。下方回信可结识向导，首位自动上船。再访可以补另一条分支。
+- **环球志 → 航区** 能更换一名随船向导。24 位向导有六类专长，与原有八位船长及驻舱船员分开。两港各回一次信，奖励 72 银并解锁当地船图。已有对应龙骨即可换装，换下会恢复原船。集齐十二张图另奖 600 银。
+- 选择探险，勘察后上岸查看当地物件，退潮时寻宝。选择护航则可接受当地悬赏。打开贸易行，第一页优先列出出发港特产和船舱里的货物。
+
+Try **World → North Pacific → Honolulu → Plot**. To earn a regional plan, finish a voyage at each of the two ports and answer both letters. A waypoint is not a visit. The upper reply earns 5 extra silver per local crate exported from that port. The lower one recruits a guide. Return to take the other path. Assign one of 24 guides alongside your captain and crew. Each pair grants 72 silver and a reversible rig for its matching hull. Completing all twelve pairs pays another 600 silver.
+
+[航道和地理数据 · Routes](ROUTES.md) · [港口文化与史料 · Cultural references](CULTURES.md)
 
 ### 第一次出航 · First voyage
 
@@ -35,15 +47,15 @@ Touch controls follow the current scene. To board, use chain shot to bring the e
 
 ### 看海图，选航路 · Read the chart
 
-四港之间有六条双向航道。海图标出城市和近海航线。海里数按折线估算，实际操船的水域则经过压缩。先看目的港的收购价，再选这趟的主要目标。
+环球海图有 28 个历史港口和 48 条双向直航线。任选两港，海图会按海里数连接最短航程，标出沿途经停点。海里数按折线估算，实际操船的水域则经过压缩。先看目的港的收购价，再选这趟的主要目标。
 
-All six sea lanes between the four ports run both ways. The chart estimates nautical miles along offshore routes. Steering and combat take place in a compressed 3D scene. Check the destination’s prices before choosing a job.
+Choose any two of the 28 ports. The atlas plots the shortest passage through 48 two-way lanes. The chart estimates nautical miles along offshore routes. Steering and combat take place in a compressed 3D scene. Check the destination’s prices before choosing a job.
 
 | 航线 · Route | 值得留意的事 · What to watch for |
 | --- | --- |
 | 通商 · Trade | 在「海上势力」花 48 银与商团签约。盟友的出发港或目的港与本航线任一端重合时，每件出发港特产多拿 4 银运费，多家不叠加。 · Invest 48 silver in a trading house under **Fleets**. If its route shares either endpoint with yours, earn 4 extra silver per crate of your departure port’s specialty. The bonus applies once. |
-| 探险 · Explore | 装瞭望台、带阿玛妮更容易发现奇遇。海上点「调查」或「打捞」，登岛取宝后也留意遗址提示。抵港打开「航海志 → 发现录」，查阅八处海上奇迹、四艘沉船和四处遗址。 · A crow’s nest and Amani improve the odds of a find. Tap **Inspect** or **Salvage** and look for a ruins prompt after a shore expedition. Check **Logbook → Finds** for eight wonders, four wrecks and four ruins. |
-| 护航 · Escort | 「海上势力」列出五家 AI 商团与三股海盗。红旗标出海盗，离泉州越远，战力越高。击退巡弋的海盗并抵港，可领战力两倍的悬赏，该股海盗休整八天。 · **Fleets** tracks five AI trading houses and three pirate bands. Red flags farther from Quanzhou are stronger. Defeat a patrol and reach port for twice its power in silver and eight days of respite from that band. |
+| 探险 · Explore | 装瞭望台、带阿玛妮更容易发现奇遇。海上点「调查」或「打捞」，登岛取宝后也留意遗址提示。抵港打开「航海志 → 发现录」，查阅30 处海上奇迹、24 艘沉船和 28 处遗址。 · A crow’s nest and Amani improve the odds of a find. Tap **Inspect** or **Salvage** and look for a ruins prompt after a shore expedition. Check **Logbook → Finds** for 30 wonders, 24 wrecks and 28 ruins. |
+| 护航 · Escort | 「海上势力」列出五家 AI 商团与十五股海盗。红旗标出海盗，离泉州越远，战力越高。击退巡弋的海盗并抵港，可领战力两倍的悬赏，该股海盗休整八天。 · **Fleets** tracks five AI trading houses and fifteen pirate bands. Red flags farther from Quanzhou are stronger. Defeat a patrol and reach port for twice its power in silver and eight days of respite from that band. |
 
 商团会自行选航线、买卖和扩建，彼此可能结盟、交战或停战。「海上快报」会记下最近的动向。到港时行情可能已经变化。
 
@@ -51,9 +63,9 @@ Trading houses choose routes, buy and sell goods, expand their fleets, form alli
 
 ### 借风与快船榜 · Catch the wind
 
-从泉州带一件青瓷出发，选「通商」就有资格挑战这条航道的快船纪录。每趟经过三处风带。指针扫入金色区时按 F、手柄 A 或点「借风」，抓住阵风加速。一次航行中成功三次就能点亮金帆。打开「航海志 → 快船榜」查看六条航道的成绩。想刷新纪录，下一趟记得换上当下出发港的特产。
+从泉州带一件青瓷出发，选「通商」就有资格挑战这条航道的快船纪录。每趟经过三处风带。指针扫入金色区时按 F、手柄 A 或点「借风」，抓住阵风加速。一次航行中成功三次就能点亮金帆。打开「航海志 → 快船榜」查看 378 组港口的成绩。想刷新纪录，下一趟记得换上当下出发港的特产。
 
-Carry at least one local specialty on a **Trade** run to qualify for that route’s time record. Try celadon from Quanzhou. Each passage has three wind gates. Press F, gamepad A or tap the boost when the needle crosses gold. Catch all three on one run to light the golden sail. The logbook tracks six routes. Race again with local cargo to beat your time.
+Carry at least one local specialty on a **Trade** run to qualify for that route’s time record. Try celadon from Quanzhou. Each passage has three wind gates. Press F, gamepad A or tap the boost when the needle crosses gold. Catch all three on one run to light the golden sail. The logbook tracks 378 port pairs. Race again with local cargo to beat your time.
 
 ### 两卷航程 · Two books
 
@@ -112,9 +124,9 @@ Hair tips now have finite coordinates and blinking leaves the ears fixed. Portra
 
 ## 未完成 · Unfinished
 
-当前航区限于四港和相应的岛屿。没有跨设备同步或多人联机。后续航区的候选题材见 [DESIGN.md](DESIGN.md)。
+航区之间按航道网络航行。港内和近岸是局部三维场景，未实现可任意绕行大陆的无缝地球、跨设备同步或多人联机。
 
-The current region covers four ports and their islands. Cross-device sync and multiplayer are outside this release. Further regions are design ideas.
+The world uses a sea-lane network with local 3D scenes. Seamless free navigation, cross-device saves and multiplayer are outside this release.
 
 ## 目录结构 · Layout
 
@@ -122,7 +134,7 @@ The current region covers four ports and their islands. Cross-device sync and mu
 - [src/view](src/view/) 生成三维场景与人物 · Procedural scenes and characters.
 - [assets](assets/) 存放海图、人物绘像、纹理及音频，来源见[设计与素材说明](DESIGN.md) · Chart, portraits, textures and audio. See the design notes for credits.
 - [test](test/) 收录规则、网格与浏览器验收 · Rule, geometry and browser checks.
-- [航海研究 · Research](RESEARCH.md) · [四港地理与验证 · Routes](ROUTES.md) · [含剧透的剧情与委托指南 · Story and commissions, with spoilers](STORY.md) · [引擎记录 · Engine notes](ENGINE-NOTES.md)
+- [航海研究 · Research](RESEARCH.md) · [全球港口与航道验证 · Routes](ROUTES.md) · [含剧透的剧情与委托指南 · Story and commissions, with spoilers](STORY.md) · [引擎记录 · Engine notes](ENGINE-NOTES.md)
 
 ## 引擎副本 · Engine copy
 

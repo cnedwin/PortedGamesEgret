@@ -184,6 +184,7 @@ export function seaLife(scene, water) {
     f(x, y + 0.13, z - 0.91, 12);
   }
   const tau = Math.PI * 2;
+  const turtleReefs = new Set([1, 5, 7, 10, 11, 18, 25, 27]);
   const anchored = { x: 0, z: 0, kind: 'sloop' };
   return (t, v, harbor, port) => {
     const active = v?.ships?.[v.active] ?? anchored;
@@ -195,7 +196,7 @@ export function seaLife(scene, water) {
       if (Math.abs(range - channel) > 42) continue;
       for (let j = 0; j < 5; j++) gull(t, j + 7 * i, channel - 14);
       shoal(t, channel - 5, i % 2 ? -1 : 1, active);
-      if (port === 1) turtle(t, channel - 14);
+      if (turtleReefs.has(port)) turtle(t, channel - 14);
     }
     foam.finish();
     life.finish();

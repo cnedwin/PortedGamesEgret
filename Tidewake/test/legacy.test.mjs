@@ -137,10 +137,11 @@ test('merchants with both publication discounts still cannot flip cargo in the s
   const c = unlock(3);
   c.fleet[0].staff[4] = 3;
   assert(settle(c, { ...offer(c, 1, 2), finale: true, flagshipDown: true, kills: 1 }, 0));
-  for (let p = 0; p < 4; p++)
-    for (let i = 0; i < 4; i++)
+  for (let p = 0; p < c.cargo.length; p++)
+    for (let i = 0; i < c.cargo.length; i++)
       for (let pressure = -14; pressure <= 14; pressure++) {
-        c.pressure[p * 4 + i] = pressure;
+        c.pressure[p * c.cargo.length + i] = pressure;
+        c.gold = 500;
         c.port = p;
         const start = c.gold;
         assert(exchange(c, i, false));

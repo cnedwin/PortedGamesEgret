@@ -78,7 +78,7 @@ export function paintFolio({ a, L, w, btn, line, pick, mut, len, B, u, y, sideMa
       all = [...world.fleets, ...world.pirates],
       h = all[a.house],
       p = h.pirate;
-    const destination = h.port === h.to ? (h.port + 1) % 4 : h.to;
+    const destination = h.port === h.to ? (h.port >= 4 ? h.port ^ 1 : (h.port + 1) % 4) : h.to;
     sideMap(h.port, destination, h);
     pick('house', h[lang] + '   ' + (a.house + 1) + ' / ' + all.length, a.house, all.length, (i) => (a.house = i), 66);
     line(
@@ -206,12 +206,18 @@ export function paintFolio({ a, L, w, btn, line, pick, mut, len, B, u, y, sideMa
       jade,
     );
     line(L('已记载  ', 'Recorded  ') + found.filter(Boolean).length + ' / ' + found.length, 254, 16, mist);
-    for (let n = 0; n < found.length; n++) {
+    const offset = Math.floor(k / 16) * 16;
+    const jump = (direction) => () => {
+      a.findIndex = 16 * ((offset / 16 + direction + Math.ceil(found.length / 16)) % Math.ceil(found.length / 16));
+    };
+    btn('foliosPrev', '‹', 246, jump(-1), 0, len - 90, 41, 40, 21);
+    btn('foliosNext', '›', 246, jump(1), 0, len - 43, 41, 40, 21);
+    for (let n = offset; n < Math.min(offset + 16, found.length); n++) {
       const gap = len / 8;
       btn(
         'find' + n,
         String(n + 1),
-        294 + Math.floor(n / 8) * 53,
+        294 + Math.floor((n - offset) / 8) * 53,
         () => (a.findIndex = n),
         n === k ? 1 : found[n] ? 2 : 0,
         (n % 8) * gap,

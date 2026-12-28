@@ -117,7 +117,36 @@ export function createInk(game, app, fail) {
         console.warn('Companions', e);
       }));
   }
+  let localTex,
+    localLoading,
+    nv = 0;
+  const visitors = [];
   function portrait(id, x, y, size) {
+    if (id >= 8) {
+      if (!localTex) {
+        localLoading ??= game
+          .loadTexture(new URL('../assets/harbour-folk.jpg', import.meta.url).href)
+          .then((tex) => {
+            localTex = tex;
+            app.dirty = true;
+          })
+          .catch((e) => {
+            localLoading = null;
+            console.warn('Harbour portraits', e);
+          });
+        return;
+      }
+      const pic = (visitors[nv++] ??= photos.addChild(scope.use(new Bitmap(localTex))));
+      pic.visible = true;
+      pic.x = x;
+      pic.y = y;
+      if (pic.frameId !== id) {
+        pic.sourceRect = { x: ((id - 8) % 6) * 256 + 3, y: Math.floor((id - 8) / 6) * 256 + 3, width: 250, height: 250 };
+        pic.frameId = id;
+      }
+      pic.scaleX = pic.scaleY = size / 250;
+      return;
+    }
     if (!atlas) {
       preloadCrew();
       return;
@@ -265,11 +294,11 @@ export function createInk(game, app, fail) {
             .lineStyle(0);
       }
     }
-    text(name, x + 6, y, w - 12, h, size, hot ? 0x372819 : ivory, 0.5, true);
+    if (name) text(name, x + 6, y, w - 12, h, size, hot ? 0x372819 : ivory, 0.5, true);
   }
   function begin() {
     atlasView.hide();
-    nf = nh = ni = 0;
+    nv = nf = nh = ni = 0;
     for (const t of labels.values()) t.used = 0;
   }
   function end() {
@@ -279,6 +308,7 @@ export function createInk(game, app, fail) {
       h.face.visible = false;
       if (h.hold) app.hold(h.hold, false);
     }
+    for (let i = nv; i < visitors.length; i++) visitors[i].visible = false;
     for (let i = ni; i < icons.length; i++) icons[i].visible = false;
     for (const t of labels.values())
       for (let i = t.used; i < t.list.length; i++) {

@@ -94,7 +94,9 @@ export function stepWeather(v, dt) {
   // harbour leaves at least 25 metres to reef or turn away from the core.
   const margin = w.distance - w.radius;
   const pilot = v.ships[v.active];
-  const bank = cell.radius ? smooth((48 - margin) / 49) * smooth((pilot.z + 167) / 20) : 0;
+  const bank = cell.radius
+    ? smooth((48 - margin) / 49) * smooth((pilot.z + Math.max(167, (w.channelLength ?? 180) - 13)) / 20)
+    : 0;
   const ahead = (w.center.x - pilot.x) * Math.sin(pilot.yaw) - (w.center.z - pilot.z) * Math.cos(pilot.yaw);
   w.warning = !!cell.radius && margin < 26 && (ahead > 0 || margin < 6);
   w.reef = w.warning ? 0.5 : 1;
@@ -110,4 +112,20 @@ export function stepWeather(v, dt) {
   const desired = prevailing + 0.12 * gust + turn * cell.shear * bank * front;
   const error = Math.atan2(Math.sin(desired - v.wind), Math.cos(desired - v.wind));
   v.wind += error * (1 - Math.exp(-dt * (0.31 + 0.18 * bank)));
+}
+
+// Weather in a compressed encounter is an authored forecast, not a navigation
+// service. Keep the original campaign sequence. Use passage days for seasons.
+export function forecast(c, dest) {
+  const cycle = ['fair', 'rain', 'typhoon', 'spout'];
+  if (c.port < 4 && dest < 4) return cycle[(dest - c.port + 3 + c.day) % 4];
+  const p = dest >= 4 ? dest : c.port;
+  const month = Math.floor((c.world.day % 360) / 30);
+  const roll = (Math.imul(37, c.day + 1) + 17 * c.port + 29 * dest + 13 * month) % 12;
+  const tropical = [4, 5, 6, 7, 8, 9, 10, 11, 18, 19, 24, 25, 27].includes(p);
+  const wet = [5, 10, 11, 27].includes(p) ? month < 4 || month > 9 : month >= 5 && month <= 9;
+  if (tropical && wet && roll < 2) return 'typhoon';
+  if (roll === 11) return 'spout';
+  if (roll < ([8, 9, 17, 22, 23].includes(p) ? 1 : wet && tropical ? 7 : 4)) return 'rain';
+  return 'fair';
 }

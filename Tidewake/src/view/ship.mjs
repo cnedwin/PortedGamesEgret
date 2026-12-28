@@ -156,6 +156,7 @@ export function loft(mapped = false, tagged = false) {
   }
   return {
     point,
+    triangle: (a, b, c) => indices.push(a, b, c),
     quad,
     panel,
     sheet,
@@ -237,6 +238,7 @@ function mould(kind, enemy) {
     eastern,
     big,
     navy,
+    ensign: navy,
     stripe,
     skin,
     rim,
@@ -733,6 +735,224 @@ function fabric(enemy, reinforced = false, sailId = 0) {
   return mat;
 }
 
+// Local fittings are cut into the same hull and canvas meshes. In particular
+// no new texture is required for any combination of sail grade and home port.
+const finishes = [
+  // Wales, rubbing strake, sail dye.
+  [0x27534e, 0xc65231, 0xc15338],
+  [0x553026, 0xe59539, 0xba6126],
+  [0x1d4253, 0xb78945, 0x478786],
+  [0x42352d, 0xb34a37, 0xbb6337],
+  [0x284c42, 0xcd8f42, 0x438274],
+  [0x305379, 0xd5ad69, 0xb33a38],
+  [0x1f4772, 0x61a2a5, 0x4478ad],
+  [0x2d303d, 0xbd4b3c, 0xa84131],
+  [0x3c5e71, 0xe4a556, 0x4f95b3],
+  [0x284349, 0xd6843d, 0xa04f39],
+  [0x3c3b55, 0xcd9d49, 0x63468c],
+  [0x783d28, 0xc66f39, 0xa54c30],
+];
+// Sew along the existing panel grid. Only the vertices on a colour boundary
+// need a twin: no colour bleeding across a seam, no extra animated triangles
+// or texture per design. Coordinates are measured in cells from the centre.
+function dyedSheet(b, p, nx, ny, fn) {
+  const stride = nx + 1,
+    slots = stride * (ny + 1);
+  const lookup = new Int32Array(slots * 2);
+  const id = p.livery;
+  const small = ny <= 10;
+  const ink = p.enemy ? 0x86675b : finishes[id][2];
+  function mark(u, v) {
+    const x = Math.abs(u),
+      y = Math.abs(v),
+      r = small ? 3 : 6;
+    switch (id) {
+      case 0:
+        return v >= ny / 2 - 2 || v < -ny / 2 + 1 || (v < 1 - x && v >= -1 - x);
+      case 1:
+        return x >= nx / 2 - 2 || v >= ny / 2 - 1;
+      case 2:
+        return Math.abs(x + y - r) < 1 || v >= ny / 2 - 1;
+      case 3:
+        return y >= ny / 2 - 1 || x + y < r;
+      case 4:
+        return v >= ny / 2 - 1 || (v >= ny / 2 - 3 && v < ny / 2 - 2);
+      case 5:
+        return (x < 2 && y < ny / 2 - 1) || (y < 2 && x < ny / 2 - 2);
+      case 6:
+        return x >= nx / 2 - 1 || (x > nx / 2 - 4 && x < nx / 2 - 3);
+      case 7:
+        return Math.abs(x - y) < 1 || y > ny / 2 - 1;
+      case 8:
+        return (v >= x - 3 && v < x - 1) || v >= ny / 2 - 1;
+      case 9:
+        return Math.abs(u + v) > nx / 2 - 2;
+      case 10:
+        return Math.abs(x + y - r) < 1 || x + y > nx / 2 + 1;
+      case 11:
+        return x > nx / 2 - 1 || Math.floor(30 + x + y) % 5 < 2;
+    }
+  }
+  function vertex(i, j, dyed) {
+    const k = i + j * stride + (dyed ? slots : 0);
+    if (!lookup[k]) {
+      const pt = fn(i / nx, j / ny, i, j);
+      lookup[k] = b.point(pt, dyed ? ink : 0xffffff, pt[3], pt[5]) + 1;
+    }
+    return lookup[k] - 1;
+  }
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const x = i - nx / 2 + 0.5,
+        y = j - ny / 2 + 0.5;
+      // Reflect the diagonal with the chevron. Triangle centroids always fall
+      // on one side of the cut, including on the secondary 18 x 10 sail grid.
+      const mirror = id === 9 ? false : id === 8 ? x > 0 : id === 0 ? x < 0 : id === 7 ? x * y > 0 : x * y < 0;
+      const a = mark(x - 1 / 6, y + (mirror ? 1 : -1) / 6),
+        c = mark(x + 1 / 6, y + (mirror ? -1 : 1) / 6);
+      if (mirror) {
+        b.triangle(vertex(i, j, a), vertex(i + 1, j + 1, a), vertex(i, j + 1, a));
+        b.triangle(vertex(i, j, c), vertex(i + 1, j, c), vertex(i + 1, j + 1, c));
+      } else {
+        b.triangle(vertex(i, j, a), vertex(i + 1, j, a), vertex(i, j + 1, a));
+        b.triangle(vertex(i + 1, j, c), vertex(i + 1, j + 1, c), vertex(i, j + 1, c));
+      }
+    }
+}
+
+// The three lateen cuts have different yard sweeps, peak height and clew.
+// Hoists are anchored above each raised quarterdeck, even on captured hulls.
+function localCut(b, p, cloth, slot, k, z, h) {
+  const id = p.livery;
+  if (slot > 1 || p.eastern) return false;
+  const single = p.sloop;
+  const reach = p.L * (single ? 0.5 : slot ? 0.334 : 0.267);
+  const y = p.H + p.quarter + (single ? 0.83 : 0.88);
+  const heel = [0, y, z],
+    head = [0, h - 0.13, z];
+  if (id === 0 || id === 8) {
+    const peak = [-reach * 0.42, h * (id === 0 ? 0.898 : 0.948), z + reach * 0.89];
+    const throat = [0, h * (id === 0 ? 0.7 : 0.807), z];
+    const clew = [-reach * 0.46, y + 0.18, z + reach];
+    b.beam(throat, peak, 0.055, spar, 0.037, 6, true);
+    b.beam(heel, clew, 0.062, spar, 0.046, 6, true);
+    b.line(head, peak, 0.015);
+    b.line(peak, clew, 0.013);
+    b.line(clew, p.rim(slot ? 0.963 : 0.57, -1, 0.23), 0.016);
+    cloth.cut(throat, peak, heel, clew, 0.43, k === 1, 'gaff');
+    if (id === 0)
+      cloth.cut(head, plus(head, -0.04, -0.2, 0.1), plus(throat, 0, 0.15, 0), plus(peak, 0, 0.12, 0), 0.16, false, 'jib');
+    return true;
+  }
+  if (id === 11 && single) {
+    // Split, upswept crab claw: both spars meet forward and the outer
+    // clews remain separate. The reef travels towards the leading spar.
+    const foot = [0, y - 0.13, z - 0.33],
+      tip = [0, h - 0.14, z],
+      outer = [-1.31, h * 0.75, z + reach * 0.88];
+    b.beam(foot, tip, 0.058, spar, 0.039, 7, true);
+    b.beam(foot, outer, 0.067, spar, 0.048, 7, true);
+    b.line(tip, outer, 0.011);
+    b.line(outer, p.rim(0.93, -1, 0.28), 0.017);
+    cloth.cut(tip, outer, foot, lerp(foot, outer, 0.032), 0.46, true, 'gaff');
+    return true;
+  }
+  if ([1, 2, 3, 5, 6, 11].includes(id)) {
+    const sweep = id === 3 ? 0.63 : id === 6 ? 0.36 : 0.46;
+    const tack = [sweep * reach * 0.39, y + 0.17, z - reach * 0.39];
+    const peak = [-sweep * reach * 0.86, h * 0.985, z + reach * 0.86];
+    const clew = [-sweep * reach, y + (id === 3 ? 0.69 : id === 1 ? 0.43 : 0.13), z + reach];
+    const foot = plus(tack, 0, id === 2 ? -0.42 : -0.073, 0.042);
+    b.beam(tack, peak, 0.068, spar, 0.036, 7, true);
+    b.line(head, lerp(tack, peak, 0.51), 0.019);
+    b.line(head, peak, 0.014);
+    b.line(peak, clew, 0.012);
+    b.line(clew, p.rim(slot || single ? 0.93 : 0.56, -1, 0.27), 0.018);
+    cloth.cut(tack, peak, foot, clew, 0.52, k === 1, 'gaff');
+    return true;
+  }
+  return false;
+}
+
+function localFittings(b, p) {
+  const { L, B, H, skin, rim, livery: id } = p;
+  const n = [12, 16, 9, 8, 19, 10, 13, 14, 11, 17, 20, 7][id];
+  for (const s of sides) {
+    // Inlaid chevrons follow the actual hull frames and taper at the stem.
+    for (let i = 0; i < n; i++) {
+      const point = (u, v) => skin(0.087 + ((i + u) * 0.84) / n, v, s, 0.023);
+      b.panel(point(0, 0.63), point(0.46, 0.477), point(0.54, 0.477), point(0.88, 0.63), i % 2 ? p.stripe : gilt);
+    }
+    if (id === 2 || id === 10 || id === 4) {
+      // Stern galleries, alternating shutter and cap colours.
+      const low = (u, y) => rim(0.817 + 0.181 * u, s, p.quarter + y, 0.088);
+      for (let j = 0; j < 6; j++) {
+        const a = j / 6,
+          c = (j + 1) / 6;
+        b.panel(low(a, -0.34), low(a, -0.035), low(c, -0.035), low(c, -0.34), j % 2 ? p.stripe : p.navy);
+        b.beam(low(a, -0.36), low(a, -0.021), 0.018, gilt, 0.014, 5);
+      }
+      if (id === 2 || id === 10)
+        b.beam(low(1, -0.24), plus(low(1, -0.24), s * 0.11, 1.18, 0.37), 0.052, gold, 0.023, 6, true);
+    }
+    if (id === 7)
+      for (const u of [0.15, 0.225, 0.73]) {
+        const root = rim(u, s, 0.22, 0.085);
+        b.beam(root, plus(root, 0.41 * s, 0.081, 0), 0.082, black, 0.061, 8, true);
+        b.beam(plus(root, 0.33 * s, 0.065, 0), plus(root, 0.37 * s, 0.071, 0), 0.074, gold, 0.074, 8);
+      }
+  }
+  if (id !== 11 || !p.sloop) return;
+  // The smaller companion hull has its own sheer, keel and gunwale. Deck
+  // beams and lashings bridge to the main hull; no extra scene node.
+  const X = B * 0.95;
+  for (const s of sides)
+    b.sheet(
+      24,
+      6,
+      (u, v) => [
+        X + s * 0.56 * Math.sin(pi * u) ** 0.72 * (0.15 + 0.85 * Math.sin(v * pi * 0.59)),
+        -0.44 + v * (H + 0.39) + 0.48 * (2 * u - 1) ** 4,
+        (u - 0.5) * L * 0.96,
+        0.73 + 0.27 * v,
+        v === 1 ? p.stripe : timber,
+      ],
+      timber,
+      s < 0,
+    );
+  b.sheet(
+    24,
+    1,
+    (u, v) => [X + (2 * v - 1) * 0.536 * Math.sin(pi * u) ** 0.72, H - 0.05 + 0.48 * (2 * u - 1) ** 4, (u - 0.5) * L * 0.96],
+    spar,
+  );
+  for (const d of [-0.25, -0.15, 0.07, 0.16]) {
+    const z = L * d;
+    b.beam([X + 0.61, H + 0.11, z], [0, H + 0.11, z], 0.077, timber, 0.072, 6, true);
+    for (const a of [X - 0.49, X + 0.49, B * 0.49])
+      b.beam([a - 0.14, H + 0.11, z], [a + 0.14, H + 0.11, z], 0.092, rope, 0.09, 6);
+  }
+  for (const s of sides) {
+    const stem = [X, H + 0.42, L * 0.48 * s];
+    const peak = plus(stem, 0, 0.54, 0.13 * s);
+    b.beam(plus(stem, 0, -0.83, 0), peak, 0.086, timber, 0.069, 7, true);
+    b.beam(peak, plus(peak, 0, 0.11, 0), 0.077, gilt, 0.083, 7, true);
+    b.line(peak, [X, H + 0.112, L * (s > 0 ? 0.16 : -0.25)], 0.026, rope);
+    b.path(
+      Array.from({ length: 19 }, (_, i) => [
+        X + s * 0.548 * Math.sin((pi * i) / 18) ** 0.72,
+        H - 0.04 + 0.48 * ((2 * i) / 18 - 1) ** 4,
+        (i / 18 - 0.5) * L * 0.96,
+      ]),
+      0.043,
+      gold,
+      4,
+    );
+  }
+  for (let j = 0; j < 7; j++)
+    b.block([X - 0.25 - j * 0.13, H + 0.2, -0.048 * L], 0.116, 0.048, 0.465 * L, j % 2 ? spar : timber);
+}
+
 // A bolt is cut between two spars. Reefing gathers each section towards
 // its own yard, keeping the mast, bowsprit, gaff and standing rigging fixed.
 function sailmaker(p) {
@@ -741,6 +961,7 @@ function sailmaker(p) {
     bend = [],
     phase = [],
     damage = [];
+  const panel = p.livery >= 0 ? (nx, ny, fn) => dyedSheet(b, p, nx, ny, fn) : b.sheet;
   function cut(a, c, d, e, depth, crest = false, style = 'square') {
     const eastern = style === 'batten',
       triangle = style === 'jib';
@@ -751,7 +972,7 @@ function sailmaker(p) {
       width = Math.hypot(wx, wz) || 1;
     const dx = wz / width,
       dz = -wx / width;
-    b.sheet(
+    panel(
       nx,
       ny,
       (u, v, i, j) => {
@@ -785,7 +1006,12 @@ function sailmaker(p) {
         const slat = eastern && j % 4 === 0;
         const shade = (0.733 + 0.263 * sin(v * pi) + 0.037 * cos(u * pi * 24) - 0.126 * edge) * (0.89 + 0.11 * sin(pi * u));
         const tint = slat ? 0xae7d55 : p.junk ? 0xf2d5ac : p.turtle ? 0xd4bd9a : 0xffffff;
-        return [...pos, shade, tint, [(0.003 + 0.994 * u + (crest ? 0 : 1)) * 0.5, 0.003 + 0.994 * v]];
+        return [
+          ...pos,
+          shade,
+          tint,
+          [(0.003 + 0.994 * u + (crest && (p.livery < 0 || p.enemy) ? 0 : 1)) * 0.5, 0.003 + 0.994 * v],
+        ];
       },
       bone,
     );
@@ -903,15 +1129,25 @@ function rig(b, p, cloth) {
       const stay = Math.min(0.98, f + 0.193);
       b.line(mast, rim(stay, s, 0.225 + (stay > p.afterdeck ? p.quarter : 0)), 0.012);
     }
-    if (slot === 0 && !eastern) {
+    if (slot === 0 && !eastern && ![2, 3, 11].includes(p.livery)) {
       const peak = plus(mast, 0, -0.21, -0.088);
       b.line(peak, jibEnd, 0.022);
       b.line([0, top, z], rim(0, 1, 0.19), 0.017);
       const tack = lerp(peak, jibEnd, 0.95);
       const clew = [0.46, H + 0.86, z - 0.39];
       b.line(clew, rim(0.25, 1, 0.14), 0.014);
-      cloth.cut(lerp(peak, jibEnd, 0.055), plus(peak, 0, -0.28, 0.036), tack, clew, 0.45, false, 'jib');
+      if (p.livery === 0) {
+        // Three overlapping headsails ahead of the two pairs of gaff sails.
+        for (let i = 0; i < 3; i++) {
+          const a = plus(peak, 0.017 * i, -0.12 - i * 0.48, 0.03 * i);
+          const c = lerp(tack, clew, i * 0.31);
+          const e = lerp(tack, clew, 0.36 + 0.32 * i);
+          b.line(a, c, 0.011);
+          cloth.cut(a, plus(a, 0, -0.13, 0.044), c, e, 0.16, false, 'jib');
+        }
+      } else cloth.cut(lerp(peak, jibEnd, 0.055), plus(peak, 0, -0.28, 0.036), tack, clew, 0.45, false, 'jib');
     }
+    if (p.livery >= 0 && localCut(b, p, cloth, slot, k, z, h)) continue;
     if (sloop || (!eastern && slot === 2)) {
       const dx = sloop ? -2.19 : -1.13,
         dz = sloop ? 3.8 : 2.95;
@@ -978,7 +1214,7 @@ const skinStem = (p) => p.skin(0, 0.26, 1);
 
 // Paint the device on the cloth independently of the animated grid.
 const flags = new Map();
-function bunting({ kind, enemy, spanish, junk, turtle, sloop, merchant, big, navy }) {
+function bunting({ kind, enemy, spanish, junk, turtle, sloop, merchant, big, ensign: navy }) {
   const key = enemy ? 'raider' : kind;
   if (flags.has(key)) return flags.get(key);
   const width = 128,
@@ -1064,14 +1300,20 @@ function addMesh(parent, geometry, material, name) {
   return m;
 }
 
-export function createShip(kind = 'brig', enemy = false) {
-  const p = mould(kind, enemy),
-    node = new Object3D(),
+export function createShip(kind = 'brig', enemy = false, livery = -1) {
+  const p = mould(kind, enemy);
+  p.livery = Number.isInteger(livery) && finishes[livery] ? livery : -1;
+  if (p.livery >= 0) {
+    p.stripe = finishes[p.livery][1];
+    if (!enemy) p.navy = finishes[p.livery][0];
+  }
+  const node = new Object3D(),
     b = loft(true),
     cloth = sailmaker(p);
   node.name = 'Tidewake | ' + kind + (enemy ? ' raider' : '');
   hull(b, p);
   deckWork(b, p);
+  if (p.livery >= 0) localFittings(b, p);
   const head = rig(b, p, cloth);
   addMesh(node, yardGeometry(b), yardMaterial(), 'Hull, spars and standing rigging');
   const sail = cloth.finish(node),
