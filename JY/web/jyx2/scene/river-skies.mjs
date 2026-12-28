@@ -30,7 +30,7 @@ const ranges = [
     ],
   },
   {
-    ink: 0x254e59, jade: 0x658d7d, foot: .216, columns: 272,
+    ink: 0x254e59, jade: 0x568781, foot: .216, columns: 272,
     crest: [
       [-180,11],[-162,6],[-155,8],[-142,8.3],[-134,10.1],[-128,9.8],[-116,13],
       [-106,8.5],[-102,9.2],[-97,7.4],[-93,8.1],[-84,12.4],[-78,11],
@@ -98,7 +98,7 @@ function massif({ ink, jade, foot, columns, crest }, layer, mist) {
   return createGeometry3D({ positions, colors, indices });
 }
 
-export function createRiverSkies(scene, mist = 0xaababb) {
+export function createRiverSkies(scene, mist = 0x81abb1) {
   const layers = [];
   const air = linear(mist);
   const weather = riverWeather();

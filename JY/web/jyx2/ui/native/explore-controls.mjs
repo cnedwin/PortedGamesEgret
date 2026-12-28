@@ -2,6 +2,8 @@
 // commands, interaction outcomes and the currently active gameplay state.
 import { skin,displayFont,drawIcon,layerBehind,finishView } from './theme.mjs';
 
+import {lozenge,lacquer} from './inkwork.mjs';
+
 const ink=0x091115, ivory=0xfff6e4, gold=0xe3c797;
 
 const DIRECTIONS=Object.freeze({up:'ArrowUp',left:'ArrowLeft',right:'ArrowRight',down:'ArrowDown'});
@@ -74,7 +76,10 @@ function travelArt(view) {
   const dpad=view.get('explore-dpad'),c=view.rect('explore-dpad').width/2;
   const base=layerBehind(dpad).graphics;
   halo(base,c,c,c*.98,.66);
-  base.lineStyle(1.25,ivory,.37).drawCircle(c,c,c*.6).lineStyle();
+  base.beginFill(ink,.2).drawCircle(c,c,c*.8).endFill();
+  base.lineStyle(1,gold,.59).drawCircle(c,c,c*.74).lineStyle()
+    .lineStyle(1,ivory,.34).drawCircle(c,c,c*.58).lineStyle();
+  for(const dx of [-1,1])for(const dy of [-1,1])lozenge(base,c+dx*c*.52,c+dy*c*.52,3.2,gold,.87);
   const thumb=layerBehind(view.get('explore-stick'));
   const center=view.rect('explore-stick').width/2;
   const g=thumb.graphics;
@@ -97,9 +102,15 @@ function travelArt(view) {
     halo(g,x,y+2,y+12,.83);
     if(main){
       g.beginLinearGradientFill(0,1,0,height,[
-        {offset:0,color:0x887144,alpha:.74},{offset:1,color:ink,alpha:.58}
+        {offset:0,color:0xab5031,alpha:.93},{offset:1,color:0x501812,alpha:.94}
       ]).drawCircle(x,y,y-4).endFill()
-        .lineStyle(1.25,gold,.9).drawCircle(x,y,y-4).lineStyle();
+        .lineStyle(1.15,gold,.8).drawCircle(x,y,y-4).lineStyle()
+        .lineStyle(.8,gold,.66).drawCircle(x,y,y-7).lineStyle();
+      lozenge(g,x,6,3,gold);
+    }else if(key==='bag'||key==='menu'){
+      g.beginLinearGradientFill(0,0,0,height,[
+        {offset:0,color:0x344747,alpha:.86},{offset:1,color:ink,alpha:.93}
+      ]).drawCircle(x,y,y-1).endFill().lineStyle(.95,gold,.66).drawCircle(x,y,y-2).lineStyle();
     }
     if(key==='bag')drawPouch(g,x,y-8);
     else drawIcon(g,icon,x,y-8,main?27:24,main?ivory:gold,1.65);
@@ -109,7 +120,8 @@ function travelArt(view) {
   exit.beginRadialGradientFill(w/2,h/2,w*.61,[
     {offset:0,color:ink,alpha:.91},{offset:.61,color:ink,alpha:.72},{offset:1,color:ink,alpha:0}
   ],h*.56).drawEllipse(-w*.11,-h*.06,w*1.22,h*1.12).endFill();
-  drawIcon(exit,'door-open',27,h/2,22,gold,1.7);
+  lacquer(exit,w,h,{alpha:.56});
+  drawIcon(exit,'door-open',24,h/2,22,gold,1.7);
   return (x,y,code)=>{
     thumb.x=x;thumb.y=y;
     for(const [direction,node] of marks)node.alpha=direction===code?1:code ? .32 : .73;

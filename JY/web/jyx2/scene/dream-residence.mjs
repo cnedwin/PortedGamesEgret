@@ -113,7 +113,48 @@ function homeInterior(b) {
   }
 }
 
+// Keep the centre of the portal open at every camera distance. The two
+// short eave returns stop at the posts instead of covering the traveller.
+function shopFront(b, river) {
+  const center = river ? 22.94 : 22.84, z=25.88;
+  const cloth = river ? jade : 0x963431;
+  const tile=0x2a4448;
+  for (const side of [-1,1]) {
+    const x = center+side*(river ? 1.57 : 1.70);
+    const outer=x+side*.85;
+    for (const [y,h,w,c] of [[.05,.16,.345,darkWood],[.21,.07,.361,brass],
+      [.28,1.69,.263,wood],[1.94,.085,.331,brass],[2.03,.12,.403,darkWood]]) {
+      b.board(x,y,z,w,h,w,c,darkWood);
+    }
+    b.board(outer,2.12,z,1.99,.15,.37,wood,darkWood);
+    b.board(outer,2.1,z+.17,2,.038,.07,brass);
+    b.board(x,2.23,z+.32,.112,.107,.92,wood,darkWood);
+    b.lantern(x,1.91,z+.67);
+    for (const sign of [-1,1]) {
+      const tip=outer+sign;
+      b.face(tile,[outer,2.48,z],[tip,2.59,z],[tip,2.39,z+.47],[outer,2.29,z+.47],0x446568);
+      b.face(tile,[outer,2.29,z+.47],[tip,2.39,z+.47],[tip,2.31,z+.47],[outer,2.21,z+.47],0x203539);
+    }
+    // Split silk with hand-cut gold borders. Recess the paper behind the
+    // tassel so the doorway and the journey beyond it stay legible.
+    b.board(outer,.60,z+.137,.44,1.41,.033,cloth,darkWood);
+    for (const sign of [-1,1]) b.board(outer+sign*.176,.62,z+.17,.021,1.37,.012,brass);
+    for (let i=-1;i<=1;i++) {
+      const a=1.31+i*.331, r=i ? .059 : .11;
+      const p=(u,v)=>[outer+u,a+v,z+.18];
+      b.face(i ? brass : silk,p(-r,0),p(0,r*1.32),p(r,0),p(0,-r*1.32));
+    }
+    for (let i=0; i<5; i++) b.stone(center+side*(3.15+.31*Math.sin(i*1.8)),.003,28.53+i*.72,.28,.29,.096);
+    for (let i=0;i<21;i++) {
+      const x=center+side*(3.36+Math.sin(i)*.32);
+      const a=28.61+Math.cos(5*i)*.37+i*.14;
+      b.triangle(0x4b6434,[x-.067,.01,a],[x+.087,.01,a],[x+Math.sin(7*i)*.13,.13+.14*(i%3),a+.13],i%5?0xa8b667:0xffc968);
+    }
+  }
+}
+
 function innInterior(b, river) {
+  shopFront(b, river);
   const dx = river ? .50 : 0;
   const north = wallFrame(b,23.42+dx,0,15.015), west = wallFrame(b,17.015+dx,0,20.35,true);
   for (const [wall,width] of [[north,12.92],[west,10.84]]) {
@@ -190,10 +231,12 @@ function windowLight(home, river) {
     for (const z of [25.48,29.73]) glow(37.12,2.045,z,.98);
   } else {
     for (const z of [18.14,20.85]) glow(17.58+dx,1.89,z,.99);
+    const center = river ? 22.94 : 22.84;
+    for (const s of [-1,1]) glow(center+s*(river?1.57:1.70),1.91,26.55,1.16);
     for (const x of innLights(river)) glow(x+dx,1.90,15.57,1.08);
   }
   function steam(x,y,z) {
-    const p = (u,v) => [x+u*.184, y+v*.68, z-u*.21];
+    const p = (u,v) => [x+u*.219, y+v*(home ? .66 : .89), z-u*.236];
     plane(p(-1,0),p(1,0),p(1,1),p(-1,1),6);
   }
   if (home) {
@@ -231,11 +274,12 @@ function windowLight(home, river) {
       if (uv.y >= 6.) {
         float v = uv.y-6.;
         float phase = v*7.-t*1.39+p.z;
-        float u = uv.x-.5-.105*v*sin(phase);
+        float u = uv.x-.5-.119*v*sin(phase)-v*.077*cos(phase*1.4);
         float a = abs(u+.052*sin(phase*1.7)) / (.048+.25*v);
         float b = abs(u-.14-.061*cos(phase)) / (.068+.16*v);
         float curl = exp(-a*a)+.63*exp(-b*b);
-        return vec4(1.,.92,.78,curl*.242*smoothstep(.0,.18,v)*(1.-smoothstep(.19,.97,v)));
+        float dissipate = .86+.14*sin(phase*2.24+p.x);
+        return vec4(.98,.94,.84,curl*.295*dissipate*smoothstep(.0,.15,v)*(1.-smoothstep(.24,.97,v)));
       }
       if (uv.y >= 4.0) {
         float d = length(uv-vec2(.5,4.5));
@@ -249,7 +293,7 @@ function windowLight(home, river) {
         return vec4(1.,.716,.32,.133*a);
       }
       float r = length(uv-.5);
-      float pulse = .96+.04*sin(t*2.3+p.z*1.1);
+      float pulse = .97+.035*sin(t*4.53+p.x)+.015*sin((t*4.53+p.x)*2.42);
       return vec4(1.,.30,.04,pulse*(.24*exp(-20.*r*r)+.65*exp(-142.*r*r)));
     }` });
   const mesh = new Mesh3D(geometry,material);

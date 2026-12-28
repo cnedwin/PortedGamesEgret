@@ -1,8 +1,10 @@
-import { loadDreamActor } from '../actors/dream-loader.mjs';
+import { createStrikeArt } from '../effects/steel-and-dust.mjs';
+import { dressBattlefield, seasonFor } from './battle-season.mjs';
+import { dreamActorKey, loadDreamActor } from '../actors/dream-loader.mjs';
 import {
   AnimationMixer3D, Mesh3D, Object3D, Scene3D, Skeleton3D, Texture3D,
   createAmbientLight3D, createDirectionalLight3D, createHemisphereLight3D, createOrthographicCamera3D,
-  createPlaneGeometry3D, createPointLight3D, createRingGeometry3D, createUnlitMaterial3D,
+  createGeometry3D, createPlaneGeometry3D, createPointLight3D, createRingGeometry3D, createUnlitMaterial3D,
   setColor3D, vec3Cross, vec3Dot, vec3Normalize,
 } from '@egret/engine/world3d';
 import { loadGltfFromUrl3D, loadTexture3D } from '@egret/engine/webgl2/world3d';
@@ -25,13 +27,12 @@ const shadowRight = new Float32Array(3), shadowUp = new Float32Array(3);
 vec3Normalize(shadowRight, vec3Cross(shadowRight, [0, 1, 0], sunOffset));
 vec3Normalize(shadowUp, vec3Cross(shadowUp, sunOffset, shadowRight));
 
-async function loadActor(path, characterArt) {
-  const asset = await loadDreamActor(new URL(`../actors/${path}`, import.meta.url).href, loadGltfFromUrl3D);
+async function loadActor(path) {
+  const asset = await loadDreamActor(path);
   const clips = new Set(asset.animations.map(clip => clip.name));
   let skinCount = 0;
   asset.scene.traverse(node => { if (node instanceof Mesh3D && node.skeleton) skinCount++; });
   if (skinCount && ['idle', 'walk', 'hit', 'attack'].every(clip => clips.has(clip))) {
-    characterArt.finishMaterials(asset.scene);
     return asset;
   }
   asset.dispose();
@@ -61,10 +62,11 @@ function addActor(scene, asset, role, characterArt) {
   }
   const root = scene.addChild(new Object3D());
   root.addChild(cloned);
-  characterArt.equip(cloned, role);
+  const weapon = characterArt.equip(cloned, role);
+  const hand = [...nodes.values()].find(node => node.name === 'RightHand');
   const mixer = new AnimationMixer3D(cloned);
   const actions = new Map(asset.animations.map(clip => [clip.name, mixer.clipAction(clip)]));
-  return { root, mixer, actions, bones, skins: skeletons.size };
+  return { root, mixer, actions, bones, skins: skeletons.size, weapon, hand };
 }
 
 function ease(value) { return value * value * (3 - 2 * value); }
@@ -129,17 +131,52 @@ function poseActor(actor, role, frame, delta, units, motion) {
   root.visible = role.alpha > .08;
 }
 
-function contactTexture() {
+// Bake the team seal into the existing ground shadow. Depth testing keeps
+// the arcs behind nearer legs and scenery, with no extra meshes or draws.
+function contactTexture(side, active = false) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
+  canvas.width = canvas.height = 128;
   const context = canvas.getContext('2d');
-  const gradient = context.createRadialGradient(32, 32, 3, 32, 32, 31);
+  context.translate(64, 64);
+  const gradient = context.createRadialGradient(0, 0, 5, 0, 0, 58);
   gradient.addColorStop(0, 'rgba(21,20,17,.58)');
   gradient.addColorStop(.58, 'rgba(21,20,17,.24)');
   gradient.addColorStop(1, 'rgba(21,20,17,0)');
   context.fillStyle = gradient;
-  context.fillRect(0, 0, 64, 64);
-  return new Texture3D(canvas, { colorSpace: 'srgb', mipmaps: false, wrapS: 'clamp', wrapT: 'clamp' });
+  context.fillRect(-64, -64, 128, 128);
+  if (side !== undefined) {
+    context.lineCap = 'round';
+    function arc(radius, start, end, width, color) {
+      context.beginPath();
+      context.arc(0, 0, radius, start, end);
+      context.strokeStyle = '#231b18';
+      context.lineWidth = width + 3;
+      context.stroke();
+      context.strokeStyle = color;
+      context.lineWidth = width;
+      context.stroke();
+    }
+    if (side === 0) arc(36, 0, Math.PI * 2, 5, '#84ead2');
+    else for (let i = 0; i < 8; i++) arc(36, i * Math.PI / 4, (i + .56) * Math.PI / 4, 5, '#ff956f');
+    if (active) arc(51, -.08, Math.PI * 1.85, 7, '#ffdf83');
+  }
+  return new Texture3D(canvas, { colorSpace: 'srgb', mipmaps: true, anisotropy: 2, wrapS: 'clamp', wrapT: 'clamp' });
+}
+
+// The authored floor ends at the last playable cell. Continue its world UVs
+// and lighting on a single lower quad; picking and decals use only the floor.
+function extendFloor(scene, floor, spec, snow, outdoor, own) {
+  const lo = -64, x = spec.width + 64, z = spec.height + 64;
+  const tint = setColor3D(new Float32Array(3), snow ? 0xe1ebf2 : outdoor ? 0x9acaac : 0x403b37);
+  const repeat = outdoor ? 6 : 2.7;
+  const geometry = own(createGeometry3D({
+    positions: [lo,-.025,lo, x,-.025,lo, lo,-.025,z, x,-.025,z],
+    colors: [...tint,...tint,...tint,...tint],
+    uvs: [lo,lo, x,lo, lo,z, x,z].map(value => value / repeat),
+    indices: [0,2,1, 1,2,3],
+  }));
+  const edge = scene.addChild(new Mesh3D(geometry, floor.material));
+  edge.castShadow = edge.pickable = false;
 }
 
 function flatMesh(scene, geometry, material, renderOrder = 0) {
@@ -186,7 +223,10 @@ export async function createNativeBattleArena(overlay, spec, width, height, scal
   }
 
   try {
-    const roleModels = new Map([...spec.team, ...spec.enemy].map(role => [role.id, battleModelFor(role)])
+    const roleModels = new Map([...spec.team, ...spec.enemy].map(role => {
+      const model = battleModelFor(role);
+      return [role.id, model && dreamActorKey(model)];
+    })
       .filter(([, path]) => path));
     const actorPaths = [...new Set(roleModels.values())];
     const sampler = { colorSpace: 'srgb', wrapS: 'repeat', wrapT: 'repeat', anisotropy: 4 };
@@ -196,7 +236,7 @@ export async function createNativeBattleArena(overlay, spec, width, height, scal
     if (authored && outdoor) environmentLoads.push(snow ? undefined : loadSurface('battle-grass.webp'),
       loadGltfFromUrl3D(new URL('battle-trees.glb', import.meta.url).href).then(own));
     const results = await Promise.allSettled([...environmentLoads,
-      ...actorPaths.map(path => loadActor(path, characterArt).then(own))]);
+      ...actorPaths.map(path => loadActor(path).then(own))]);
     const surfaces = results.slice(0, environmentLoads.length).map(result => {
       if (result.status === 'rejected') throw result.reason;
       return result.value;
@@ -218,18 +258,25 @@ export async function createNativeBattleArena(overlay, spec, width, height, scal
       omittedTerrain: environment.omittedTerrain, maskCells: environment.maskCells,
     });
 
+    dressBattlefield(scene, spec, own);
+    const season = seasonFor(spec.battlefieldId);
+    const floor = scene.children.find(node => node.name === 'Duel floor');
+    if (floor) extendFloor(scene, floor, spec, snow, outdoor, own);
+    const strikeArt = createStrikeArt(scene, floor, own, artwork?.stroke);
     // World3D normalizes diffuse light to a unit of one. The Three reference uses Lambert's 1/pi.
-    const sun = scene.addChild(createDirectionalLight3D({ color: snow ? 0xfff4e9 : outdoor ? 0xffeacc : 0xffd298,
-      intensity: (outdoor ? 2.84 : 1.94) / Math.PI, castShadow: true }));
+    const sun = scene.addChild(createDirectionalLight3D({ color: season.sun,
+      intensity: (outdoor ? 3.68 : 2.36) / Math.PI, castShadow: true }));
     Object.assign(sun.shadow, { extent: shadowExtent, near: .5, far: 83, bias: outdoor ? .00012 : .0006, normalBias: .019, radius: 2.13 });
-    scene.addChild(createAmbientLight3D({ color: snow ? 0xe0eeff : outdoor ? 0xd6e9ec : 0xabc2db, intensity: (outdoor ? .85 : .68) / Math.PI }));
-    scene.addChild(createHemisphereLight3D({ color: outdoor ? 0xd6efff : 0xe4d3b8, groundColor: outdoor ? 0x7f8273 : 0x50403a, intensity: 1.35 / Math.PI }));
+    scene.addChild(createAmbientLight3D({ color: season.sky, intensity: (outdoor ? .46 : .42) / Math.PI }));
+    scene.addChild(createHemisphereLight3D({ color: outdoor ? 0xd6efff : 0xe4d3b8, groundColor: outdoor ? 0x7f8273 : 0x50403a, intensity: 1.18 / Math.PI }));
     scene.addChild(createDirectionalLight3D({ color: outdoor ? 0xd6e9ff : 0xa9c8ff, intensity: (outdoor ? 1.02 : .78) / Math.PI })).setPosition(16, 10, 21).lookAt(0, 0, 0);
     if (!outdoor) scene.addChild(createPointLight3D({ color: 0xffb46b, intensity: 24 * 3.5 ** .7 / Math.PI, range: 15 })).setPosition(27, 3.5, 26);
 
     const contactMap = own(contactTexture());
-    const shadowGeometry = own(createPlaneGeometry3D({ width: 1.45, height: 1.16 }));
-    const shadowMaterial = own(createUnlitMaterial3D({ map: contactMap, alphaMode: 'blend', depthWrite: false, toneMapped: false }));
+    const shadowGeometry = own(createPlaneGeometry3D({ width: 1.6, height: 1.6 }));
+    const groundInk = map => own(createUnlitMaterial3D({ map, alphaMode: 'blend', depthWrite: false, toneMapped: false }));
+    const shadowMaterial = groundInk(contactMap);
+    const seals = [0, 1].map(side => [false, true].map(active => groundInk(own(contactTexture(side, active)))));
     const markerGeometry = own(createRingGeometry3D({ innerRadius: .53, outerRadius: .58, thetaSegments: 40 }));
     const marker = flatMesh(scene, markerGeometry, own(createUnlitMaterial3D({ color: 0xf0cb80, side: 'double',
       alphaMode: 'blend', depthWrite: false, opacity: .88 })), 2);
@@ -239,18 +286,24 @@ export async function createNativeBattleArena(overlay, spec, width, height, scal
     renderer = createWorldRenderer({ canvas, antialias: true, toneMapping: 'none', shadows: true,
       shadowAtlasSize,
       onContextLost() { lost = true; }, onContextRestored() { lost = false; } });
-    // The battle is letterboxed inside the exploration viewport. Size only
-    // that board, with headroom for the hidden map still resident on the GPU.
+    // Keep one projection for the device, world sprites, decals and input.
+    // Physical pixels are budgeted against the entire visible lens.
     let previousWidth, previousHeight;
+    let lens = { x: 0, y: 0, width, height };
+    function frame(next) {
+      lens = next;
+      camera.aspect = next.width / next.height;
+      camera.orthographicHeight = next.height / units;
+      resize();
+    }
     function resize() {
       const w = overlay.clientWidth, h = overlay.clientHeight;
-      if (w === previousWidth && h === previousHeight) return;
+      if (!w || !h || (w === previousWidth && h === previousHeight)) return;
       previousWidth = w;
       previousHeight = h;
-      const fit = Math.min(w / width, h / height);
-      const phone = phoneSceneRatio(width * fit, height * fit, devicePixelRatio, 1_700_000);
-      const ratio = phone ? fit * phone : Math.min(2, Math.max(1.5, devicePixelRatio));
-      const rw = Math.max(1, Math.round(width * ratio)), rh = Math.max(1, Math.round(height * ratio));
+      const phone = phoneSceneRatio(w, h, devicePixelRatio, 1_700_000);
+      const ratio = phone || Math.min(3, Math.max(1, devicePixelRatio), Math.sqrt(3_200_000 / (w * h)));
+      const rw = Math.max(1, Math.round(w * ratio)), rh = Math.max(1, Math.round(h * ratio));
       renderer.setSize(rw, rh);
       canvas.dataset.renderSize = rw + 'x' + rh;
     }
@@ -331,6 +384,8 @@ export async function createNativeBattleArena(overlay, spec, width, height, scal
         const actor = ensureActor(index, role);
         const shadow = contacts.get(index);
         shadow.visible = role.alpha > 0;
+        shadow.material = role.dead || role.hp === 0 || state.result !== null
+          ? shadowMaterial : seals[role.side][Number(role === state.turn)];
         const grounding = 1 / (1 + Math.max(0, role.z ?? 0) / 90);
         shadow.setPosition(x, .025, y).setScale(grounding * Math.sqrt(Math.max(0, role.alpha)));
         if (motion?.anticipation !== undefined && role.alpha > 0) {
@@ -350,6 +405,8 @@ export async function createNativeBattleArena(overlay, spec, width, height, scal
         bones += actor.bones;
       }
       const hits = state.presentation?.impacts ?? [];
+      const caster = attack ? state.roles.findIndex(role => role.key === attack.key) : -1;
+      strikeArt.step(delta, attack, actors.get(caster), state.roles[caster], hits);
       for (const [index, impact] of hits.entries()) {
         if (!impacts[index]) impacts[index] = flatMesh(scene, impactGeometry, own(createUnlitMaterial3D({
           color: 0xf4c283, side: 'double', blending: 'additive', alphaMode: 'blend', depthWrite: false, toneMapped: false,
@@ -367,13 +424,13 @@ export async function createNativeBattleArena(overlay, spec, width, height, scal
         drawCalls: renderer.info.drawCalls, triangles: renderer.info.triangles, shadowMaps: renderer.info.shadowMaps,
         visibleActors: visibleActors.join(','), actorClips: motions.join(','), bones, skinnedModels: skins,
         depthSprites: drawn?.actors ?? 0, depthEffects: drawn?.effects ?? 0, effectSprites: drawn?.effects ?? 0,
-        attackCue,
+        attackCue, bladeTrail: strikeArt.tracing, impactBursts: strikeArt.bursts,
         cameraPose: [...camera.position, ...camera.quaternion].join(','),
         projectionMatrix: Array.from(camera.projectionMatrix).join(','), viewProjection: Array.from(camera.viewProjectionMatrix).join(','),
       });
     }
 
-    return { name, actors: sourceModels, draw, dispose, prepareOpeningPrograms,
+    return { name, actors: sourceModels, groundSeals: true, draw, dispose, prepareOpeningPrograms, frame, get lens() { return lens; },
       getPreparationStats: () => preparationStats && { ...preparationStats },
       hasRole: id => models.has(Number(id)),
       setSpriteArt(art) {

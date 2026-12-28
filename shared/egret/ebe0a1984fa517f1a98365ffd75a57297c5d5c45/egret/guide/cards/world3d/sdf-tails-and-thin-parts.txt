@@ -1,0 +1,38 @@
+---
+id: sdf-tails-and-thin-parts
+title: Tails, hair, odd shapes and thin parts of a model made in code
+applies: [world3d, play3d]
+triggers: [sdfSweep, sdfField, checkSdfGeometry3D, SdfThinPart3D, "tail looks lumpy", "hair lock", "horn", "tentacle", "branch", "ribbon", "whiskers missing", "thin part disappears", "part breaks up", "custom distance function", "gyroid", "尾巴一节一节", "尾巴不平滑", "头发", "发束", "触手", "犄角", "飘带", "胡须不见了", "太细消失", "断成几截", "自定义距离函数"]
+local: [tail, lock, fox, cat, shell, geometry, RED, WHITE]
+baseline: 7.4.0
+evidence:
+  - { repo: cnedwin/Egret_rebuild, path: packages/engine/rendering/world3d/index.ts, line: 359, commit: 63cc6ed93660bb9d7fdc6cdabb74273b90fdf99e, pin: 63cc6ed93660bb9d7fdc6cdabb74273b90fdf99e }
+  - { repo: cnedwin/Egret_rebuild, path: packages/engine/rendering/world3d/SdfCheck3D.ts, line: 61, commit: 63cc6ed93660bb9d7fdc6cdabb74273b90fdf99e, pin: 63cc6ed93660bb9d7fdc6cdabb74273b90fdf99e }
+engine: 63cc6ed93660bb9d7fdc6cdabb74273b90fdf99e
+---
+
+# Tails, hair, odd shapes and thin parts of a model made in code
+
+A tail of `sdfCapsule` pieces shows a knot at every joint, and a whisker thinner than a cell of the mesh grid vanishes without an error. Carry curved bodies along one curve, and ask what the mesh lost. These calls require Engine 7.4.0 or later.
+
+```js
+import { checkSdfGeometry3D, createSdfGeometry3D, sdfEllipsoid, sdfField, sdfSweep, sdfUnion } from '@egret/engine/world3d';
+
+const RED = 0xf0a040, WHITE = 0xffffff;
+const tail = sdfSweep([[0, 0.6, -0.6], [0, 0.65, -1.1], [0, 1, -1.4], [0, 1.5, -1.2]], [0.07, 0.2, 0.22, 0], {
+  colors: [RED, RED, RED, WHITE]
+});
+const lock = sdfSweep([[0, 1, 0.3], [0.1, 0.8, 0.45], [0.05, 0.6, 0.4]], [0.08, 0], { aspect: 0.4, facing: [0, 0, 1], color: RED });
+const fox = sdfUnion([sdfEllipsoid([0.24, 0.24, 0.5], { at: [0, 0.65, 0], color: RED }), tail, lock], { smooth: 0.06 });
+const { thin, enough } = checkSdfGeometry3D(fox, { resolution: 64 }); // thin: [{ at, thickness, length, resolution }]
+const geometry = createSdfGeometry3D(fox, { resolution: Math.min(192, enough) });
+```
+
+- `sdfSweep(points, radius, options)` takes one radius, one a point or `[start, end]`; 0 is a tip. `SdfSweepOptions3D`: `aspect` below 1 flattens it (hair, ears, leaves, ribbons), `facing` turns the flat side, `colors` run along it. Use capsules only for straight limbs.
+- `sdfField((x, y, z) => distance, [minX, minY, minZ, maxX, maxY, maxZ], options)` is for a formula no ready part has. Negative is inside. `SdfFieldOptions3D`: `slope` is the most it changes over one unit (default 1), `clip: true` cuts an endless one at its bounds, `color` may be a function of the point. A function that jumps, gives no number, is too steep or outgrows its bounds throws and says where.
+- `checkSdfGeometry3D(shape, meshOptions)` gives a `SdfGeometryReport3D`. For a geometry it returns `undefined` unless `createSdfGeometry3D` made it. Each `SdfThinPart3D` in `thin` is missing or in beads on the mesh. Raise `resolution` to `enough`; above 192, thicken the part or make it a mesh of its own. `tools/model-preview.mjs` prints the same as notes.
+- Many flattened locks are slow to mesh: bake with `tools/bake-models.mjs`. A shape with your own function cannot go to a worker; send the mesh.
+
+**Replay.** Turn the tail once round under one light and look for rings across it. Compare the parts you wrote with the parts you see.
+
+尾巴、发束和触手用一条曲线，不要用胶囊体一节节拼。过细的零件会消失，按 `enough` 提高分辨率或加粗。

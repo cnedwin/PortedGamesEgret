@@ -7,7 +7,7 @@ export {finishBattlePaper};
 
 const COPY={
   en:{
-    healthShort:'HP',energyShort:'MP',stamina:'SP',poisoned:'Poison',ally:'Ally',enemy:'Enemy',selectTile:'Pick a lit tile',emptyHint:'No target. This action still costs resources.',commitHint:'Select {n} to confirm or cancel to choose again.',firstHit:'1st',
+    healthShort:'HP',energyShort:'MP',stamina:'SP',poisoned:'Poison',ally:'Ally',enemy:'Enemy',selectTile:'Pick a lit tile',emptyHint:'No target. Costs still apply.',commitHint:'Choose {n} or Cancel.',firstHit:'1st',
     commits:{magic:'Cast',move:'Go',medicine:'Heal',detox:'Cleanse',poison:'Poison',dart:'Use',status:'View'},
     preparing:'Preparing',round:'Round',otherSide:'Opponent turn',automatic:'Automatic turn',animating:'Action in progress',
     choose:'Choose a command',range:'Move up to {n} tiles',health:'Health',energy:'Energy',target:'Target',
@@ -192,13 +192,13 @@ const at=(anchor,x,y,width,height)=>({anchor,x,y,width,height});
 function actorCard(W,upright,small,margin){
   const meter=(key,label)=>row([
     text(key+'-text',label,{width:upright?83:94,height:18,size:small?12:14}),
-    {type:'bar',name:key+'-bar',value:0,label,width:F,height:4,color:C[key]}
+    {type:'bar',name:key+'-bar',value:0,label,width:F,height:6,color:C[key]}
   ],{height:18,align:'center'});
   return col([
     row([caption('actor-name',W.unknown,{height:23,size:small?18:21}),
       text('actor-condition','',{width:small?47:64,height:19,size:small?12:14,align:'right',color:C.cream})],
       {height:23,align:'center'}),
-    text('turn-state',W.preparing,{height:17,size:small?12:14,color:C.muted}),
+    text('turn-state',W.preparing,{height:18,size:small?13:14,color:C.muted}),
     meter('hp',W.health),meter('mp',W.energy)
   ],{name:'actor-card',...at('top-left',margin,margin,upright?'48%':small?205:253,94),padding:8,gap:0});
 }
@@ -206,7 +206,7 @@ function actorCard(W,upright,small,margin){
 function contextCard(upright,small,margin){
   return col([
     col([caption('encounter-title','',{height:21,size:small?17:19,align:'right'}),
-      text('encounter-status','',{height:17,size:upright?11:13,align:'right'})],
+      text('encounter-status','',{height:17,size:upright?12:14,align:'right'})],
       {name:'encounter-meta',height:48,padding:5,gap:0}),
     panel([text('encounter-hint','',{height:15,size:12,color:C.muted,align:'right'}),
       text('encounter-hint-end','',{height:15,size:12,color:C.muted,align:'right'})],
@@ -271,7 +271,7 @@ function commands(W,upright,compact,h,margin){
     command('cancel-preview',W.cancel,at('bottom-right',
       upright?margin+primaryWidth-backWidth:margin+switchWidth+gap,above,backWidth,h)),
     panel([caption('compact-skill-name',W.unknown,{height:F,align:'center',size:16})],{
-      name:'compact-skill',...at('bottom-right',margin,above+(upright?h+9:6),primaryWidth-18,33)}),
+      name:'compact-skill',role:'button',...at('bottom-right',margin,above+(upright?h+9:4),primaryWidth-18,Math.max(44,h-6))}),
     row([command('KeyQ',W.previous,{width:h,height:h}),
       caption('skill-name',W.unknown,{height:F,align:'center',size:upright?13:14}),
       command('KeyF',W.next,{width:h,height:h})],{
@@ -323,7 +323,7 @@ function splitGuidance(value,width){
   return [first,shorten(message.slice(first.length).trimStart(),width)];
 }
 
-const toneColor=tone=>tone==='warning'?0xef9d83:tone==='ready'?C.gold:C.muted;
+const toneColor=tone=>tone==='warning'?0xffab86:tone==='ready'?0xacf1d5:C.muted;
 export function createBattleControls(game,{
   signal,getState=()=>undefined,getModel=()=>undefined,getPreview=()=>undefined,getContext=()=>({}),press,
   language=()=> 'zh',labels:overrides,isMenuActive=()=>false,restoreFocus=()=>{},claimGameplayKeys=true,
@@ -431,7 +431,7 @@ export function createBattleControls(game,{
       'target-vitals-secondary':{text:()=>readoutLines(target().vitals,upright()?10:compact?14:17)[1]},
       'target-bar':{visible:()=>Boolean(target().showMeter),value:()=>target().vitalRatio??0,label:()=>target().vitals??W.health},
       'skill-name':{text:()=>shorten(model.skill,upright()?5:compact?6:7),label:()=>model.skill??''},
-      'compact-skill':{visible:()=>skillVisible()&&!switching()},
+      'compact-skill':{visible:()=>skillVisible()&&!switching(),label:()=>model.skill,disabled:()=>!uiEligible(),tap:()=>emit('KeyI')},
       'compact-skill-name':{text:()=>shorten(model.skill,9),label:()=>model.skill??''},
       'extra-rail':{visible:()=>moreOpen},'battle-dpad':{visible:()=>targeting()&&!moreOpen&&select('KeyW')?.enabled},
       'settings-rail':{visible:acting},

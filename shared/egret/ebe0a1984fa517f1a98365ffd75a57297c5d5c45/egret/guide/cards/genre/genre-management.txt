@@ -1,0 +1,30 @@
+---
+id: genre-management
+title: A management or city-building game: build, produce, wait, grow
+applies: [play, engine, web, world3d]
+triggers: ["city builder", "management", "idle", "tycoon", "economy", "sect management", "production chain", "经营", "模拟经营", "放置", "建造", "门派经营"]
+local: []
+evidence:
+  - { repo: cnedwin/PortedGamesEgret, path: PeachCreek/README.md, line: 16, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: PeachCreek/src/sim/world.mjs, line: 249, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: Wulin/src/core/battle.mjs, line: 121, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+engine: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb
+---
+
+# A management or city-building game: build, produce, wait, grow
+
+**Loop.** Place buildings, produce and trade, wait while the world runs, unlock more; a long game checked in short visits.
+
+**Files.** Buildings, goods and unlocks as data (`src/sim/data.mjs`); the economy as rules stepped by time (`src/sim/world.mjs`); a bot that plays a simulated player's day to tune the pacing (Peach Creek's `tools/pacing.mjs`); time away worked out when the game is opened again.
+
+**Entries.** `@egret/engine/play` with `@egret/engine/ui` for sheets and lists (Peach Creek); `@egret/engine/world3d` for a 3D seat (Wulin).
+
+**Read first.** `balance-from-runs`, `save-data`, `game-screens`, `ui-callbacks`, `touch-labels`, `pause-and-overlays`.
+
+**Replay.** Preview and cancel a building, then confirm it. Check the plot and payment together. Reopen twice at the same time and compare offline earnings.
+
+**Done means.** The first building placed within ten seconds; pacing tuned from bot runs, with the numbers written down; time away applied once and capped; every sheet usable by keys and a screen reader.
+
+**Verify.** Run the project’s rule tests. In a vendored web game with the agent kit, run `node vendor/egret.mjs check` and `node vendor/egret.mjs verify`. Inspect the captures and list unplayed routes.
+
+Learnt from Magistrate of Peach Creek and Wulin.

@@ -1,5 +1,7 @@
 import { skin, displayFont, drawIcon, fitDecoration } from './theme.mjs';
 
+import {lozenge} from './inkwork.mjs';
+
 const ink=0x0b1013, ivory=0xfff7e7, gold=0xe6c994;
 const text=(name,size,extra={})=>({type:'text',name,text:'',width:'fill',height:size+8,size,color:ivory,align:'left',...extra});
 const card=(name,children,extra={})=>({type:'panel',name,children,...extra});
@@ -24,10 +26,15 @@ function wash(g,width,height) {
 }
 function decorateHud(view) {
  fitDecoration(view,'scene-card',(g,w,h)=>{
-   g.beginRadialGradientFill(0,0,w+12,[
-     {offset:0,color:ink,alpha:.87},{offset:.46,color:ink,alpha:.62},{offset:1,color:ink,alpha:0}
-   ],h*1.52).drawEllipse(-w-12,-h*1.52,w*2+24,h*3.04).endFill();
-   drawIcon(g,'compass',25,h/2,21,gold,1.7);
+   g.beginLinearGradientFill(0,0,w,0,[
+     {offset:0,color:ink,alpha:.96},{offset:.57,color:0x192c2c,alpha:.88},{offset:1,color:ink,alpha:0}
+   ]).drawRect(0,5,w,h-10).endFill();
+   for(const y of [7,h-7])g.beginLinearGradientFill(0,0,w*.87,0,[
+     {offset:0,color:gold,alpha:.72},{offset:1,color:gold,alpha:0}
+   ]).drawRect(0,y,w*.87,1).endFill();
+   g.beginFill(0x873625).drawCircle(23,h/2,14).endFill();
+   drawIcon(g,'compass',23,h/2,22,gold,1.55);
+   lozenge(g,23,h/2-14,2,gold);
  });
  fitDecoration(view,'hint-ribbon',wash);
  fitDecoration(view,'notice-card',wash);

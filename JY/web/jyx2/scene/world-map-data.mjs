@@ -3,7 +3,7 @@ import { worldSurfaceKind } from './world-layout.mjs';
 const waterArt = id => id === 419 || id >= 154 && id <= 181 || id >= 253 && id <= 335 || id >= 508 && id <= 511;
 const gritArt = id => id >= 105 && id <= 153 || id === 32 || id === 393;
 const snowArt = id => id === 394 || id === 471;
-export const worldMist = Object.freeze({ color: 0xaababb, near: 26, far: 65 });
+export const worldMist = Object.freeze({ color: 0x81abb1, near: 33, far: 77 });
 
 // The 4×4 window always covers two chunks behind the hero and at least
 // one ahead. Anchor the haze to the player instead of the changing grid.

@@ -1,7 +1,7 @@
 // Standalone native menu controller. Data, settings and gameplay remain with the host.
 import {Bitmap} from '@egret/engine';
 import {createOrigins} from './origins.mjs';
-import {openBirth,paintBirth} from './birth-view.mjs';
+import {openBirth,paintBirth,birthPaperStatus} from './birth-view.mjs';
 import {createUiScreenStack} from '@egret/engine/ui';
 import {palette,finishView,drawIcon,fitDecoration,preparePaintings} from './theme.mjs';
 import {fretwork,lozenge,wingedSun,cloud} from './inkwork.mjs';
@@ -121,11 +121,14 @@ export function createRpgFrontEnd(game,{
     }
     const placeBrush=()=>{
       if(!brush)return;
-      const {width,height}=view.rect('title-script');
-      const scale=Math.min(width/brush.naturalWidth,height/brush.naturalHeight);
+      const {width,height,y}=view.rect('title-script');
+      // A landscape browser with both toolbars can leave less vertical
+      // space than the title column. Keep the first strokes inside the safe area.
+      const inset=Math.min(height*.45,Math.max(0,12+view.rect('title-wash').y-y));
+      const scale=Math.min(width/brush.naturalWidth,(height-inset)/brush.naturalHeight);
       brush.scaleX=brush.scaleY=scale;
       brush.x=(width-brush.naturalWidth*scale)/2;
-      brush.y=(height-brush.naturalHeight*scale)/2;
+      brush.y=inset+(height-inset-brush.naturalHeight*scale)/2;
     };
     fitDecoration(view,'title-script',placeBrush);
     refreshScript=()=>{
@@ -174,9 +177,15 @@ export function createRpgFrontEnd(game,{
       state:read,bind,gamepad:true,...(description.modal?{initialFocus,dismiss}:{}),
       built(v){
         finishView(v,description,bind);
-        if(name==='birth')paintBirth(game,v,actions.portrait);
+        if(name==='birth')paintBirth(game,v,actions.portrait,bind['hero-name'].tap);
         if(name==='title'){installArt(v);dimContinue(v)}
-        else fitDecoration(v,'front-page',(g,w)=>g.beginFill(palette.gold,.8).drawRect(0,0,Math.min(74,w*.19),3).endFill());
+        else fitDecoration(v,'front-page',(g,w,h)=>{
+          g.beginLinearGradientFill(0,0,0,h,[
+            {offset:0,color:0x59311b,alpha:.26},{offset:.18,color:palette.deep,alpha:.15},
+            {offset:.75,color:palette.night,alpha:.18},{offset:1,color:0x100f0a,alpha:.68}
+          ]).drawRect(0,0,w,h).endFill();
+          fretwork(g,w,h,palette.gold,{inset:5,arm:26,alpha:.8,rule:true});
+        });
       }
     });
     views.set(name,view);
@@ -202,6 +211,7 @@ export function createRpgFrontEnd(game,{
       const hero=await invoke('readHero',{signal});
       if(signal.aborted)return;
       const draft=createOrigins(hero);
+      titleStatus='';refresh();
       let retry=false;
       while(!signal.aborted&&!disposed){
         const selected=await openFromTitle({
@@ -395,6 +405,7 @@ export function createRpgFrontEnd(game,{
     beginNew(){if(!disposed&&!titleBusy&&stack.active===title&&preparationPolicy(read().preparation).ready)beginNew?.();},
     stack,words,refresh,openTitle:()=>open(title),openSettings:()=>openFromTitle(settings,'settings'),
     openHelp:()=>openFromTitle(help,'help'),openSaves:()=>openFromTitle(saves,'load'),closeTitle:()=>stack.closeAll(),
+    birthPaperStatus:()=>views.has('birth')&&birthPaperStatus(views.get('birth')),
     back:()=>stack.back(),getView:name=>views.get(name),
     setLanguage(language){words.setLanguage(language);refresh()},
     async dispose(){if(disposed)return;disposed=true;await stack.dispose()}

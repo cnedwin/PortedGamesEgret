@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import '../vendor/node-register.mjs';
 
 const {
-  Mesh3D, Raycaster3D, RenderList3D, Scene3D, computeObjectBounds3D,
+  Mesh3D, Raycaster3D, RenderList3D, Scene3D, Texture3D, computeObjectBounds3D,
   createPerspectiveCamera3D, loadGltf3D, vec3TransformMat4,
 } = await import('@egret/engine/world3d');
 const { createMooredMesh, createNativeWorldShip, worldHeadings } =
@@ -73,8 +73,10 @@ test('the single moored mesh fits the scenery template in untransformed local co
 const frame = { x:17, y:32, yWorld:-.25, direction:3, sailing:true, moving:true, elapsedMs:0 };
 
 test('the sailor stands on planking at all four headings, with two opaque draws and one wake', async t => {
-  const source = await sourceModel(t,'world-ship.glb');
-  const vessel = createNativeWorldShip(source.scene);
+  // The world owns the sail texture. The vessel owns its hull, rig and wake.
+  const sail = new Texture3D({width:1,height:1,data:Uint8Array.of(255,255,255,255)});
+  t.after(() => sail.dispose());
+  const vessel = createNativeWorldShip({sail});
   const { ship,wake } = vessel, [body,rig] = ship.children;
   const scene = new Scene3D(), list = new RenderList3D(), ray = new Raycaster3D();
   const camera = createPerspectiveCamera3D({ fov:39, aspect:16/9, near:.15, far:110 });
@@ -84,7 +86,7 @@ test('the sailor stands on planking at all four headings, with two opaque draws 
   let released = 0;
   for (const resource of owned) resource.onDispose(() => released++);
   try {
-    assert.equal(source.scene.parent,undefined);
+    assert.equal(body.material.map,sail);
     assert.deepEqual(worldHeadings,[Math.PI,Math.PI/2,-Math.PI/2,0]);
     assert.ok(checkGeometry(body)+checkGeometry(rig) < 5200);
     assert.equal(checkGeometry(wake,false),2);
@@ -140,8 +142,7 @@ test('the sailor stands on planking at all four headings, with two opaque draws 
   }
   assert.equal(released,owned.size);
   assert.equal(scene.children.length,0);
-  assert.ok(source.geometries.every(g => !g.isDisposed));
-  assert.ok(source.materials.every(m => !m.isDisposed));
+  assert.ok(!sail.isDisposed);
 });
 
 test('live reduced motion keeps the original bearing and freezes foam, sail and rider', () => {

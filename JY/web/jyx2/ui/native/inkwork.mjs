@@ -57,3 +57,32 @@ export function wingedSun(g,x,y,r,sun,sky,alpha=1){
       .curveTo(dx-b*.25,dy,dx-b,dy-b*.25).endFill();
   }
 }
+
+// A silk leaf with a darker fold and two fine impressed lines. Keep the
+// painting at the bottom edge, below the darkest ink.
+export function silk(g,w,h){
+  if(w<18||h<18)return;
+  g.beginLinearGradientFill(0,0,w,h,[
+    {offset:0,color:0xd7bc90},{offset:.08,color:0xf1e2c6},{offset:.44,color:0xfff4db},
+    {offset:.86,color:0xf1dfbf},{offset:1,color:0xdfc599}
+  ]).drawRect(0,0,w,h).endFill();
+  g.beginLinearGradientFill(0,0,0,h,[
+    {offset:0,color:0x774627,alpha:.16},{offset:.06,color:0xfffaf1,alpha:0},
+    {offset:.93,color:0xf3d3a0,alpha:0},{offset:1,color:0x9a6c43,alpha:.14}
+  ]).drawRect(0,0,w,h).endFill();
+  inkHills(g,1,h-1,w*.6,Math.min(38,h*.2),0x485e53,.086);
+  fretwork(g,w,h,0x855a38,{inset:4,arm:16,alpha:.57,rule:true});
+}
+
+// Translucent lacquering leaves the engine's focused/pressed fill visible.
+export function lacquer(g,w,h,{light=false,edge=0xe0bc75,alpha=.5}={}){
+  if(w<8||h<8)return;
+  g.beginLinearGradientFill(0,1,0,h-1,[
+    {offset:0,color:0xffe0ab,alpha:alpha*.22},{offset:.12,color:0xffe7c6,alpha:alpha*.07},
+    {offset:.55,color:light?0xffebc2:0x12191e,alpha:alpha*.09},
+    {offset:1,color:light?0xad703d:0x100c09,alpha:alpha*.52}
+  ]).drawRect(1,1,w-2,h-2).endFill();
+  g.lineStyle(1,edge,alpha*.72).drawRect(1,1,w-2,h-2).lineStyle();
+  g.beginFill(0xffeac5,alpha*.46).drawRect(2,2,w-4,1).endFill()
+    .beginFill(0x25150e,alpha*.55).drawRect(2,h-3,w-4,1).endFill();
+}

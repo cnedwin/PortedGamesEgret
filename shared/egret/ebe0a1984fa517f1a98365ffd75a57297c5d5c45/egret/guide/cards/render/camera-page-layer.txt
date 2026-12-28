@@ -1,0 +1,44 @@
+---
+id: camera-page-layer
+title: A still map on a page canvas that follows the engine's 2D camera
+applies: [engine, web]
+triggers: [createCamera2D, screenToWorld, worldToScreen, "fit cover", "page canvas", "big map", "map behind the engine", "background follows camera", zoomTo, CAMERA_OPTIONS_INVALID, "zoom out of range", "地图跟着相机", "大地图", "网页画布", "缩放报错"]
+local: [camera, back, map, zoom, view]
+evidence:
+  - { repo: cnedwin/PortedGamesEgret, path: NineProvinces/ENGINE-NOTES.md, line: 30, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: NineProvinces/ENGINE-NOTES.md, line: 51, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: NineProvinces/ENGINE-NOTES.md, line: 29, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: NineProvinces/ENGINE-NOTES.md, line: 48, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/Egret_rebuild, path: packages/engine/src/camera/camera2d.ts, line: 310, commit: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb, pin: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb }
+  - { repo: cnedwin/Egret_rebuild, path: packages/engine/web/game/BrowserGame.ts, line: 304, commit: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb, pin: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb }
+engine: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb
+---
+
+# A still map on a page canvas that follows the engine's 2D camera
+
+A large still map (land, borders, names) can be painted on a page canvas under a clear engine canvas (`clearAlpha: 0`), with only what moves in the engine. Both must follow one `createCamera2D`. The game from `createBrowserGame` does not give its canvas back (keep the one you passed in), and `toStage(clientX, clientY)` converts only from the page to the stage. With `fit: 'cover'` the canvas is larger than the window and centred, so convert from the stage to the page through the canvas's rectangle.
+
+```js
+function paintBack() {
+  const r = canvas.getBoundingClientRect(), b = back.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio);
+  const W = Math.round(back.clientWidth * dpr), H = Math.round(back.clientHeight * dpr);
+  const view = camera.snapshot(), key = `${view.center.x},${view.center.y},${view.zoom},${W},${H},${r.left-b.left},${r.top-b.top},${r.width},${r.height},${dpr}`;
+  if (key === lastKey && !dirty) return;            // repaint only when the view changed
+  lastKey = key;
+  if (back.width !== W || back.height !== H) Object.assign(back, { width: W, height: H });
+  const toWorld = (px, py) => camera.screenToWorld(((px / dpr + b.left - r.left) * stageW) / r.width, ((py / dpr + b.top - r.top) * stageH) / r.height);
+  const a = toWorld(0, 0), c = toWorld(W, H), k = W / (c.x - a.x);
+  const source = k < 0.6 ? half : full, s = source === half ? 0.5 : 1;   // a half-size copy far out
+  ctx.drawImage(source, a.x * s, a.y * s, (c.x - a.x) * s, (c.y - a.y) * s, 0, 0, W, H);
+  ctx.setTransform(k, 0, 0, k, -a.x * k, -a.y * k);  // marks and names in world units from here
+}
+```
+
+Rules:
+
+- Call it after `camera.update(dt)` each frame; it returns at once while the view is still.
+- Draw marks and names at a steady size on screen: sizes times `dpr / k`.
+- Clamp every zoom yourself: `camera.zoomTo` and `camera.setZoom` throw `CAMERA_OPTIONS_INVALID` outside `[minZoom, maxZoom]`, and a wheel, a pinch or a window-sized overview easily overshoots.
+- Resize, pan and zoom to both limits. Check that a landmark and its target stay aligned.
+
+Nine Provinces recorded this 2D approach in notes 2 and 4. Its current World3D camera uses different coordinates.

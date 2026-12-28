@@ -1,5 +1,9 @@
 # 高昇客棧实时 3D 角色
 
+白鹭 7.6 版在本地按造型键生成客栈角色。旧二进制、动作验证方法和历史版本见[角色来源记录](../actors/SOURCE.md)。下文为原始移植记录，继续保留素材出处和许可。
+
+## 历史 GLB 与动作来源
+
 `0.glb` 和 `53.glb` 保留 JYX2 固定提交 `773f3e76492f4af277e8c93ced2c8d18ba516f6c` 中小蝦米、段譽的 FBX 网格、UV、主贴图、关节和蒙皮权重。`manifest.json` 记录每个文件的校验值、原始素材路径和动画来源。每个角色实例拥有独立的骨架和动画播放器，在客栈渲染器中使用同一组灯光并参与实时投影。 [JYX2 源码版本](https://github.com/jynew/jynew/tree/773f3e76492f4af277e8c93ced2c8d18ba516f6c)
 
 - 两人使用 `map_Mainrolemove` 移动和 `StandardBeaten` 受击曲线。小蝦米使用 `Mainrolestand_loop` 待机和野球拳绑定的 `PingyizhiAttack`。段譽使用 `DuanyuStand` 和六脉神剑绑定的 `Liumaishenjian`。Unity 人体动作重定向后保存为连续 glTF 骨骼轨道，运行时按输入播放并过渡。攻击轨道仍按此前的 KYS 显示时长压到 0.48 秒。

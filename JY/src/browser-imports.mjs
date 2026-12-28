@@ -7,7 +7,7 @@ export const engineIdentityFiles = {
   world3dRendererSha256: 'engine/dist/web/world3d/WebGL2Renderer3D.js',
 };
 const rules = new Set(['cifa-opening', 'cifa-trainer', 'cifa-recruit', 'cifa-game',
-  'game-events', 'kys-navigation', 'classic-battle', 'battle-progression'].map(name => name + '.mjs'));
+  'game-events', 'journey', 'kys-navigation', 'classic-battle', 'battle-progression'].map(name => name + '.mjs'));
 
 // Keep the hosted service worker and the startup preload generator on the same virtual paths.
 export function shippedGameFile(path) {

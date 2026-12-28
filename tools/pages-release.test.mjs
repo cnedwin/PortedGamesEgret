@@ -27,7 +27,7 @@ test('the Pages archive omits test captures and keeps playable assets and script
     'SnowTemple/test/fixtures/sample.mp4', 'TeaHorseRoad/media/ending.mp4',
     'MechanismCity/media/intro.webm', 'docs/first-creation-study/A.mp4',
     'showcase/media/snowtemple/cover.webp',
-    'JY/data/jy-original.7z',
+    'JY/data/full-game.json', 'JY/data/groups/core-abc012.jyg', 'JY/data/offline-client.json',
   ];
   const excluded = [
     'SnowTemple/test/baseline/title.png', 'SnowTemple/test/evidence/device.jpg',

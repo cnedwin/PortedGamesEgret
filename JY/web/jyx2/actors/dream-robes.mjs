@@ -1,3 +1,4 @@
+import { weaponDesign } from './dream-weapons.mjs';
 import { blend, clamp, curve, dye, jade, leather, mix, porcelain, side, sides, smooth, turn } from './dream-loom.mjs';
 
 const broad = new Set(['cloud','lotus','monk','mantle']);
@@ -27,20 +28,23 @@ export function tailor(g,r) {
     const l=.92+pleat*.19-.28*Math.exp(-(((y-101)/4)**2))-.27*Math.max(0,Math.abs(x)/chest-.52);
     return [[x,y,z+Math.cos(a)*pleat],cut==='rider'&&Math.abs(x)>chest*.74?brocade:c,b,l];
   });
+  g.surface('skin');
   loft([[135,7,6.8],[141,5.3*w,5.54],[147,5.11*w,5.24,1],[151,6.4*w,6.22,1]],skin,
-    y=>y<143?blend('Chest','Neck',smooth((y-136)/6)):blend('Neck','Head',smooth((y-143)/8)),18);
-  loft([[135,9.42*w,9],[141,7.36*w,7.88],[143.3,6.74*w,7.12,0,0,.68],[143.62,6.69*w,7.12,0,0,1,porcelain],
-    [143.69,5.1*w,5.39,0,0,.4]],trim,'Chest',24,([x,y,z],a,j,c,b,l)=>[[x,y-2.1*Math.cos(a),z],c,b,l]);
+    y=>y<143?blend('Chest','Neck',smooth((y-136)/6)):blend('Neck','Head',smooth((y-143)/8)),22,
+    (p,a,j,c,b)=>[p,c,b,.48+.23*Math.max(0,Math.cos(a))+.08*j]);
+  g.surface('cloth');
+  loft([[132,13.42*w,11],[137,11.2*w,10.17],[141,8.72*w,8.77],[143.3,7.64*w,7.86,0,0,.68],
+    [143.62,7.48*w,7.64,0,0,1,porcelain],[143.69,5.1*w,5.39,0,0,.4]],trim,'Chest',24,([x,y,z],a,j,c,b,l)=>[[x,y-3.3*Math.cos(a),z],c,b,l]);
 
   // Sew the underlap first. Each lapel has a folded return, an ivory facing,
   // a narrow gilt cord, the broad silk band and a dark cast edge.
   for (const s of [1,-1]) {
     const over=s<0;
-    const points=over?[[7,142],[5.6,135],[1.41,127],[-5.75,116],[-12.2*w,105],[-13*w,99]]
-      :[[7,142],[5.4,135],[1.5,127],[.28,125],[.02,124.46]];
+    const points=over?[[7,141.12],[5.6,135],[1.41,127],[-5.75,116],[-12.2*w,105],[-13*w,99]]
+      :[[7,141.12],[5.4,135],[1.5,127],[.28,125],[.02,124.46]];
     if (!over && !covered) {
       grid(10,14,(u,v)=>{
-        const x=(u-.5)*2*(.64+6.23*v), y=123+19.42*v-.56*Math.cos(u*turn)*v;
+        const x=(u-.5)*2*(.64+6.23*v), y=123+17.59*v-.56*Math.cos(u*turn)*v;
         const facing=dye(trim,porcelain,.81*smooth((v-.24)/.71));
         return [[x,y,chestZ(x,y)+1.06],facing,trunk(y),.76+.23*u];
       },false);
@@ -50,8 +54,8 @@ export function tailor(g,r) {
     grid(bands.length-1,22,(u,t,i)=>{
       const [offset,rise,c]=bands[i], [cx,y]=curve(points,t), x=s*(cx+offset*w*(over?1:1-smooth((t-.59)/.41)));
       const cover=covered?smooth((y-110)/6):0;
-      const wrap=smooth((y-138)/4);
-      return [[x,y+.16*wrap,chestZ(x,y)+rise+(over?.94:.37)+wrap*(2.5-offset*.46)-cover*8],c,trunk(y),.87+.13*Math.cos(t*14)];
+      const wrap=smooth((y-134)/7);
+      return [[x,y+.27*wrap,chestZ(x,y)+rise+(over?.94:.37)+wrap*(1.92-offset*.44)-cover*8],c,trunk(y),.87+.13*Math.cos(t*14)];
     },false,s>0);
     if (detail==='braid') {
       for (const k of sides) {
@@ -78,6 +82,7 @@ export function tailor(g,r) {
     strand([[...belt(a,95.4,.99),.14],[...belt(a+.111*s,97.91,1.21),.22],[...belt(a+.222*s,100,1),.13]],
       dye(gold,sash,.31),'Hips',4,3);
   }
+  g.surface('bronze');
   const zB=12.34*w+1.7;
   jewel(0,97.76,zB,4.72,4.02,1.16,gold,'Hips',10);
   jewel(0,97.8,zB+1.03,2.72,2.55,.94,jade,'Hips',10);
@@ -90,6 +95,7 @@ export function tailor(g,r) {
     return [[10+d*Math.cos(a),84+d*Math.sin(a),16*w+.9*Math.sin(u*turn)],jade,'Pendant',.93+.3*Math.sin(a)];
   });
   jewel(10,80,16*w,.86,1.34,1,gold,'Pendant');
+  g.surface('cloth');
   for(let j=-2;j<=2;j++)
     strand([[10,79.5,16*w,.29],[10+j*.39,75,16.2*w,.59],[11+j*.74,68+Math.abs(j),16.9*w,.22]],
       j===0?gold:sash,'Pendant',5,5);
@@ -98,6 +104,7 @@ export function tailor(g,r) {
     leg(g,r,s);
     arm(g,r,s,wide);
   }
+  g.surface('cloth');
   skirts(g,r,wide);
   if (covered) {
     const scarf=cut==='scarf', monk=cut==='monk', large=cut==='mantle', fur=cut==='fur';
@@ -130,6 +137,7 @@ export function tailor(g,r) {
       strand(path,col,t=>blend('Chest','Train',smooth(t*1.6)),9,16,.18);
     }
   }
+  g.surface('bronze');
   if (detail==='beads') for(let i=-10;i<=10;i++){
     const a=i*.153;
     jewel(16*w*Math.sin(a),139-23*Math.cos(a),17.5*w*Math.cos(a),2.01,2.24,2.12,
@@ -151,11 +159,13 @@ export function tailor(g,r) {
 function leg(g,r,s) {
   const {loft,strand}=g, d=side(s), thigh=d+'UpLeg', shin=d+'Leg', foot=d+'Foot';
   const {width:w,gold,sash,trim}=r;
+  g.surface('cloth');
   const x=g.anchors[foot][0], trouser=darken(trim);
   const skin=y=>blend(shin,thigh,smooth((y-41)/17));
   loft([[21,5.5,5.72],[28,6.51,7],[33,8.39,7.6],[36,8.66,8.6],[38,7.34,7.64],[41,8.17,8.15],
     [46,7.38,7.8],[49,7.48,8.11],[53,7.97,8.23],[63,9.01,9.36],[77,9.29,10.57],[89,8.53,9.8],[94,7.1,7.34]],
     trouser,skin,14,([px,y,z],a,j,c,b)=>[[x+px*w,y,z*w+.47*Math.cos(6*a+y*.35)],c,b,.72+.14*Math.cos(5*a+.4*y)]);
+  g.surface('leather');
   const boot=dye(leather,r.main,.18);
   loft([[0,.57,1,5],[0,5.68,12.04,5],[.73,6.09,12.67,5],[1.87,6.23,12.86,5,0,1,0x171925],
     [2.27,6.19,12.87,5,0,1,0x997955],[2.87,6.09,12.8,5],[4.71,6.12,12.63,5],
@@ -172,42 +182,49 @@ function leg(g,r,s) {
 function arm(g,r,s,wide) {
   const {loft,strand,jewel}=g, d=side(s), arm=d+'Arm', fore=d+'ForeArm', hand=d+'Hand', fingers=d+'Fingers';
   const {main,trim,gold,sash,skin,width:w,cut}=r;
+  g.surface('cloth');
   const x=g.anchors[arm][0];
   const bind=y=>y>131?blend(arm,d+'Shoulder',smooth((y-131)/11)*.82)
     :y>93?blend(fore,arm,smooth((y-99)/18)):blend(hand,fore,smooth((y-78)/10));
   const cuff=wide?84:cut==='rider'||cut==='armor'?101:94;
   const bell=wide?12.1:9.32;
   const col=cut==='rider'||cut==='monk'?trim:main;
-  const inner=darken(trim);
-  const sleeve=[[139.3,1.31],[138.64,4.96],[135.9,7.6],[131.9,8.41],[126,8.36],
-    [119,8.23],[114,8.99],[110,8.13],[106,9.02],[cuff+3.69,bell*.96],[cuff+2.57,bell,trim],
+  const inner=darken(trim), brocadeBand=darken(main);
+  const sleeve=[[139.3,2.31],[138.64,5.46],[135.9,7.6],[131.9,8.41],[129,8.33],
+    [125,8.16],[122,8.8],[119,8.12],[115,8.68],[113,9.17],[110,8.13],[108,8.45],[106,9.02],[cuff+3.69,bell*.96],[cuff+2.57,bell,trim],
     [cuff+1.44,bell*1.026,trim],[cuff+1.07,bell*1.032,gold],[cuff+.29,bell*1.033,gold],
     [cuff,bell*.98,inner],[cuff+.27,bell*.83,inner],[cuff+4,5.64,inner]];
   loft(sleeve.map(([y,radius,c])=>[y,radius*w,radius*1.02,0,0,1,c??col]),col,bind,18,
     ([px,y,z],a,j,c,b)=>{
-      const flare=wide?smooth((112-y)/27):0, wave=Math.sin(a*5-y*.25);
+      const flare=wide?smooth((112-y)/27):0, wave=Math.sin(a*5-y*.25)+.69*Math.sin(a*9+y*.58)+.46*Math.cos(a*3+y*.97);
       return [[x+s*(flare*1.9+.47-4.92*smooth((y-127)/12))+px*(1+.047*wave),y-s*px*.26*smooth((y-122)/16)+flare*(z*.31-s*px*.27),
-        z*(1+.36*flare+.048*wave)-flare*4.96],c,b,.87+.16*wave-.19*smooth((j-13)/2)];
+        z*(1+.36*flare+.066*wave)-flare*4.96],j===5?dye(c,brocadeBand,.62):j===6?dye(c,gold,.43):c,b,.85+.14*wave-.23*smooth((j-17)/2)-.16*smooth((y-130)/9)];
     });
-  loft([[103,6.5,7.2],[97,6.46,6.63],[94,5.87,5.97,0,0,1,gold],[93,5.77,5.86,0,0,1,gold],
-    [91,5.77,5.67],[88,5.2,5.25],[86,5.63,5.66,0,0,1,trim],
+  if (cut==='armor' || cut==='rider') g.surface('leather');
+  loft([[103,6.5,7.2],[97,6.46,6.63],[94.39,5.98,6.2],[94,5.87,5.97,0,0,1,gold],[93,5.77,5.86,0,0,1,gold],[92.74,5.69,5.78],
+    [91,5.77,5.67],[89,5.39,5.38],[88,5.2,5.25],[86,5.63,5.66,0,0,1,trim],
     [83.41,5.22,5.28,0,0,1,trim],[82.85,5.13,5.17,0,0,1,gold],[82.2,5,4.97],[82,3.46,3.61]],sash,bind,14,
     ([px,y,z],a,j,c,b,l)=>[[x+px,y,z],c,b,l]);
-  for(let i=0;i<2;i++) strand([[x-s*5.67,92-i*3,0,.33],[x,91-i*3,5.79,.57],
+  for(let i=0;i<2;i++) strand([[x-s*5.67,92-i*3,0,.33],[x,91-i*3,6.1,.57],
     [x+s*5.53,89-i*3,0,.39]],i?gold:inner,fore,5,7);
   // Metacarpal arch, four tapered digits with flexion across the knuckles,
   // and an opposed thumb. The hand bones double as native equipment sockets.
+  g.surface('skin');
   loft([[86,3.14,3.2],[82,2.85,3.45],[79.4,2.64,4.39],[76,2.28,4.76],
     [73.12,1.98,4.5],[72,1.31,4.02]],skin,bind,12,([px,y,z],a,j,c,b)=>[[x+px,y,z],c,b,.83+.13*Math.cos(a)]);
   for(let i=0;i<4;i++){
     const z=3.25-i*2.14, length=[6.98,7.62,7.09,5.73][i]*(r.fine?.94:1);
+    const grip=weaponDesign(r) && s===(r.id===58?1:-1);
+    const curl=grip?2.51:0;
     strand([[x,74.64,z,1.14],[x,72.3,z,1.07],[x-s*.42,72-length*.52,z+.12,1],
-      [x-s*1.45,72-length*.88,z+.31,.83],[x-s*2.15,72-length,z+.45,.27]],skin,
+      [x-s*(1.45+.38*curl),72-length*.88+curl,z+.31,.83],[x-s*(2.15+curl),72-length+1.93*curl,z+.45,.27]],skin,
       t=>blend(hand,fingers,smooth(t*2.04)),7,9,.93);
   }
   strand([[x,79.41,2.07,1.86],[x-s*1.31,77.84,4.21,1.73],[x-s*2.62,75.25,5.44,1.34],
     [x-s*3.61,72.94,5.26,.91],[x-s*3.75,72.52,5.14,.31]],skin,hand,8,9);
-  jewel(x+s*4.85,88.5,.13,.63,1.01,1.34,gold,fore);
+  g.surface('bronze');
+  jewel(x+s*5.27,88.5,.13,.66,1.01,1.34,gold,fore);
+  jewel(x,89.33,5.64,.77,.71,.3,gold,fore);
 }
 
 function skirts(g,r,wide) {

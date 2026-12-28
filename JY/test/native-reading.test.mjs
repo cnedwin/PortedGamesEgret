@@ -136,3 +136,24 @@ test('a subtitle tap reveals unseen lines first, then advances once after the ac
   assert.deepEqual(ack,[false]);
   dialogue.close();
 });
+
+test('the last Han character does not occupy a page of its own',()=>{
+  const text='江'.repeat(80)+'湖';
+  const pages=paginateDialogue(text,'');
+  assert.equal(pages.length,2);
+  assert.ok(pages[1].length>=20);
+  assert.equal(pages.join(''),text);
+});
+
+test('intro page numbers skip animations, and a complete sentence stays with its punctuation',async()=>{
+  const {openingProgress}=await import('../web/opening-dialogue.mjs');
+  const first='壹'.repeat(49)+'．', second='貳'.repeat(9)+'遊戲'+'參'.repeat(20);
+  const source=first+second;
+  const parts=paginateDialogue(source);
+  assert.deepEqual(parts.map(reflowJournalText),[first,second]);
+  assert.equal(paginateDialogue(source,'').join(''),source);
+  const count=openingProgress([{name:'Talk',args:[source]},{name:'PlayAnimation'},{name:'Talk',args:['晚安。']}]);
+  assert.deepEqual(count(0),{offset:0,total:3});
+  assert.equal(count(1),undefined);
+  assert.deepEqual(count(2),{offset:2,total:3});
+});

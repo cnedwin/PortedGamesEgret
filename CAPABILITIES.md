@@ -10,7 +10,8 @@ The entry list comes from the Engine and Spine exports at [Egret 7.5.0 · cb6e72
 
 ## 各游戏内置引擎 · Engine versions by game
 
-- **7.5.0** (29) · [CanalWatch](CanalWatch/vendor/SOURCE.md), [FengshenChronicle](FengshenChronicle/vendor/SOURCE.md), [FivePhases](FivePhases/vendor/SOURCE.md), [FiveRegiments](FiveRegiments/vendor/SOURCE.md), [FPS](FPS/vendor/SOURCE.md), [InquestScrolls](InquestScrolls/vendor/SOURCE.md), [IroncladBlitz](IroncladBlitz/vendor/SOURCE.md), [jelly-pandas](jelly-pandas/vendor/SOURCE.md), [JY](JY/vendor/SOURCE.md), [LanternShadows](LanternShadows/vendor/SOURCE.md), [LoveElective](LoveElective/vendor/SOURCE.md), [LubanBridge](LubanBridge/vendor/SOURCE.md), [MechanismCity](MechanismCity/vendor/SOURCE.md), [NezhaSea](NezhaSea/vendor/SOURCE.md), [NightWardens](NightWardens/vendor/SOURCE.md), [NineProvinces](NineProvinces/vendor/SOURCE.md), [OneScroll](OneScroll/vendor/SOURCE.md), [OperaDrums](OperaDrums/vendor/SOURCE.md), [PeachCreek](PeachCreek/vendor/SOURCE.md), [Rally](Rally/vendor/SOURCE.md), [SandScroll](SandScroll/vendor/SOURCE.md), [Shanhai](Shanhai/vendor/SOURCE.md), [SkyboundPress](SkyboundPress/vendor/SOURCE.md), [SkyforgeBlitz](SkyforgeBlitz/vendor/SOURCE.md), [SnowTemple](SnowTemple/vendor/SOURCE.md), [StarBanner](StarBanner/vendor/SOURCE.md), [TaiwanMahjong](TaiwanMahjong/vendor/SOURCE.md), [TeaHorseRoad](TeaHorseRoad/vendor/SOURCE.md), [Wulin](Wulin/vendor/SOURCE.md)
+- **7.5.0** (28) · [CanalWatch](CanalWatch/vendor/SOURCE.md), [FengshenChronicle](FengshenChronicle/vendor/SOURCE.md), [FivePhases](FivePhases/vendor/SOURCE.md), [FiveRegiments](FiveRegiments/vendor/SOURCE.md), [FPS](FPS/vendor/SOURCE.md), [InquestScrolls](InquestScrolls/vendor/SOURCE.md), [IroncladBlitz](IroncladBlitz/vendor/SOURCE.md), [jelly-pandas](jelly-pandas/vendor/SOURCE.md), [LanternShadows](LanternShadows/vendor/SOURCE.md), [LoveElective](LoveElective/vendor/SOURCE.md), [LubanBridge](LubanBridge/vendor/SOURCE.md), [MechanismCity](MechanismCity/vendor/SOURCE.md), [NezhaSea](NezhaSea/vendor/SOURCE.md), [NightWardens](NightWardens/vendor/SOURCE.md), [NineProvinces](NineProvinces/vendor/SOURCE.md), [OneScroll](OneScroll/vendor/SOURCE.md), [OperaDrums](OperaDrums/vendor/SOURCE.md), [PeachCreek](PeachCreek/vendor/SOURCE.md), [Rally](Rally/vendor/SOURCE.md), [SandScroll](SandScroll/vendor/SOURCE.md), [Shanhai](Shanhai/vendor/SOURCE.md), [SkyboundPress](SkyboundPress/vendor/SOURCE.md), [SkyforgeBlitz](SkyforgeBlitz/vendor/SOURCE.md), [SnowTemple](SnowTemple/vendor/SOURCE.md), [StarBanner](StarBanner/vendor/SOURCE.md), [TaiwanMahjong](TaiwanMahjong/vendor/SOURCE.md), [TeaHorseRoad](TeaHorseRoad/vendor/SOURCE.md), [Wulin](Wulin/vendor/SOURCE.md)
+- **7.6.0** (1) · [JY](JY/vendor/SOURCE.md)
 
 ## 引擎与 Spine 入口 · Engine and Spine entries
 
@@ -22,7 +23,7 @@ The entry list comes from the Engine and Spine exports at [Egret 7.5.0 · cb6e72
 | `@egret/engine/layout` | 2 |  |  |  |  |  | [✔](InquestScrolls/src/view/casebook.mjs) |  |  |  |  |  |  |  |  | [✔](NightWardens/src/screens.mjs) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/engine/web/input` | 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/engine/web/image` | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | [○](SkyboundPress/src/ui/signs.mjs) |  |  |  |  |  |  |
-| `@egret/engine/web/text` | 1 |  |  |  |  |  | [○](InquestScrolls/src/view/type.mjs) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `@egret/engine/web/text` | 2 |  |  |  |  |  | [○](InquestScrolls/src/view/type.mjs) |  |  | [✔](JY/browser/warm-title.mjs) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/engine/webgl2` | 1 |  |  |  |  |  |  |  |  |  | [○](LanternShadows/src/main.mjs) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/engine/world3d` | 16 | [✔](CanalWatch/src/river/scene.mjs) |  |  | [✔](FiveRegiments/src/view/weapons.mjs) | [✔](FPS/src/asset-models.mjs) |  | [✔](IroncladBlitz/src/screens.mjs) | [✔](jelly-pandas/src/festival.mjs) | [✔](JY/web/jyx2/scene/native-world-ship.mjs) |  |  |  |  |  |  | [✔](NineProvinces/src/view3d/ambient.mjs) | [✔](OneScroll/src/figures.mjs) |  |  | [✔](Rally/src/racers.mjs) |  | [✔](Shanhai/src/actors.mjs) | [✔](SkyboundPress/src/fox.mjs) | [✔](SkyforgeBlitz/src/view/world-view.mjs) | [✔](SnowTemple/src/view/figures.mjs) | [✔](StarBanner/src/view/stage.mjs) |  | [✔](TeaHorseRoad/src/models/truck.mjs) | [✔](Wulin/src/view/arena-effects.mjs) |
 | `@egret/engine/webgl2/world3d` | 15 | [✔](CanalWatch/src/river/scene.mjs) |  |  |  | [✔](FPS/src/main.mjs) |  | [✔](IroncladBlitz/src/main.mjs) | [✔](jelly-pandas/src/main.mjs) | [✔](JY/web/jyx2/scene/world-terrain-stream.mjs) |  |  |  |  |  |  | [✔](NineProvinces/src/view3d/horizon.mjs) | [✔](OneScroll/src/main.mjs) |  |  | [✔](Rally/src/main.mjs) |  | [✔](Shanhai/src/actors/wuzu.mjs) | [✔](SkyboundPress/src/main.mjs) | [✔](SkyforgeBlitz/src/main.mjs) | [✔](SnowTemple/src/main.mjs) | [✔](StarBanner/src/ui/host.mjs) |  | [✔](TeaHorseRoad/src/audio/soundscape.mjs) | [✔](Wulin/src/view/stage.mjs) |
@@ -122,6 +123,7 @@ The entry list comes from the Engine and Spine exports at [Egret 7.5.0 · cb6e72
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | `@egret/contracts` | 1 |  |  |  |  | [✔](FPS/src/ui/hud-map.mjs) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/contracts/resources` | 3 |  |  | [✔](FivePhases/src/view/spine43-portrait.mjs) |  |  | [✔](InquestScrolls/src/view/type.mjs) |  |  |  | [✔](LanternShadows/src/puppets.mjs) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `@egret/engine/display` | 1 |  |  |  |  |  |  |  |  | [✔](JY/web/jyx2/ui/native/birth-view.mjs) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/runtime` | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | [✔](NineProvinces/src/ui/native-board-art.mjs) |  |  |  |  |  |  |  |  |  |  |  |  |  |
 
 ## 案例覆盖 · Source coverage
@@ -136,7 +138,6 @@ The scan found one example or none for the capabilities below. Use this list whe
 | `@egret/engine/text` | [○](InquestScrolls/src/view/type.mjs) InquestScrolls |
 | `@egret/engine/web/input` | 暂无案例 · None found |
 | `@egret/engine/web/image` | [○](SkyboundPress/src/ui/signs.mjs) SkyboundPress |
-| `@egret/engine/web/text` | [○](InquestScrolls/src/view/type.mjs) InquestScrolls |
 | `@egret/engine/webgl2` | [○](LanternShadows/src/main.mjs) LanternShadows |
 | `@egret/engine/resources` | [✔](InquestScrolls/src/view/type.mjs) InquestScrolls |
 | `@egret/engine/web/resources` | [✔](InquestScrolls/src/view/type.mjs) InquestScrolls |
@@ -157,6 +158,7 @@ The scan found one example or none for the capabilities below. Use this list whe
 | `@egret/spine` | [✔](FivePhases/src/view/spine43-portrait.mjs) FivePhases |
 | `@egret/spine/web` | [✔](FivePhases/src/view/spine43-portrait.mjs) FivePhases |
 | `@egret/contracts` | [✔](FPS/src/ui/hud-map.mjs) FPS |
+| `@egret/engine/display` | [✔](JY/web/jyx2/ui/native/birth-view.mjs) JY |
 | `@egret/runtime` | [✔](NineProvinces/src/ui/native-board-art.mjs) NineProvinces |
 | 文字输入框 · Text input (`createTextInput`) | [✔](InquestScrolls/src/view/notes.mjs) InquestScrolls |
 | Spine 运行时接入 · Spine runtime integration (`Spine`) | [✔](FivePhases/src/view/spine43-portrait.mjs) FivePhases |
@@ -176,7 +178,7 @@ The review covers the 19 empty rows at [6b2e9d0](https://github.com/cnedwin/Port
 | `@egret/engine/webgpu` | 《沙画江山》使用 createBrowserGame 的自动选择模式。引擎探测 WebGPU，若设备在绑定画布前启动失败则回退到 WebGL2。<br>Sand Scroll lets createBrowserGame probe WebGPU and fall back to WebGL2 if device startup fails before canvas binding. | [SandScroll](SandScroll/src/main.mjs) · `createBrowserGame → auto → 2D WebGPU` |
 | `@egret/engine/webgl2` | 《灯影·闹天宫》默认选择 2D WebGL2，皮影、半透明效果和百身术通过共享 2D 宿主绘制。<br>Lantern Shadows selects 2D WebGL2 by default. Puppets, translucency and the clone sequence draw through the shared 2D host. | [LanternShadows](LanternShadows/src/main.mjs) · `play → 2D WebGL2` |
 | `@egret/engine/text` | 《洗冤笔录》的短标签使用浏览器宿主管理的文本显示对象和栅格缓存。卷宗长文另用段落排版。<br>The Inquest Scrolls uses host-managed text display objects and a raster cache for short labels. Long case text uses paragraph layout. | [InquestScrolls](InquestScrolls/src/view/type.mjs) · `game.browser.createLabel → TextField` |
-| `@egret/engine/web/text` | 《洗冤笔录》创建第一批界面标签时，由固定引擎加载 Canvas 文本栅格提供器。<br>The pinned engine loads its Canvas text raster provider when The Inquest Scrolls creates its first UI labels. | [InquestScrolls](InquestScrolls/src/view/type.mjs) · `game.browser.createLabel → createCanvasTextRasterProvider` |
+| `@egret/engine/web/text` | 《洗冤笔录》创建第一批界面标签时，由固定引擎加载 Canvas 文本栅格提供器。<br>The pinned engine loads its Canvas text raster provider when The Inquest Scrolls creates its first UI labels. | [InquestScrolls](InquestScrolls/src/view/type.mjs) · `game.browser.createLabel → createCanvasTextRasterProvider`<br>[JY](JY/browser/warm-title.mjs) |
 | `@egret/engine/web/image` | 《云上活字局》通过叠加层加载标题和印章 PNG。固定引擎将 PNG 交给浏览器纹理提供器。<br>Skybound Press loads its title and seal PNGs through the overlay. The pinned engine sends those PNGs through its browser texture provider. | [SkyboundPress](SkyboundPress/src/ui/signs.mjs) · `game.loadTexture → createBrowserTextureProvider` |
 | `@egret/engine/resources` | 《洗冤笔录》从卷宗清单装载字体。浏览器清单加载器委托核心字体内容加载器管理资源。<br>The Inquest Scrolls loads its casebook fonts from a manifest. Its browser manifest loader delegates resource handling to the core font content loader. | [InquestScrolls](InquestScrolls/src/view/type.mjs) |
 | `@egret/engine/input` | 《风雪山神庙》把画布指针采样交给战斗瞄准。浏览器指针适配器使用核心指针输入。<br>Snow Temple uses canvas pointer samples for combat aim. The browser pointer adapter uses core pointer input. | [SnowTemple](SnowTemple/src/web-input.mjs) · `createBrowserPointerInput → createPointerInput` |

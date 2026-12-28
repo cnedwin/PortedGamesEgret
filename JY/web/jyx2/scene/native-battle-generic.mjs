@@ -10,9 +10,11 @@ export async function addNativeGenericBattle(scene, spec, camera, units, outdoor
   const art = ids.length ? await loadArt('smap', ids) : new Map();
   const sprites = own(createNativeSceneSprites(art, units));
   const toward = vec3Normalize(new Float32Array(3), camera.position);
+  // A combat map has no exploration event slots. Zero is a real slot,
+  // and a war number must never inherit the decor of a house with that ID.
   const flat = new Int16Array(spec.width * spec.height);
-  const layers = { ...spec.layers, decoration: flat, buildingHeight: flat, decorationHeight: flat };
-  const scenery = own(await loadNativeSubmapScenery({ ...spec, name: outdoor ? '' : '洞', layers, blendOutdoorGround: true }, {
+  const layers = { ...spec.layers, eventIndex: new Int16Array(flat.length).fill(-1), decoration: flat, buildingHeight: flat, decorationHeight: flat };
+  const scenery = own(await loadNativeSubmapScenery({ ...spec, id: -1, name: outdoor ? '' : '洞', layers, blendOutdoorGround: true }, {
     sprite(id, x, z, y, rank) {
       const mesh = sprites.create(id);
       if (!mesh) return;

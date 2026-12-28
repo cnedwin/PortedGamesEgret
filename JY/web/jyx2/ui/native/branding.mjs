@@ -16,7 +16,7 @@ export const titleHelpSections = [
   ]}
 ];
 
-export const titleBranding={script:new URL('../../../title-art/jianghu-script.png',import.meta.url).href,
+export const titleBranding={script:new URL('../../../title-art/jianghu-script.webp',import.meta.url).href,
   scriptLanguage:'zh',size:49,name:{zh:'江湖俠客夢',en:'A Wuxia Dream'},
   subtitle:{zh:'一 蓑 煙 雨　仗 劍 天 涯',en:'Beyond the mist, the open road.'}};
 

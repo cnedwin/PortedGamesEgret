@@ -43,7 +43,7 @@ export function playTitlePhrase(context, destination = context.destination) {
 
 // The title, Egret WAV mixer and MIDI worklet borrow one page-owned output.
 // A map may release its voices without closing the next map's audio context.
-export function createDreamSound({ enabled, title, page = document, createContext = () => new AudioContext() }) {
+export function createDreamSound({ enabled, title, acoustics, page = document, createContext = () => new AudioContext() }) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
   let output, cancelPhrase, foreground;
@@ -79,7 +79,8 @@ export function createDreamSound({ enabled, title, page = document, createContex
     void unlock().then(audio => {
       if (!audio || !titlePending || performance.now() - at > 400) return;
       titlePending = false;
-      cancelPhrase = playTitlePhrase(audio);
+      if (acoustics) acoustics.enter('title');
+      else cancelPhrase = playTitlePhrase(audio);
     }).catch(() => {});
   }
 
@@ -102,6 +103,7 @@ export function createDreamSound({ enabled, title, page = document, createContex
     if (signal.aborted) return;
     lifetime.abort();
     foreground?.resolve();
+    acoustics?.dispose();
     music.close();
     if (output && output.state !== 'closed') void output.close().catch(() => {});
   }
@@ -112,8 +114,9 @@ export function createDreamSound({ enabled, title, page = document, createContex
   page.defaultView?.addEventListener('pagehide', event => { if (!event.persisted) dispose(); }, { signal });
 
   return {
-    context, music, dispose,
+    context, music, acoustics, dispose,
     finishTitle() {
+      acoustics?.enter(undefined);
       titlePending = false;
       if (!enabled()) visibility();
     },

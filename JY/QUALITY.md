@@ -1,5 +1,26 @@
 # 品质验收 · Quality — JY · 江湖侠客梦 · A Wuxia Dream
 
+## 7.6.0 · 本地候选版本 / Local candidate
+
+在小虾米居向上走一步，与黑帝斯交谈。选「先試一招」可练习移动、点招式名、预览目标、取消与切换自动战斗。回到房内核对自动档版本、物品和胜负未变。「隨機試煉」仍按正式规则结算。开战前可从选人页退出。
+
+In the first room, walk up and talk to the trainer. Try a practice bout, tap a move and target, cancel, then switch to automatic combat. Verify the same save revision, inventory and record after returning. The separate random trial uses the original rewards and penalties.
+
+在 JY 目录运行 / Run in JY
+
+```sh
+node --test test/*.test.mjs
+node tools/verify-world-preservation.mjs
+node tools/verify-world-preservation.mjs --original
+node tools/share-room-materials.mjs --check
+node tools/build-offline-client.mjs --check
+node test/accept.mjs --capture --native-gpu --travel --battle --battle-order move,restart,skill,restart,item,restart,rest --out "$OUT/battle"
+node test/hosted-offline-browser.mjs "$OUT/slots"
+node test/hosted-client-browser.mjs "$OUT/client"
+```
+
+请将 OUT 设为仓库外的空目录。规则路线、条件探测和渲染覆盖分开记录，见[剧情复跑说明](tools/verify-story.md)。以下保留历次设备记录。 / Set OUT to an empty directory outside the repository. See [story verification](tools/verify-story.md) for route and conditional coverage. Older hardware runs follow.
+
 ## 7.5.0 · 独显复查 / Hardware follow-up
 
 断网恢复后验证了繁体重试按钮。手机英文设置旧版三列的字只有约 12 CSS px，三枚图标没有绘制空间。390 宽初次比对差异 2.69%，升级前在同机也超过 2%（2.28%）。对照字族和像素密度后，改用全宽分行，字号约 16.8 CSS px，每行高 46.4 CSS px。先查看 320 和 390 宽的实拍，再单独替换 390 竖屏设置图。实际触控模拟还暴露出转屏后整块画布多画白边，修复后保留白鹭控件焦点与系统高对比模式。

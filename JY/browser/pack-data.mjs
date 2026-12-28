@@ -203,7 +203,7 @@ function readRows(db, table) {
   )) ?? [];
 }
 
-function readTables(db) {
+export function readTables(db) {
   const base = readBase(readRows(db, 'base')[0]);
   const inventory = {};
   for (const row of readRows(db, 'bag')) {
@@ -251,26 +251,32 @@ async function readFightFrames(store, group) {
 }
 
 /** Read an imported 4in1 resource directory. Source files are never modified. */
-export async function createPackData(store) {
-  const [configBytes, initialArchive, worldEntries, war, idx, grp, levelUpBytes] = await Promise.all([
+export async function createPackData(store, { lazy = false } = {}) {
+  const [configBytes, initialArchive, war, levelUpBytes] = await Promise.all([
     readPackBytes(store, 'config/kysmod.ini'),
     readPackBytes(store, 'save/0.zip'),
-    Promise.all(worldLayerNames.map(async name => [name, await readPackBytes(store, 'resource/' + name + '.002')])),
     readPackBytes(store, 'resource/war.sta'),
-    readPackBytes(store, 'resource/warfld.idx'),
-    readPackBytes(store, 'resource/warfld.grp'),
     readPackBytes(store, 'list/levelup.txt', false),
   ]);
+  async function loadWorld() {
+    const entries = await Promise.all(worldLayerNames.map(async name =>
+      [name, await readPackBytes(store, 'resource/' + name + '.002')]));
+    return decodeWorldLayers(Object.fromEntries(entries));
+  }
+  async function loadFields() {
+    const [idx, grp] = await Promise.all(['idx', 'grp'].map(ext => readPackBytes(store, 'resource/warfld.' + ext)));
+    return readIndexedGroup(idx, grp);
+  }
   const archive = unpackFlatZip(initialArchive, { label: 'save/0.zip' });
   const initialDatabase = archiveMember(archive, '1.db');
   const initialSceneLayers = archiveMember(archive, 's1.grp');
   const initialSceneEvents = archiveMember(archive, 'd1.grp');
-  const db = await openPackSqlite(initialDatabase);
   let tables;
-  try {
-    tables = readTables(db);
-  } finally {
-    db.close();
+  if (store.tables) tables = await store.tables();
+  else {
+    const db = await openPackSqlite(initialDatabase);
+    try { tables = readTables(db); }
+    finally { db.close(); }
   }
   const { base, scenes, roles, magics, items } = tables;
   if (initialSceneLayers.byteLength !== scenes.length * sceneLayerBytes
@@ -279,9 +285,9 @@ export async function createPackData(store) {
   }
   if (!roles[0]) throw new Error('原版存档缺少主角资料。');
   const config = readConfig(textDecoder.decode(configBytes));
-  const world = decodeWorldLayers(Object.fromEntries(worldEntries));
+  const world = lazy ? undefined : await loadWorld();
   const records = decodeBattleList(war);
-  const fields = readIndexedGroup(idx, grp);
+  let fields = lazy ? undefined : await loadFields();
   const levelUpExp = levelUpBytes ? integersIn(textDecoder.decode(levelUpBytes)) : [];
   const party = [...new Set(base.party.filter(id => roles[id]))];
   if (!party.includes(0)) party.unshift(0);
@@ -316,6 +322,7 @@ export async function createPackData(store) {
       id: ordinal, sourceId, name, battlefieldId, exp, music,
       autoTeamMate, enemy: enemies, enemyX, enemyY, teamMate, teamX, teamY,
     } = battle;
+    fields ??= await loadFields();
     const field = decodeBattlefield(fields[battlefieldId]);
     const fixedTeam = autoTeamMate[0] >= 0 ? [...new Set(autoTeamMate.filter(member => roles[member]))] : [];
     const [roster, enemy] = await Promise.all([
@@ -332,7 +339,7 @@ export async function createPackData(store) {
   }
 
   return {
-    ...tables, config, world, party, loadScene, loadBattle, count: records.length, saveIdentity,
+    ...tables, config, world, loadWorld, party, loadScene, loadBattle, count: records.length, saveIdentity,
     initialArchive, initialDatabase, initialSceneLayers, initialSceneEvents,
   };
 }

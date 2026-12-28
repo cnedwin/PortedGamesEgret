@@ -45,3 +45,26 @@ test('diagonal health bars leave horizontal space while distant rows stay over t
   assert(bars[1].x-bars[0].x>=30);
   assert.equal(bars[2].x,36);
 });
+
+test('native seals leave world depth to the arena and still draw target brackets',()=>{
+  const root={x:150,y:150,scaleX:1,scaleY:1};
+  const grid=createProjectedGrid(graphics,{width:640,height:360,root,groundSeals:true,project:(x,y)=>[(x-y)*18,(x+y)*9]});
+  const roles=[{id:0,x:1,y:1,side:0},{id:1,x:1,y:2,side:1}];
+  const state={result:null,turn:roles[0],canAct:true,roles,selection:{type:'magic',cells:[roles[1]]}};
+  calls.length=0;
+  assert.ok(grid.draw(state,roles[1],{targets:[roles[1]],cells:[roles[1]]}));
+  assert.ok(calls.some(c=>c[2]===0xffd6a3));
+  assert.ok(!calls.some(c=>c[0]==='drawEllipse'||c[2]===0xff956f||c[2]===0xffdf83));
+});
+
+test('native health bars stay centred on a diagonal and clear moving neighbours',async()=>{
+  const {arrangeGauges}=await import('../web/projected-grid.mjs');
+  const inputs=Array.from({length:10},(_,i)=>({index:i,x:18*i,y:9*i,span:18}));
+  inputs.push({index:10,x:1,y:2,span:26,emphasized:true});
+  const bars=arrangeGauges(inputs,true);
+  for(const a of bars) {
+    assert.equal(a.x,inputs[a.index].x);
+    for(const b of bars) if(a!==b && Math.abs(a.x-b.x)<(a.span+b.span)/2+3)
+      assert.ok(Math.abs(a.y-b.y)>=8);
+  }
+});

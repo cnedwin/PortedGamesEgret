@@ -1,4 +1,15 @@
-# JYX2 角色动作
+# 江湖群像与角色模型
+
+游戏、战斗与群像共用 `dream-loader.mjs`。稳定键保留人物、门派、战斗、客栈和居所的命名空间。旧路径只参与解析，运行时不请求角色 GLB。主角在居所与客栈共用造型，王語嫣的战斗与剧情造型也可共用。同一造型的实例共享存活中的只读缓冲、材质和动作，骨架与播放状态分别持有，最后一个使用方释放后清理。
+
+人物衣料的提花纹样和法线由 `dream-surfaces.mjs` 在本地生成。人形使用皮肤、头发、织物、皮革和旧铜分组。兵器按刃口、护手、木柄分组，依角色左右手挂接。五种异兽各有独立几何和动作。若按需导入的人物或异兽模块失败，加载器记录警告并使用 `dream-reserve.mjs` 中的简化蒙皮，保留编号、所需动作和战斗时序。此回退以宿主和加载器静态依赖已经可用为前提。
+
+历史版本 `824fa1c8a1944153644c6c0b9b93bdcccb80211f` 保存了 100 个旧模型文件，合计 80,755,784 字节。原始许可、动作表、素材来源与校验值保留。安装了对应 Git 对象的工作副本可在 JY 下用 `node tools/freeze-dream-cast.mjs --write` 从该固定版本重新生成 `test/baseline/dream-cast.json`。需要查阅旧模型时，在库外用 `git show 824fa1c8:JY/web/jyx2/actors/story-1.glb > /tmp/story-1.glb` 提取指定文件。
+
+- `node tools/measure-dream-cast.mjs 3` 分别报告生成时间、几何缓冲与动作轨道字节数。每次采样后立即释放该角色，累计值不代表同一帧显存占用。
+- `node tools/review-dream-cast.mjs <输出目录> --all` 用独立的本机 Edge 会话检查 100 个键和 804 个动作。附加 `--fail` 模拟两个按需模块缺失，附加 `--offline` 则在首个角色显示后断网。每种模式分别指定目录。
+
+## JYX2 平面动作表与历史来源
 
 角色取自 JYX2 固定提交 `773f3e76492f4af277e8c93ced2c8d18ba516f6c`。小蝦米使用 `Zhujue.prefab` 引用的 `Zhujue-mixamo-Running.fbx`、`ZhuJue1 1.mat` 和 `Tex2.png`。段譽使用 `Duanyu.prefab` 引用的 `DuanYu.fbx`、`GJ4_mat.mat` 和 `Purple.jpg`。`manifest.json` 记录模型、材质、贴图、技能配置和动作的源路径与 Git blob。 [JYX2 固定版本](https://github.com/jynew/jynew/tree/773f3e76492f4af277e8c93ced2c8d18ba516f6c)
 

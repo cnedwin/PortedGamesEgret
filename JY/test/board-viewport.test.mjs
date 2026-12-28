@@ -18,3 +18,23 @@ test('board coordinates roundtrip after orientation and points outside the board
   assert.equal(designPoint(board,board.x,board.y-1),undefined);
   assert.equal(designPoint(board,board.x+board.width+1,board.y),undefined);
 });
+
+test('portrait enemy turns keep the acting role and the selected rival on the same lens', async () => {
+  const { battleLens, tacticalFocus } = await import('../web/board-viewport.mjs');
+  const lens = battleLens({ x:0, y:0, width:390, height:844 },640,360).clip;
+  const project = (x,y) => [(x-y)*18,(x+y)*9];
+  const actor = { x:20, y:32, side:1 };
+  const target = { x:31, y:22, side:0 };
+  const near = { x:20, y:35, side:0 };
+  const state = { turn:actor, target, presentation:{focus:actor}, canAct:false, roles:[actor,target,near] };
+  const framed = tacticalFocus(state,project,640,360,lens,.91);
+  for (const role of [actor,target]) {
+    const [x,y]=project(role.x,role.y);
+    assert.ok(Math.abs(x-framed.x)*framed.zoom<lens.width*.4);
+    assert.ok(Math.abs(y-framed.y)*framed.zoom<lens.height*.4);
+  }
+  assert.deepEqual(tacticalFocus(state,project,640,360,{width:640,height:360},.91),
+    {x:-216,y:468,zoom:.91});
+  state.presentation.closeUp=1;
+  assert.deepEqual(tacticalFocus(state,project,640,360,lens,.91),{x:-216,y:468,zoom:.91});
+});

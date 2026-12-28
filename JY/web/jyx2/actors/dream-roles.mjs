@@ -124,3 +124,23 @@ for (const row of troops) register('actors/troop-' + row[0], row);
 cast.set('home3d-actors/0', cast.get('inn3d-actors/0'));
 cast.set('actors/battle-76', cast.get('actors/story-76'));
 export const dreamRole = key => cast.get(key);
+
+// Additional non-combat heads, keyed by portrait rather than battle role.
+// Preserve the two original model families above, including their aliases.
+const visitors = [
+  [30,'風清揚',172,76,'man',.93,'sage','flow','cloud','draw','8b8278 e1dcca 704536'],
+  [39,'龍島主',170,67,'man',1.11,'slick','flow','coat','palm','ac712a f3ce75 664033'],
+  [40,'木島主',168,64,'man',1.02,'cap','fork','cloud','circle','2e4882 b6cad9 544d85'],
+  [41,'張三',174,38,'man',1.21,'wrap','stache','rider','force','646439 ba9551 3e4132'],
+  [42,'李四',178,36,'man',.90,'band','none','rider','draw','384c36 899577 6c5834'],
+  [52,'蘇星河',166,68,'man',.97,'slick','fork','coat','still','385841 c3ba86 2c4547 yin'],
+  [66,'瑛姑',161,61,'woman',.89,'bun','none','lotus','palm','805641 b7b49b 794331'],
+  [72,'孔八拉',173,52,'man',1.19,'wrap','brush','armor','force','785039 d7aa57 472a30'],
+  [75,'廚師',166,44,'man',1.15,'wrap','none','apron','sweep','ded4ba 987041 555b62'],
+  [108,'崑崙大夫',162,63,'man',1,'cap','fork','coat','needle','695245 c5b9a0 524536 herb'],
+  [110,'少林掃地僧',161,78,'man',.94,'shaved','flow','monk','sweep','6a6a6b bcaa86 42434a beads'],
+  [112,'霍青桐',163,22,'woman',.91,'fan','none','scarf','draw','698048 e6b24c 864637 silver'],
+  [113,'回族族人',173,30,'man',1.01,'wrap','stache','scarf','still','91432f dca74c 60353a'],
+];
+for (const row of visitors) register('actors/story-' + row[0], row);
+register('actors/troop-89',[89,'白駝山侍女',161,22,'woman',.88,'twin','none','lotus','needle','eee3d5 649796 8b514e pearl']);

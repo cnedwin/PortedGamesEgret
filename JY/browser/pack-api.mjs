@@ -74,6 +74,7 @@ async function saveBody(request) {
 }
 
 async function loadTextures(store, group) {
+  if (group === 'smap' && store.tiles) return store.tiles();
   const bytes = await store.read('resource/' + group + '.zip');
   if (!bytes) return undefined;
   const archive = unpackFlatZip(bytes, { label: group });
@@ -126,7 +127,8 @@ function shippedAsset(path) {
 
 async function publishedImage(transport, directory, id) {
   if (!publishedArt.get(directory)?.has(id)) return undefined;
-  const result = await transport(shippedAsset(directory + '/' + id + '.png')).catch(() => undefined);
+  const suffix = directory === 'jyx2/portraits' ? '.webp' : '.png';
+  const result = await transport(shippedAsset(directory + '/' + id + suffix)).catch(() => undefined);
   return result?.ok ? result.blob() : undefined;
 }
 
@@ -153,8 +155,8 @@ export async function createPackFetch(store, data, transport = globalThis.fetch.
     const match = /^resource\/head\/(\d{1,4})\.png$/.exec(path);
     return match ? [Number(match[1])] : [];
   });
-  const [talk, leave] = await Promise.all([store.read('resource/talkutf8.txt'), store.read('list/leave.txt')]);
-  const legacyTalk = talk ? decoder.decode(talk).split(/\r?\n/) : [];
+  const leave = await store.read('list/leave.txt');
+  let legacyTalk;
   const [firstLeave, ...leaveRoles] = (leave ? decoder.decode(leave).match(/\d+/g) : null)?.map(Number) ?? [];
   const leaveEvents = leaveRoles.map((role, index) => [role, firstLeave + 2 * index])
     .filter(([, event]) => originals.has(event));
@@ -200,7 +202,7 @@ export async function createPackFetch(store, data, transport = globalThis.fetch.
       if (pathname === '/api/start') return json(start);
       if (pathname === '/api/scenes') return json(data.scenes);
       if (pathname === '/api/catalog') return json(catalog);
-      if (pathname === '/api/world') return json(packMap(data.world));
+      if (pathname === '/api/world') return json(packMap(data.world ?? await data.loadWorld()));
       if (pathname === '/api/engine') return json(await (identity ??= engineIdentity(transport)));
 
       const event = /^\/api\/event\/(\d{1,4})$/.exec(pathname);
@@ -209,7 +211,14 @@ export async function createPackFetch(store, data, transport = globalThis.fetch.
         return script ? send(200, plain, script) : missing();
       }
       const legacy = /^\/api\/talk\/(\d{1,4})$/.exec(pathname);
-      if (legacy && legacyTalk[Number(legacy[1])] !== undefined) return json(legacyTalk[Number(legacy[1])]);
+      if (legacy) {
+        if (!legacyTalk) {
+          const talk = await store.read('resource/talkutf8.txt');
+          legacyTalk = talk ? decoder.decode(talk).split(/\r?\n/) : [];
+        }
+        const line = legacyTalk[Number(legacy[1])];
+        return line === undefined ? missing() : json(line);
+      }
 
       const battle = /^\/api\/battle\/(\d{1,3})$/.exec(pathname);
       if (battle) {
@@ -248,7 +257,7 @@ export async function createPackFetch(store, data, transport = globalThis.fetch.
       if (art) {
         const group = await cachedTextures(art[1]);
         const id = Number(art[2]);
-        const image = group?.files.get(id);
+        const image = group?.image ? await group.image(id) : group?.files.get(id);
         if (!image) return missing();
         const { dx = 0, dy = 0 } = group.offsets.get(id) ?? {};
         return send(200, group.type, image, { 'X-Kys-Anchor-X': String(dx), 'X-Kys-Anchor-Y': String(dy) });
@@ -259,7 +268,7 @@ export async function createPackFetch(store, data, transport = globalThis.fetch.
         const id = Number(portrait[2]);
         if (portrait[1] === 'jyx2-portrait') {
           const remastered = await publishedImage(transport, 'jyx2/portraits', id);
-          if (remastered) return send(200, png, remastered, { 'X-Kys-Portrait': 'jyx2' });
+          if (remastered) return send(200, 'image/webp', remastered, { 'X-Kys-Portrait': 'jyx2' });
           const adapted = await publishedImage(transport, 'jyx2/additions', id);
           if (adapted) return send(200, png, adapted, { 'X-Kys-Portrait': 'port-original-jyx2-style' });
         }

@@ -7,10 +7,12 @@ This project pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. The
 - 原版数据包音色库 · Original data pack soundfont `mid.sf2` · GS sound set (16 bit), © 1996 Roland Corporation U.S.
 - [美术社区许可 · Artwork community license](web/jyx2/COMMUNITY_LICENSE_FOR_JYX2.md)
 - [角色动画 · Character animation](web/jyx2/actors/SOURCE.md) · [剧情角色 · Story models](web/jyx2/actors/story-models.json) · [战斗角色 · Battle models](web/jyx2/actors/battle-model-sources.json)
-- [江湖俠客夢 · Title lettering](web/title-art/jianghu-script.png) · 以 ImageGen 为本 Demo 新作的透明金色题字，2172 × 724。Wing 在显示副本中省略 `caBX`，源文件与显示图的解码像素逐一相同。来源凭证只适用于原件。 · New ImageGen lettering for this demo. Wing omits `caBX` from the display copy. The full decoded pixel buffers match. The original's credentials do not transfer to this copy.
+- [江湖俠客夢 · Title lettering](web/title-art/jianghu-script.webp) · 以 ImageGen 为本 Demo 新作的透明金色题字，2172 × 724。Wing 在显示副本中省略 `caBX`，源文件与显示图的解码像素逐一相同。来源凭证只适用于原件。 · New ImageGen lettering for this demo. Wing omits `caBX` from the display copy. The full decoded pixel buffers match. The original's credentials do not transfer to this copy.
   - Original SHA-256 `c783ddd7526d4a6a2319ebd1c8ca6fd9ec3a1a3cc8adca6971a8a644f0c4c3b1`
-  - Display SHA-256 `5aa405b41f9db549c3ec2f286c7c3b585da9a87cabb35a315000b4ae39303db7`
-- [程序化角色与动作 · Procedural cast](web/jyx2/actors/dream-loader.mjs) 和 [招式表现 · Skill cues](web/jyx2/effects/dream-cues.mjs) 由 Wing 调用 Astra 6.3 Ultra，依据本项目既有角色映射、剧情数据和动作时序编写，经 Codex 集成和测试。场景、界面与拨弦音型亦有 Codex 辅助。原版图集、音乐和备用模型保留各自的来源与使用限制。 · Wing ran Astra 6.3 Ultra to author the rigs, clips and effects against the existing cast, story data and timing. Codex assisted integration, tests, scenery, interface and the new plucked opening phrase. Existing atlases, music and fallback assets retain their original credits and restrictions.
+  - Lossless WebP SHA-256 `3253984d11b7ab143360a8f379b57d56a9a30df2fccfa97f4dd4fccaddcf7719`
+  - Earlier PNG SHA-256 `5aa405b41f9db549c3ec2f286c7c3b585da9a87cabb35a315000b4ae39303db7`
+- [程序化角色与动作 · Procedural cast](web/jyx2/actors/dream-loader.mjs) 和 [招式表现 · Skill cues](web/jyx2/effects/dream-cues.mjs) 由 Wing 调用 Astra 6.3 Ultra，依据本项目既有角色映射、剧情数据和动作时序编写，经 Codex 集成和测试。场景、界面与拨弦音型亦有 Codex 辅助。原版图集、音乐和历史模型保留各自的来源与使用限制。 · Wing ran Astra 6.3 Ultra to author the rigs, clips and effects against the existing cast, story data and timing. Codex assisted integration, tests, scenery, interface and the new plucked opening phrase. Existing atlases, music and historical assets retain their original credits and restrictions.
+- [声景与动作声 · Sound layers](web/jyx2/sound/) 使用 Sound 为本项目生成原创素材，按环境、动作、接触时机剪辑为 11 个片段。旧配乐及素材许可不变。 · Original Sound generations edited into eleven cues for ambience, movement and contact. Existing music credits still apply.
 - [建角界面 · Character creation](web/jyx2/ui/native/birth-view.mjs) 复用各画面模式已有的主角头像和图集解码流程。The selected art mode supplies its existing hero portrait through the map atlas loader.
 - [起始数值 · Starting values](web/jyx2/ui/native/origins.mjs) 独立实现。数值区间依据本项目数据来源对应的 [kys-cpp 建角流程](https://github.com/scarsty/kys-cpp/blob/fe4ad958243b495c4144695f4a9c9fa1f82eddde/src/RandomRole.cpp#L32-L80)。整组重掷与隐藏资质、内力性质的交互参考 [DOS 版选人记录](https://www.cnblogs.com/dark-f/p/18900875)。保留上一组供撤销是本版新增的便捷操作。The implementation uses the ranges in the linked data port. The DOS play record informs the hidden-trait presentation. Undo belongs to this edition. No historical random sequence or exact DOS probabilities are asserted.
 - [旧版主菜单题字 · Earlier title lettering](https://github.com/cnedwin/PortedGamesEgret/blob/5131afd642f922950ca045824128bab36058a1c8/JY/web/title-art/hero-script.png) · 旧版生成的 768 × 256 金色题字保存在项目历史中。现版使用上列「江湖俠客夢」题字，加载失败时显示文字。The earlier 768 × 256 gold lettering remains in the project history. The current title uses the new lettering above, with live text as a fallback.
@@ -25,9 +27,9 @@ This project pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. The
 
 ## 江湖侠客梦的画面与声音 · A Wuxia Dream art and audio
 
-当前 3D 演示按原项目 100 个模型键分发。95 个角色和道具键、5 个异兽键分别构建蒙皮与动画，部分角色共用造型。生成失败时，支持回退的场景仍可读取原 GLB。张三丰在探索时可见原版图像，战斗造型按项目角色映射选择。下方保留早期 GLB 处理记录。
+当前 3D 演示按原项目 100 个模型键分发。95 个角色和道具键、5 个异兽键分别构建蒙皮与动画，部分角色共用造型。生成模块失败时可调用本地轻量造型，现版不再携带历史角色 GLB。张三丰在探索时可见原版图像，战斗造型按项目角色映射选择。下方保留早期 GLB 处理记录。
 
-The current 3D build uses 100 existing model keys. Ninety-five cast and prop keys and five creature keys build skinned models and clips. Some keys share an appearance. Scenes with a fallback can still use the shipped GLBs if construction fails. Zhang Sanfeng can appear in the original exploration art. Battles follow the game's role mapping. The earlier GLB records are retained below.
+The current 3D build uses 100 existing model keys. Ninety-five cast and prop keys and five creature keys build skinned models and clips. Some keys share an appearance. A lightweight local rig handles module failure. Legacy cast GLBs are no longer shipped. Zhang Sanfeng can appear in the original exploration art. Battles follow the game's role mapping. The earlier GLB records are retained below.
 
 Wing 的十份成功执行回执均记录 `gpt-6.3-astra` 与 `ultra`。同一项目的数据、模型边界和动作时序为实现依据。Codex 负责接线、修改、补充场景与界面、测试和整理来源。表中标识用于区分工作范围。运行回执与画面验收分别记录。
 

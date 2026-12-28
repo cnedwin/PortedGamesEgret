@@ -2,10 +2,12 @@ import initSqlJs from '../third-party/sql.js/sql-wasm-browser.mjs';
 
 const wasmURL = new URL('../third-party/sql.js/sql-wasm-browser.wasm', import.meta.url);
 let sqliteReady;
+let loadWasm = url => fetch(url);
+export function setSqliteTransport(transport) { loadWasm = transport; }
 
 function loadSqlite() {
   if (!sqliteReady) {
-    sqliteReady = fetch(wasmURL).then(async response => {
+    sqliteReady = loadWasm(wasmURL).then(async response => {
       if (!response.ok) throw new Error('无法加载 SQLite 浏览器组件。');
       return initSqlJs({ wasmBinary: new Uint8Array(await response.arrayBuffer()) });
     }).catch(error => {

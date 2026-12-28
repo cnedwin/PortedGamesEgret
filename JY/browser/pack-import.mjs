@@ -1,5 +1,8 @@
 import { checkPackEntries, maxArchiveBytes, normalizedPath, packSignature, requiredPaths, selectedPath } from './pack-format.mjs';
 
+import { generation } from './hosted-generation.mjs';
+import { checkGroup, createGroupStore, parseHostedIndex, sha256 } from './group-store.mjs';
+import { downloadGroup } from './hosted-pack.mjs';
 import { completed, readStoredBlob, writePackBatch } from './pack-storage.mjs';
 
 const dbName = 'ported-games-egret:jy:original-packs';
@@ -58,7 +61,15 @@ function storeFor(db, record) {
 export async function openPackStore() {
   const db = await database();
   const record = await requestValue(db.transaction('metadata', 'readonly').objectStore('metadata').get('active'));
-  return record ? storeFor(db, record) : undefined;
+  if (record?.kind !== 'groups') return record ? storeFor(db, record) : undefined;
+  if (record.generation !== generation) return;
+  let index;
+  try { index = await parseHostedIndex(record.manifest); }
+  catch (error) {
+    console.warn('本机在线资料索引失效，将重新检查。', error);
+    return;
+  }
+  return hostedStore(db, record, index);
 }
 
 async function removeGeneration(db, id) {
@@ -207,6 +218,42 @@ export async function importGamePack(source, { onProgress, signal, validate } = 
     return store;
   } catch (error) {
     await removeGeneration(db, id).catch(() => {});
+    throw error;
+  }
+}
+
+// Hosted packs use the existing database and a distinct generation. A legacy
+// archive/folder is never silently replaced. No game save store is opened here.
+function hostedStore(db, record, index) {
+  return createGroupStore(index, async (group, options) => {
+    const { id } = record;
+    const path = group.name;
+    const row = await requestValue(db.transaction('files', 'readonly').objectStore('files').get([id, path]));
+    if (row && await checkGroup(row.bytes, group)) return new Uint8Array(row.bytes);
+    if (row) console.warn('本机在线资料校验失败，将重新下载。', path);
+    const data = await downloadGroup(group, options);
+    const tx = db.transaction('files', 'readwrite');
+    const done = completed(tx);
+    tx.objectStore('files').put({ id, path, bytes: data.buffer });
+    await done;
+    return data;
+  }, { id: record.id });
+}
+
+export async function prepareHostedStore({ index, bytes }, options) {
+  const db = await database();
+  const record = { id: crypto.randomUUID(), generation, kind: 'groups', manifest: bytes };
+  const store = hostedStore(db, record, index);
+  try {
+    await store.warm('core', options);
+    options.onProgress({ phase: 'validating' });
+    if (await sha256(await store.read('save/0.zip')) !== store.saveIdentity) throw Error('存档身份校验失败。');
+    options.signal?.throwIfAborted();
+    const expired = await activate(db, record);
+    await removeGeneration(db, expired).catch(() => {});
+    return store;
+  } catch (error) {
+    await removeGeneration(db, record.id).catch(() => {});
     throw error;
   }
 }

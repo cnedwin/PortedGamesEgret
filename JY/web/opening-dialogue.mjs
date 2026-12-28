@@ -2,27 +2,62 @@ import { displayFont } from './jyx2/ui/native/theme.mjs';
 import { readingLabels, readingDescription, panel, column, row, label,
   scrollBody, createReadingRows, placeReadingArt, finishReadingView } from './jyx2/ui/native/reading-view.mjs';
 
-// Keep the game's existing logical page boundaries. Only the visual line wrap
-// and scroll extent within a page now belong to the engine.
-export function paginateDialogue(text, lineSeparator = '\n') {
-  const lines = [];
-  let line = '';
-  let units = 0;
+// Keep the script's command count, acknowledgement and voice boundaries.
+// A legacy row is 40 units. Wrap the journal *after* choosing the page break
+// so it can still distinguish synthetic wraps from authored line breaks.
+function legacyRows(text) {
+  const lines=[];
+  let line='',units=0;
   for (const character of text) {
-    line += character;
-    units += character.codePointAt(0) > 128 ? 2 : 1;
-    if (units >= 40) {
-      lines.push(line);
-      line = '';
-      units = 0;
-    }
+    line+=character;
+    units+=character.codePointAt(0)>128?2:1;
+    if (units>=40) {lines.push(line);line='';units=0;}
   }
-  if (line || !lines.length) lines.push(line);
-  const pages = [];
-  for (let index = 0; index < lines.length; index += 4) {
-    pages.push(lines.slice(index, index + 4).join(lineSeparator));
+  if (line||!lines.length) lines.push(line);
+  return lines;
+}
+
+export function paginateDialogue(text, lineSeparator='\n') {
+  const lines=legacyRows(text), pages=[];
+  for (let i=0; i<lines.length; i+=4) {
+    const remaining=lines.length-i;
+    if (remaining>=5 && remaining<=8) {
+      // Prefer the last complete sentence on the penultimate page. Both
+      // pages must still fit, and the last should contain more than a word.
+      const tail=lines.slice(i).join('');
+      const limit=lines.slice(i,i+4).join('').length;
+      for (const boundary of [/[。！？．…]+[」』）]?/gu,/[，、；：]/gu]) {
+        const stops=Array.from(tail.matchAll(boundary));
+        for (const stop of stops.reverse()) {
+          const cut=stop.index+stop[0].length;
+          if (cut>limit || cut<limit*.4 || tail.length-cut<10) continue;
+          const last=legacyRows(tail.slice(cut));
+          if (last.length>4) break;
+          pages.push(legacyRows(tail.slice(0,cut)).join(lineSeparator),last.join(lineSeparator));
+          return pages;
+        }
+      }
+      if (remaining===5 && [...lines.at(-1)].length<=9) {
+        pages.push(lines.slice(i,i+3).join(lineSeparator),lines.slice(i+3).join(lineSeparator));
+        return pages;
+      }
+    }
+    pages.push(lines.slice(i,i+4).join(lineSeparator));
   }
   return pages;
+}
+
+// Count only visible dialogue, excluding animation, sound and script commands.
+// Read-through skips still use the original command indices.
+export function openingProgress(commands) {
+  const offsets=new Map();
+  let total=0;
+  for (const [index,{name,args}] of commands.entries()) {
+    if (name!=='Talk') continue;
+    offsets.set(index,total);
+    total+=paginateDialogue(args[0]).length;
+  }
+  return index=>offsets.has(index)?{offset:offsets.get(index),total}:undefined;
 }
 
 export function dialogueDescription(L,{portrait,heading,index,pages}) {
@@ -31,7 +66,7 @@ export function dialogueDescription(L,{portrait,heading,index,pages}) {
     const image=panel([],{name:'dialogue-art',width:portrait?size:1,height:portrait?size:1,
       visible:portrait,semantic:false});
     const title=label('dialogue-speaker',heading||L.dialogue,
-      {height:26,size:tablet?22:20,fontFamily:displayFont,bold:true,color:0xf3d7a6});
+      {height:26,size:tablet?23:21,fontFamily:displayFont,bold:true,color:0xf9d594});
     const count=label('dialogue-page',`${index+1} / ${pages}`,
       {height:22,color:0xd7d5cc,size:14,align:upright?'left':'right',width:upright?'fill':122});
     const text=scrollBody('dialogue-body');
@@ -45,7 +80,7 @@ export function dialogueDescription(L,{portrait,heading,index,pages}) {
     ],{name:'dialogue-tools',anchor:'top-right',x:9,y:5,width:199,height:52,gap:4});
     const proceed=panel([
       label('dialogue-next-caption',L.continue,{anchor:'bottom',y:2,align:'center',height:21,
-        size:15,color:0xf1d9ac,semantic:false})
+        size:15,color:0xfff2d7,semantic:false})
     ],{name:'dialogue-continue',role:'button',label:L.continue,width:76,height:54,anchor:'bottom-right'});
     const headingRow=upright?column([title,count],{height:52,gap:1}):row([title,count],{height:26,align:'center'});
     // The transcript keeps its own semantics and the engine's vertical pan
@@ -90,7 +125,7 @@ export function createOpeningDialogue({game,engine=game?.engine,scope=game?.scop
     return true;
   }
   function closePage(){current?.close();current=undefined;}
-  async function talk({text:content,head,style,voice,item,speakerName:overrideName}){
+  async function talk({text:content,head,style,voice,item,speakerName:overrideName,progress}){
     checkOpen();
     if(active)throw new Error('Another dialogue is already active');
     active=true;
@@ -100,18 +135,23 @@ export function createOpeningDialogue({game,engine=game?.engine,scope=game?.scop
       const art=item??portrait;
       const heading=!item&&head>=0?overrideName??speakerName?.(head):undefined;
       const pages=paginateDialogue(content);
-      // Preserve the original page boundaries for voices, skips and journal entries.
+      // Keep display and review in lockstep.
       // Only the visual paragraph flows to the available width without hard 20-glyph breaks.
       const flowing=paginateDialogue(content,'');
       for(let index=0;index<pages.length;index++){
         checkOpen();
         const pageText=pages[index], labels=readingLabels(language());
+        const count=progress
+          ? (language()==='en'?'Intro ':'序章 ')+(progress.offset+index+1)+'/'+progress.total
+          : (index+1)+' / '+pages.length;
         const child=owned.use(engine.createScope());
         const reading=createReadingRows({game,scope:child,body:'dialogue-body',rows:()=>[{body:flowing[index]}],language,onError,
           fontSize:18,lineHeight:23});
         let view;
         let ended=false;
-        const page={close(){if(ended)return;ended=true;reading.close();view?.close();child.dispose();}};
+        const page={
+          focusContinue(){ if (waiter && !ended) view?.focus('dialogue-continue'); },
+          close(){if(ended)return;ended=true;reading.close();view?.close();child.dispose();}};
         current=page;
         try{
           const description=dialogueDescription(labels,{portrait:Boolean(art),heading,index,pages:pages.length});
@@ -121,7 +161,7 @@ export function createOpeningDialogue({game,engine=game?.engine,scope=game?.scop
           }
           view=game.show(description,{
             bind:{
-              'dialogue-page':{text:()=>`${index+1} / ${pages.length}`+(view?.scroll('dialogue-body').maximum>5?' · '+labels.scroll:'')},
+              'dialogue-page':{text:()=>count+(view?.scroll('dialogue-body').maximum>5?(progress?' ↓':' · '+labels.scroll):'')},
               'dialogue-copy':{pointerOnly:true,tap(){
                 if(!waiter)return;
                 const body=view.scroll('dialogue-body');
@@ -176,6 +216,6 @@ export function createOpeningDialogue({game,engine=game?.engine,scope=game?.scop
       if(!closed)requestFrame();
     }
   }
-  return {talk,prepareSkin:()=>Promise.resolve(),confirm:()=>acknowledge(false),skip:()=>acknowledge(true),close,
+  return {talk,focusContinue:()=>current?.focusContinue(),prepareSkin:()=>Promise.resolve(),confirm:()=>acknowledge(false),skip:()=>acknowledge(true),close,
     get waiting(){return waiter!==undefined},get presenting(){return active}};
 }

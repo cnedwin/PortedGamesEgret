@@ -44,9 +44,16 @@ export function addBattleGround(scene, grid, { map, baseColor, tones, repeat, ac
   const material = own(createStandardMaterial3D({ color: baseColor, map, vertexColors: true, roughness: .88 }));
   if (daylight) material.shader = createCustomShader3D({ key:'jianghu-battle-daylight', glsl:groundWash + `
     vec4 customFragment(vec4 color, vec3 p, vec3 n, vec2 uv) {
-      return vec4(daybreak(color.rgb,p.xz),color.a);
+      vec2 q = p.xz;
+      float d = dot(q, vec2(.67,-.44)) + .67*sin(q.x*1.24) + .39*sin(q.y*2.29);
+      float fringe = sin(q.x*3.1+sin(q.y*4.8)) * sin(q.y*2.9-q.x*1.3);
+      float haze = smoothstep(-.24,.56,sin(d)+fringe*.29);
+      vec3 shade = mix(vec3(.53,.69,.81),vec3(1.27,1.14,.92),haze);
+      return vec4(daybreak(color.rgb,q)*shade,color.a);
     }` });
-  scene.addChild(new Mesh3D(geometry, material)).castShadow = false;
+  const floor = scene.addChild(new Mesh3D(geometry, material));
+  floor.castShadow = false;
+  floor.name = 'Duel floor';
   return indices.length / 6;
 }
 

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import '../vendor/node-register.mjs';
+import baseline from './baseline/dream-cast.json' with { type: 'json' };
+const { dreamActorKey, loadDreamActor } = await import('../web/jyx2/actors/dream-loader.mjs');
 import { test } from 'node:test';
 import { battleModelFor, battleModelGroups, battleModels } from '../web/jyx2/actors/battle-models.mjs';
 
@@ -20,14 +22,18 @@ test('the default classic roster has a distinct entry for every combat appearanc
 
 test('every registered model has a skin and all four combat clips', async () => {
   for (const [path] of battleModelGroups) {
-    const file = await readFile(new URL(path, directory));
-    assert.equal(file.toString('ascii', 0, 4), 'glTF', path);
-    const asset = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)));
-    assert(asset.skins?.some(skin => skin.joints.length > 1), path + ' has no animated skin');
-    for (const name of ['idle', 'walk', 'attack', 'hit']) {
-      const clip = asset.animations?.find(clip => clip.name === name);
-      assert(clip?.channels.length, path + ' is missing ' + name);
-      assert(clip.samplers.some(sampler => asset.accessors[sampler.input].max[0] > 0), path + ' has no motion for ' + name);
-    }
+    const key = dreamActorKey(new URL(path, directory));
+    assert.ok(baseline.models[key]);
+    const asset = await loadDreamActor(key);
+    try {
+      assert.ok(!asset.reserve);
+      let skin;
+      asset.scene.traverse(node => { if (node.skeleton) skin = node.skeleton; });
+      assert.ok(skin.bones.length > 1);
+      for (const name of ['idle', 'walk', 'attack', 'hit']) {
+        const clip = asset.animations.find(clip => clip.name === name);
+        assert.ok(clip?.tracks.length && clip.duration > 0, key + ' ' + name);
+      }
+    } finally { asset.dispose(); }
   }
 });

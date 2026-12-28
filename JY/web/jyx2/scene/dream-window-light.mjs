@@ -19,7 +19,7 @@ export function floorLight(sceneId) {
   return createCustomShader3D({
     key:'jianghu-casement-floor',
     uniforms:[x,y,reach,drift,...z,halfWidth,home ? 17.06 : 15.08,home ? 24.82 : 30,home ? 25.7 : 26,
-      home ? 1 : 0,river ? 1 : 0,-100,-100],
+      home ? 1 : 0,river ? 1 : 0,0,0],
     glsl:`
 float contact(vec2 p, vec2 center, vec2 radii) {
   vec2 d = (p - center) / radii;
@@ -59,20 +59,23 @@ vec4 customFragment(vec4 c, vec3 p, vec3 n, vec2 uv) {
   float sun = (pane * .86 + window * .18 + soft * .27) * (1. - .78*contactShade);
   // Restrict the highlight to textures with a nonzero diffuse response.
   float response = smoothstep(.012,.145,dot(c.rgb,vec3(.25,.67,.08)));
-  float treetop = sin(p.x*3.1+p.z*2.) + sin(p.x*5.64-p.z*2.19) + .7*sin(p.x*3.2+p.z*9.);
+  float breeze = .21*sin(uCustom[3].z*1.1+p.z)+.064*sin(uCustom[3].z*2.67+p.x);
+  float treetop = sin(p.x*3.1+p.z*2.+breeze) + sin(p.x*5.64-p.z*2.19-breeze) + .7*sin(p.x*3.2+p.z*9.+2.*breeze);
   float leaves = 1.-.43*smoothstep(.36,1.94,treetop);
   float weave = smoothstep(.003,.008,p.y-wall.y);
   vec3 pigment = mix(vec3(1.),clamp(c.rgb*2.38,.063,.81),weave);
-  shaded += vec3(.365,.211,.078) * sun * leaves * (.16 + .84*response) * pigment;
+  shaded += mix(vec3(.352,.182,.055),vec3(.328,.222,.097),river) * sun * leaves * (.16 + .84*response) * pigment;
   shaded += .18*weave*c.rgb;
   shaded *= 1. - .47 * contactShade;
   float firelight = contact(p.xz, vec2(wall.x+.53,limits.y+.7),vec2(2.08)) +
                     contact(p.xz, vec2(limits.z-.72,limits.y+.67),vec2(2.7));
   shaded += vec3(.105,.039,.009) * firelight;
-  // The near shadow is keyed to the same pose that the picking pass sees.
-  vec2 underfoot = uCustom[3].zw;
-  shaded *= 1. - .52*contact(p.xz,underfoot,vec2(.36,.28))
-               - .22*contact(p.xz,underfoot+vec2(.17,.026),vec2(.69,.43));
+  // Let daylight spill past the worn threshold. Actor contacts are
+  // drawn separately across the floor, carpets and the exterior path.
+  if (home < .5) {
+    float threshold = contact(p.xz, vec2(22.,25.89),vec2(1.49,3.64));
+    shaded += mix(vec3(.032,.045,.054),vec3(.056,.104,.142),river)*threshold*response;
+  }
   return vec4(mix(c.rgb,shaded,smoothstep(-.32,.12,edge)),c.a);
 }`
   });
