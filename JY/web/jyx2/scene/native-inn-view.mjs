@@ -504,6 +504,7 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
     exitEffect?.update(elapsedMs, camera);
     wind?.update(elapsedMs);
     residence?.update(elapsedMs, quiet.matches);
+    furnishings?.update(elapsedMs, quiet.matches);
   }
 
   async function prepareFirstFrame(frame) {

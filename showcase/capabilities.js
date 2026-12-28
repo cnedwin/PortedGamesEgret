@@ -2718,7 +2718,7 @@ export const MATRIX = {
     },
     {
      "game": "JY",
-     "file": "JY/web/jyx2/scene/native-battle-outdoor.mjs"
+     "file": "JY/web/jyx2/scene/battle-props.mjs"
     },
     {
      "game": "NineProvinces",

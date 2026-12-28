@@ -68,3 +68,23 @@ test('native health bars stay centred on a diagonal and clear moving neighbours'
       assert.ok(Math.abs(a.y-b.y)>=8);
   }
 });
+
+test('snow retains dark movement and cast outlines over bright terrain without another overlay pass',()=>{
+  const root={x:100,y:100,scaleX:1,scaleY:1};
+  const render=(snow,type)=>{
+    calls.length=0;
+    const grid=createProjectedGrid(graphics,{width:640,height:360,root,groundSeals:true,snow,project:(x,y)=>[(x-y)*18,(x+y)*9]});
+    const state={result:null,canAct:true,selection:{type,cells:[{x:1,y:1}]}};
+    assert(grid.draw(state));assert(!grid.draw(state));
+    return calls.slice();
+  };
+  for(const type of ['move','magic']){
+    const base=render(false,type),ice=render(true,type);
+    assert.deepEqual(ice.map(c=>c[0]),base.map(c=>c[0]));
+    const line=ice.find(c=>c[0]==='lineStyle'&&c[1]>0);
+    assert(line[1]>1 && line[3]>.8);
+    const red=line[2]>>16,green=(line[2]>>8)&255,blue=line[2]&255;
+    assert((.2126*red+.7152*green+.0722*blue)<110);
+    assert.equal(green>red,type==='move');
+  }
+});

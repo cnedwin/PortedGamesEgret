@@ -117,6 +117,28 @@ export function createTravelRules({ scene, scenes, isWorld, game, config, catalo
     const goals = approach ? facingOffsets.map(([dx, dy]) => ({ x: target.x - dx, y: target.y - dy })) : [target];
     return { path: findTilePath(from, goals, canWalk), target: approach ? target : undefined, entrance };
   }
+  // Resolve only on an explicit request. Use the same discovery radius as
+  // the 3D nameplates and the same routes as a tap, including the final turn.
+  function nearby(from) {
+    const results = [];
+    if (!isWorld) return results;
+    for (const place of scenes) {
+      if (!canEnter(place) || !place.name) continue;
+      let best;
+      for (const [x,y] of place.worldEntrances) {
+        if ((!x && !y) || !fits(scene,x,y) || Math.hypot(x-from.x,y-from.y) >= 20) continue;
+        const target = { x,y };
+        const route = plan(from,target);
+        const steps = route.path?.length;
+        if (steps === undefined || route.entrance !== place || (best && steps >= best.steps)) continue;
+        // afterStep enters an open gate on contact, even during a route.
+        if (route.path.some(step => entranceAt(step.x,step.y))) continue;
+        best = { name:place.name, target, steps };
+      }
+      if (best) results.push(best);
+    }
+    return results.sort((a,b) => a.steps-b.steps);
+  }
   function enter(entrance, x, y, facing) {
     game.mainX = x;
     game.mainY = y;
@@ -146,5 +168,5 @@ export function createTravelRules({ scene, scenes, isWorld, game, config, catalo
     const id = eventAt(x, y)?.event3;
     if (config.useScript && id > 0 && catalog.eventIds.has(id)) return { id, slot: scene.layers.eventIndex[indexOf(x, y)] };
   }
-  return { indexOf, canWalk, canEnter, entranceAt, face, eventAt, elevationAt, sailingAt, plan, enter, portal, step, turn, triggerAt };
+  return { indexOf, canWalk, canEnter, entranceAt, face, eventAt, elevationAt, sailingAt, plan, nearby, enter, portal, step, turn, triggerAt };
 }

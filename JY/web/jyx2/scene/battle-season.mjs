@@ -1,3 +1,8 @@
+import { createCustomShader3D } from '@egret/engine/world3d';
+import { battleAir } from './battle-air.mjs';
+import { fitBattleLandmark } from './battle-landmarks.mjs';
+import { frostPines, bloomSprays } from './battle-bowers.mjs';
+import { insertGroundTufts } from './battle-surfaces.mjs';
 import { createDetailBatch } from './dream-craft.mjs';
 import { battleCellSeed } from './native-battle-terrain.mjs';
 
@@ -23,30 +28,38 @@ export function seasonFor(id) {
   return { sun, sky, leaf, density };
 }
 
-// A single low-relief mesh. Keep the walkable surface unobstructed. Clothing,
-// the tactical overlay and the original collider grid remain authoritative.
+// Ground detail, shadow-casting scenery and airborne accents have different
+// passes. Batch each once, before the renderer prepares its opening programs.
 export function dressBattlefield(scene, spec, own) {
   const {width:w,height:h,layers,battlefieldId:id} = spec;
   const {leaf,density} = seasonFor(id);
-  const batch=createDetailBatch();
+  const batch=createDetailBatch(), architecture=createDetailBatch(), lights=[];
+  const blossoms=bloomSprays(scene,own);
+  fitBattleLandmark(spec,architecture,batch,lights,blossoms);
+  blossoms.finish();
+  insertGroundTufts(batch,spec);
   const yard=id===2, shrub=id===1 || yard || id===11 || id===24;
-  for(let z=1;z<h-1;z++) for(let x=1;x<w-1;x++) {
+  const scatter=![0,12,13,14,19,20,23,25].includes(id);
+  if(scatter) for(let z=1;z<h-1;z++) for(let x=1;x<w-1;x++) {
     const cell=x+z*w;
     if(layers.earth[cell]<=0) continue;
     let seed=battleCellSeed(x,z);
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const prop=layers.building[cell]/2;
+    // Skip solid off-board masks, indoor rooms and water. Keep blossom
+    // scatter on the playable side of the orchard, not beneath its hedges.
+    if(prop && (id===11 || id===24 || prop===1143 || prop===1144)) continue;
     const near=prop>0 || [1,-1,w,-w].some(i=>layers.building[cell+i]>0);
-    const s=shrub && near ? 1 : .18;
+    const s=shrub && near ? 1 : id===11 ? .066 : .18;
     if(random()<s*density/5) {
       const count=near?4:2;
       for(let i=0;i<count;i++) {
         const px=x+random()-.5, pz=z+random()-.5;
         const length=.04+random()*.092, angle=random()*Math.PI*2;
         const a=Math.cos(angle)*length,b=Math.sin(angle)*length;
-        const tint=random()<.45 ? leaf : (id===0 ? 0xacc9dc : 0x977343);
+        const tint=random()<.45 ? leaf : (id===11 ? 0xffedef : 0x977343);
         batch.face(tint, [px-a,.011,pz-b],[px+.32*b,.008,pz-.32*a],
-          [px+a,.024,pz+b],[px-.4*b,.012,pz+.4*a],0x826953);
+          [px+a,.024,pz+b],[px-.4*b,.012,pz+.4*a],id===11?0xd57583:0x826953);
       }
     }
     if(near && shrub && random()<.6) for(let i=0;i<7;i++) {
@@ -60,8 +73,47 @@ export function dressBattlefield(scene, spec, own) {
       if((x+z)%8===0) batch.lantern(x,1.69,z);
     }
   }
-  if(batch.empty) return;
-  const detail=batch.finish('Scattered leaves, thatch and gate lanterns');
-  own(detail.geometry); own(detail.material);
-  scene.addChild(detail);
+  const add=(group,name,castShadow)=>{
+    if(group.empty)return;
+    const detail=group.finish(name);
+    detail.castShadow=castShadow;
+    if(!castShadow && id===14) {
+      detail.material.shader=createCustomShader3D({key:'jy-wudang-inlay',glsl:`
+        vec4 customFragment(vec4 c,vec3 p,vec3 n,vec2 uv) {
+          float grain=sin(62.*p.z+3.1*sin(2.1*p.x+p.z))+sin(33.*p.x+54.*p.z);
+          float wear=smoothstep(.62,1.7,grain+.4*sin(p.x*3.2));
+          float strip=smoothstep(.39,.5,abs(fract(p.z*2.)-.5));
+          vec3 old=mix(c.rgb,vec3(.063,.048,.039),wear*.38+strip*.28);
+          return vec4(old*(.86+.11*grain+.09*sin(dot(p.xz,vec2(4.2,-2.62)))),c.a);
+        }`});
+      detail.material.touch();
+    } else if(castShadow && (id===16||id===17||id===18)) {
+      detail.material.shader=createCustomShader3D({key:'jy-cavern-rim',glsl:`
+        vec4 customFragment(vec4 c,vec3 p,vec3 n,vec2 uv) {
+          float grain=.81+.091*sin(27.*p.y+1.09*sin(11.*p.z)+1.65*sin(9.*p.x));
+          grain+=.073*sin(47.*p.x+53.*p.y+39.*p.z);
+          float mist=smoothstep(.15,2.86,-p.y);
+          vec3 wall=c.rgb*grain;
+          return vec4(mix(wall,vec3(.00605,.0137,.02122),mist),c.a);
+        }`});
+      detail.material.touch();
+    } else if(!castShadow && (id===8||id===9)) {
+      detail.material.shader=createCustomShader3D({key:'jy-old-paving',glsl:`
+        vec4 customFragment(vec4 c,vec3 p,vec3 n,vec2 uv) {
+          float fissure=abs(sin(10.61*p.x+3.91*p.z+sin(15.5*p.z)));
+          float seam=1.-smoothstep(.01,.11,fissure);
+          float sheen=sin(48.*p.z+4.6*sin(4.6*p.x)+.9*cos(28.4*p.x));
+          return vec4(c.rgb*(.97+.15*sheen+.29*fissure-.27*seam),c.a);
+        }`});
+      detail.material.touch();
+    }
+    own(detail.geometry); own(detail.material);
+    scene.addChild(detail);
+  };
+  add(batch,'Scattered leaves, thatch and inlay',false);
+  add(architecture,'Battle landmark '+id,true);
+  const frost=id===0?frostPines(scene):undefined;
+  const drift=battleAir(scene,spec,own,lights);
+  const motion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  return { tick(seconds){frost?.();drift?.(seconds,motion?.matches??false);} };
 }

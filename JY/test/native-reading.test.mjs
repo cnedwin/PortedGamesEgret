@@ -12,7 +12,11 @@ function scope(){const c=new AbortController(),rows=[];return {signal:c.signal,u
 function lab(){
   let latest,blocks=[],width=400;const callbacks=[];
   const game={scope:scope(),engine:{createScope:scope},invalidate(){},
-    browser:{async createParagraphLabel(offer){const job=defer();callbacks.push({offer,job});return {ready:job.promise,bounds:{height:50},display:{text:offer.text}}}},
+    browser:{async createParagraphLabel(offer){
+      const job=defer(),label={ready:job.promise,bounds:{height:50},display:{text:offer.text},
+        set({text}){this.display.text=text;}};
+      callbacks.push({offer,job,label});return label;
+    }},
     show(description,options){
       const positions=new Map();let disposed=false;
       const view={description,options,focus(){return true},refresh(){},show(){},hide(){},activate(){},deactivate(){},cover(){},reveal(){},
@@ -156,4 +160,111 @@ test('intro page numbers skip animations, and a complete sentence stays with its
   assert.deepEqual(count(0),{offset:0,total:3});
   assert.equal(count(1),undefined);
   assert.deepEqual(count(2),{offset:2,total:3});
+});
+
+test('the native paragraph and journal keep legacy dot runs together and move short tails to a clause',async()=>{
+  for(const body of ['dialogue-body','journal-body']){
+    for(const [left,right,split] of [
+      ['江'.repeat(18)+'，','風吹過樹林了呀．．．．．．'+'水'.repeat(25),31],
+      ['風'.repeat(25)+'，','行到水窮處再歸來吧．',31],
+      ['林'.repeat(18)+'，','再往前走就是山路了。',19],
+    ]){
+      const h=lab(),view=h.game.show({},{}),source=left+right;
+      const rows=createReadingRows({game:h.game,scope:h.game.scope,body,rows:()=>[{body:source}]});
+      const job=rows.render(view);
+      const jobInfo=h.callbacks[0];
+      jobInfo.label.metrics={width:310,lines:[
+        {start:0,end:split,width:split*10},{start:split,end:source.length,width:(source.length-split)*10}
+      ]};
+      jobInfo.job.resolve();await job;
+      assert.equal(h.blocks[0].text,split===left.length?source:left+'\n'+right);
+      assert.equal(view.children[0].children.at(-1).label,source);
+      rows.close();
+    }
+  }
+});
+
+test('English sentences and words cross the legacy grid intact without changing the number of pages',()=>{
+  const first='Follow the path through the old pine forest and look for the lantern. ';
+  for(const source of [first+'The lantern swings softly in the evening breeze. '.repeat(3),
+    'Carefully cross the stream and follow the road '.repeat(10)]){
+    const parts=paginateDialogue(source,'');
+    assert.equal(parts.join(''),source);
+    assert.equal(parts.length,Math.ceil(source.length/160));
+    assert.ok(parts.every(part=>part.length<=160));
+    assert.deepEqual(paginateDialogue(source).map(reflowJournalText),parts);
+    for(const part of parts.slice(0,-1))assert.match(part,/ $/);
+    if(source.startsWith(first))assert.equal(parts[0],first+'The lantern swings softly in the evening breeze. ');
+  }
+});
+
+test('a narrow paragraph reflows once without pinning later breaks from the old width',async()=>{
+  const h=lab(),view=h.game.show({},{}),left='甲'.repeat(18)+'，';
+  const right='乙'.repeat(7)+'．．．．．．'+'丙'.repeat(15)+'！'+'丁'.repeat(9);
+  const rows=createReadingRows({game:h.game,scope:h.game.scope,body:'dialogue-body',rows:()=>[{body:left+right}]});
+  const rendered=rows.render(view);
+  const {label,job}=h.callbacks[0],revision=defer();
+  label.metrics={width:416,lines:[
+    {start:0,end:26,width:416},{start:26,end:52,width:416},{start:52,end:57,width:80}
+  ]};
+  label.set=({text})=>{label.display.text=text;label.ready=revision.promise};
+  job.resolve();await turn();
+  assert.equal(h.blocks.length,0);
+  revision.resolve();await rendered;
+  assert.equal(h.blocks[0].text,left+'\n'+right);
+  rows.close();
+});
+
+test('remeasure after a dot-run repair before balancing a stranded stop or a partial last sentence',async()=>{
+  for(const [width,first,second,last] of [
+    [32,'客倌，看你一身打扮，不像是本地人，大老遠趕來，','想必旅途一定勞累了．要不要在這住上一宿，','讓你的體力，元氣恢復恢復．'],
+    [31,'甲'.repeat(18)+'，','乙'.repeat(7)+'．．．．．．'+'丙'.repeat(15)+'！','怎麼突然就睡著了．'],
+  ]){
+    const h=lab(),view=h.game.show({},{}),source=first+second+last;
+    const rows=createReadingRows({game:h.game,scope:h.game.scope,body:'dialogue-body',rows:()=>[{body:source}]});
+    const rendered=rows.render(view);
+    const {label,job}=h.callbacks[0];
+    const measure=text=>{
+      let start=0;
+      const lines=[];
+      for(const part of text.split('\n')){
+        const end=start+part.length;
+        while(start<end){
+          const to=Math.min(end,start+width);
+          lines.push({start,end:to,width:to-start});
+          start=to;
+        }
+        start++;
+      }
+      return {width,lines};
+    };
+    label.metrics=measure(source);
+    label.set=({text})=>{label.display.text=text;label.metrics=measure(text)};
+    job.resolve();await rendered;
+    assert.equal(h.blocks[0].text,[first,second,last].join('\n'));
+    assert.equal(label.metrics.lines.length,3);
+    assert.equal(view.children[0].children.at(-1).label,source);
+    rows.close();
+  }
+});
+
+test('Continue and keyboard confirmation reveal remaining lines before reporting progress',async()=>{
+  const h=lab(),ack=[];
+  const dialogue=createOpeningDialogue({game:h.game,onAcknowledge:({skip})=>ack.push(skip)});
+  const result=dialogue.talk({text:'測試山路',head:-1,style:3});
+  await turn();h.callbacks[0].job.resolve();await turn();
+  const body={offset:0,maximum:96,page(n){this.offset+=n*48;}};
+  h.latest.scroll=()=>body;
+  const bind=h.latest.options.bind;
+  bind['dialogue-continue'].tap();
+  assert.equal(body.offset,48);
+  assert.match(bind['dialogue-page'].text(),/↓/);
+  assert.equal(dialogue.confirm(),false);
+  assert.equal(body.offset,96);
+  assert.doesNotMatch(bind['dialogue-page'].text(),/↓/);
+  assert.equal(dialogue.waiting,true);
+  assert.deepEqual(ack,[]);
+  assert.equal(dialogue.confirm(),true);
+  assert.equal(await result,true);
+  assert.deepEqual(ack,[false]);dialogue.close();
 });

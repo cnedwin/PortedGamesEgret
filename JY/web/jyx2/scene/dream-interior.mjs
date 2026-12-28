@@ -1,3 +1,4 @@
+import { createCustomShader3D } from '@egret/engine/world3d';
 import { createDetailBatch, releaseBatch, wallFrame } from './dream-craft.mjs';
 import { innTables } from './dream-inn-seats.mjs';
 
@@ -126,10 +127,12 @@ function wine(b,x,y,z,scale=1) {
   b.face(umber,point(-.018,.128,.22),point(.018,.128,.22),point(.018,.211,.219),point(-.018,.211,.219));
 }
 
-function wineSign(b,x,z) {
+const wineRail = [25.10,2.163,15.65];
+function wineSign(b) {
+  const [x,top,z] = wineRail;
   const wall=wallFrame(b,x,0,z);
-  wall.beam(0,2.152,0,1.162,.075,.072,oak);
-  wall.panel(0,.933,.01,.96,1.23,0x8d2419,0xda502c);
+  wall.beam(0,top-.011,0,1.162,.075,.072,oak);
+  wall.panel(0,top-1.23,.01,.96,1.23,0x8d2419,0xda502c);
   for(const s of [-1,1]) {
     wall.panel(s*.422,1.009,.017,.021,1.093,gold);
     wall.panel(0,1.527+s*.53,.017,.858,.023,gold);
@@ -182,13 +185,29 @@ function counter(b) {
   for (let i=0;i<8;i++) b.board(24.91+i*.086,1.032,18.186,.018,0,.284-(i%3)*.043,ink);
   for(const [u,v,s] of [[26.32,17.96,1.05],[26.9,18.14,1.27],[27.53,18.109,.95],[26.08,18.30,.72]])
     wine(b,u,.993,v,s);
-  wineSign(b,25.10,15.65);
+  wineSign(b);
   // A lacquered tray of red-capped jars within the keeper's reach.
   b.board(26.62,.714,16.01,3.71,.108,.733,oak,umber);
   b.board(26.62,.051,16.01,3.601,.669,.658,oak,umber);
   for(const x of [24.87,25.774,26.68,27.58,28.36])
     b.board(x,.052,16.367,.063,.658,.061,copper,umber);
   for(let i=0;i<6;i++) wine(b,25.13+.589*i,.822,16.01,.961+(i%2)*.34);
+}
+
+// The painted strokes, edging and cloth share one shear about the rail.
+// Keep the pole and the jars in the same draw, outside the cloth's depth
+// interval. Swing out from the brickwork, stopping short of the jars.
+function wineDraft() {
+  return createCustomShader3D({key:'river-wine-sign', uniforms:wineRail,
+    glslVertex:`vec3 customVertex(vec3 p, vec3 local, vec3 n, vec2 uv, vec4 color) {
+      vec3 offset = local - uCustom[0].xyz;
+      if (offset.z < .009 || offset.z > .025 || abs(offset.x) > .481 || offset.y >= 0.) return p;
+      float drop = -offset.y;
+      vec2 tilt = vec2(uCustom[0].w,uCustom[1].x);
+      p.xz += drop*tilt;
+      p.y += .5*drop*dot(tilt,tilt);
+      return p;
+    }`});
 }
 
 export function createInterior(scene, sceneId, environment) {
@@ -208,6 +227,14 @@ export function createInterior(scene, sceneId, environment) {
   }
   const replaced = [];
   const mesh = b.finish(sceneId === 70 ? 'Brush and ink' : river ? 'River wine shop' : 'Steamed supper');
+  const draft = river ? wineDraft() : undefined;
+  if (draft) mesh.material.shader = draft;
+  function update(ms,still) {
+    if (!draft) return;
+    const t = still ? 0 : ms*.001;
+    draft.uniforms[3] = .061*Math.sin(t*1.47)+.022*Math.sin(t*2.81);
+    draft.uniforms[4] = .015*(1-Math.cos(t*1.17));
+  }
   function dispose() {
     for (const node of replaced) node.visible = true;
     replaced.length = 0;
@@ -227,5 +254,5 @@ export function createInterior(scene, sceneId, environment) {
     dispose();
     throw error;
   }
-  return { dispose };
+  return { dispose, update };
 }

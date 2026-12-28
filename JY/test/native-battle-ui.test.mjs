@@ -394,3 +394,260 @@ test('a change of turn, preview or destination count updates native button empha
   assert.equal(ui.emit('KeyW'),false);
   assert.deepEqual(commands,['Enter','KeyW']);
 });
+
+test('landscape Cancel sits beside More and leaves the cells directly above Confirm tappable',()=>{
+  const description=buildBattleHud(words,{compact:true});
+  for(const [width,height] of [[640,360],[780,360],[873,325],[932,320]]){
+    const area={x:0,y:0,width,height};
+    const plan=planView(description,{orientation:'landscape',form:'phone',screen:area,safe:area});
+    const cancel=safely(plan,'cancel-preview',44),more=safely(plan,'more',44),confirm=safely(plan,'Enter',44);
+    assert.equal(cancel.y,more.y);
+    assert.ok(cancel.x>more.x+more.width&&cancel.x+cancel.width<width/2);
+    assert.ok(confirm.x>width/2);
+  }
+});
+
+test('portrait previews preserve coordinates, enemy count and stock, and a re-tap never discards an aim',async t=>{
+  const {createBattleControls}=await import('../web/jyx2/ui/native/battle-ui.mjs');
+  const live=state({selection:{type:'move'}}),commands=[];
+  let bind,locale='zh',preview={type:'move',path:[{x:30,y:20}],stamina:2};
+  const game={orientation:'portrait',screen:{width:320},show(_desc,options){
+    bind=options.bind;return {variant:'portrait',refresh(){},close(){}};
+  }};
+  const status=()=>locale==='zh'?'第 123 回合 · 剩餘敵人 12/15':'Round 123 · Remaining enemies 12/15';
+  const ui=createBattleControls(game,{getState:()=>live,getPreview:()=>preview,language:()=>locale,
+    getContext:()=>({status:status()}),getModel:()=>({listActions:()=>['magic','move','dart']}),press:key=>commands.push(key)});
+  t.after(()=>ui.dispose());
+  assert.match(bind['target-name'].text(),/30, 20$/);
+  assert.match(bind['encounter-status'].text(),/123.*12\/15$/);
+  assert.equal(bind['encounter-status'].label(),status());
+  bind.KeyM.tap();
+  assert.deepEqual(commands,[]);
+  bind.KeyI.tap();
+  assert.deepEqual(commands,['KeyI']);
+  live.selection.type='magic';
+  preview={type:'magic',targets:[],stamina:3};
+  ui.update();
+  bind.KeyI.tap();
+  bind['compact-skill'].tap();
+  assert.deepEqual(commands,['KeyI']);
+  bind.Enter.tap();
+  assert.deepEqual(commands,['KeyI','Enter']);
+  live.selection.type='dart';
+  preview={type:'dart',targets:[{...target,hp:990,maxHp:999}],stock:1234,stamina:3};
+  for(locale of ['en','zh']){
+    ui.update();
+    assert.match(bind['encounter-status'].text(),/123.*12\/15$/);
+    const text=['target-vitals','target-vitals-secondary'].map(name=>bind[name].text()).join(' ');
+    assert.match(text,/990\/999.*−3.*1234/);
+    assert.doesNotMatch(text,/…/);
+  }
+});
+
+test('a spending warning follows empty attacks, full health and poison-free allies without blocking legal commands',async t=>{
+  const {createBattleControls}=await import('../web/jyx2/ui/native/battle-ui.mjs');
+  const live=state({selection:{type:'magic'}});
+  let bind,preview={type:'magic',targets:[],stamina:3};
+  const game={orientation:'portrait',screen:{width:320},show(_desc,options){
+    bind=options.bind;return {variant:'portrait',refresh(){},close(){}};
+  }};
+  const ui=createBattleControls(game,{getState:()=>live,getPreview:()=>preview,language:'en',press(){}});
+  t.after(()=>ui.dispose());
+  const guide=()=>['encounter-hint','encounter-hint-end'].map(k=>bind[k].text()).join(' ').trim();
+  for(const [type,targets,warning] of [
+    ['magic',[],'No target.'],['dart',[],'No target.'],
+    ['medicine',[{...actor,hp:9}],'Full HP.'],['detox',[{...actor,poison:0}],'No poison.']
+  ]){
+    live.selection.type=type;
+    preview={type,targets,stamina:3};
+    ui.update();
+    assert.equal(bind['commit-warning'].visible(),true);
+    assert.equal(guide(),warning+' Costs still apply.');
+    assert.match(bind['Enter-caption'].text(),/\?$/);
+    assert.equal(bind.Enter.disabled(),false);
+    assert.equal(bind.Enter.visible(),true);
+  }
+  preview.targets[0].poison=8;
+  ui.update();
+  assert.equal(bind['commit-warning'].visible(),false);
+  assert.equal(bind['Enter-caption'].text(),'Cleanse');
+  assert.match(bind['target-vitals'].label(),/Poison 8/);
+});
+
+test('the complete save note fits above Continue on a short result sheet without scrolling',()=>{
+  for(const [locale,summary,detail] of [
+    ['en','XP +0','Continue to return to 小蝦米居; this defeat will be recorded and saved automatically.'],
+    ['zh','經驗 +0','繼續後回到小蝦米居，記錄本場戰敗並自動存檔。']
+  ]){
+    const W=battleWords(locale);
+    const desc=buildBattleResult(W,normalizeResultCopy({won:false,summary,detail},W));
+    for(const [width,height] of [[360,780],[320,568],[780,360],[932,320]]){
+      const area={x:0,y:0,width,height};
+      const plan=planView(desc,{orientation:width>height?'landscape':'portrait',form:'phone',screen:area,safe:area});
+      const scroll=safely(plan,'result-scroll',44);
+      const content=plan.parts.filter(part=>part.parent===plan.names.get('result-scroll'));
+      const last=content.at(-1).rect;
+      assert.ok(last.y+last.height<=scroll.y+scroll.height-6+1e-6,JSON.stringify({width,height,last,scroll}));
+      noOverlap([scroll,safely(plan,'continue')]);
+    }
+  }
+});
+
+test('the native camera row keeps its page open, observes limits and honours reduced motion and 2D battles',async t=>{
+  const {createBattleControls}=await import('../web/jyx2/ui/native/battle-ui.mjs');
+  const input={cameraZoom:1,cinematic:true};
+  const commands=[];
+  let bind;
+  const game={screen:{width:640},show(_view,options){bind=options.bind;return {refresh(){},close(){}}}};
+  const live=state({selection:{type:'move'}});
+  const ui=createBattleControls(game,{getState:()=>live,language:'en',getContext:()=>input,
+    press:code=>commands.push(code)});
+  t.after(()=>ui.dispose());
+  assert.equal(bind['camera-rail'].visible(),false);
+  bind.more.tap();
+  assert.equal(bind['camera-rail'].visible(),true);
+  assert.equal(bind.KeyC.label(),'Disable cinematic camera');
+  bind.Equal.tap();
+  assert.equal(bind['camera-rail'].visible(),true);
+  input.cameraZoom=1.6;
+  ui.update();
+  assert.equal(bind['zoom-readout'].text(),'160%');
+  assert.equal(bind.Equal.disabled(),true);
+  bind.Equal.tap();bind.Minus.tap();bind.KeyC.tap();
+  input.cameraZoom=.6;input.cinematic=false;
+  ui.update();
+  assert.equal(bind.KeyC.label(),'Enable cinematic camera');
+  assert.equal(bind.Minus.disabled(),true);
+  bind.Minus.tap();
+  input.reducedMotion=true;
+  ui.update();
+  assert.equal(bind.KeyC.disabled(),true);
+  bind.KeyC.tap();
+  input.cameraZoom=undefined;
+  ui.update();
+  assert.equal(bind['camera-rail'].visible(),false);
+  for(const code of ['Minus','Equal','KeyC'])assert.equal(ui.emit(code),false);
+  assert.deepEqual(commands,['Equal','Minus','KeyC']);
+  assert.equal(live.selection.type,'move');
+});
+
+test('camera touch targets share a second page without overlapping the commands or the current actor',()=>{
+  for(const [width,height,compact] of [[932,320,true],[640,360,true],[320,568,true],[393,852,true],
+    [960,720,false],[492,900,false],[1320,490,false]]){
+    const safe={x:5,y:9,width,height};
+    const desc=buildBattleHud(words,{compact});
+    const plan=planView(desc,{safe,screen:safe,orientation:width>height?'landscape':'portrait',form:'phone'});
+    noOverlap([
+      ...['actor-card','encounter-meta','extra-rail','command-rail','settings-rail','skill-strip']
+        .map(name=>safely(plan,name,1)),
+      ...['Minus','Equal','KeyC'].map(name=>safely(plan,name,compact?56:74))
+    ]);
+  }
+});
+
+test('the upcoming cast follows the actual remaining round, including duplicate names and in-place changes',async t=>{
+  const {createBattleControls}=await import('../web/jyx2/ui/native/battle-ui.mjs');
+  const other={...target,name:'劍客'},second={...other},friend={...actor,name:'同伴'};
+  const live=state({turnOrder:[actor,other,friend,second,{...actor,dead:true,name:'不顯示'}]});
+  let bind;
+  const game={orientation:'portrait',screen:{width:360},show(_desc,options){
+    bind=options.bind;return {variant:'portrait',refresh(){},close(){}};
+  }};
+  const ui=createBattleControls(game,{getState:()=>live,press(){}});
+  t.after(()=>ui.dispose());
+  assert.equal(bind['turn-order'].label(),'接續  敵方 劍客 › 我方 同伴 › 敵方 劍客');
+  assert.match(bind['turn-order'].text(),/^接續  敵·劍客/);
+  other.dead=true;
+  ui.update();
+  assert.equal(bind['turn-order'].label(),'接續  我方 同伴 › 敵方 劍客');
+  live.turnOrder.splice(1);
+  ui.update();
+  assert.equal(bind['turn-order'].text(),'');
+  assert.equal(bind['turn-order'].label(),'');
+});
+
+test('a late turn portrait cannot overwrite the new actor or release a texture borrowed from the map',async t=>{
+  const {createBattleControls}=await import('../web/jyx2/ui/native/battle-ui.mjs');
+  const {Sprite,Bitmap,createEngine,createTexture,createImageData2D,createAssetType,createAssetRef,isTexture}=await import('@egret/engine');
+  const engine=await createEngine({host:{surface:{width:640,height:360},close(){},
+    setTimeout(fn,ms){const handle=setTimeout(fn,ms);return ()=>clearTimeout(handle)}
+  }}),scope=engine.createScope();
+  let released=0;
+  const type=createAssetType('battle-ui-test',isTexture);
+  engine.assets.register(type,{load:async()=>createTexture(createImageData2D({width:3,height:1,pixels:new Uint8Array(12)})),
+    dispose(texture){released++;texture.dispose()}});
+  const lease=scope.use(await engine.assets.acquire(createAssetRef(type,'avatar')));
+  const delayed=Promise.withResolvers(),seen=[];
+  const nodes=new Map(),root=new Sprite();
+  const node=name=>{
+    if(!nodes.has(name))nodes.set(name,root.addChild(new Sprite()));
+    return nodes.get(name);
+  };
+  const game={orientation:'landscape',screen:{width:640},show(){
+    return {get:node,rect:()=>({width:54,height:54}),refresh(){},close(){root.dispose()}};
+  }};
+  const live=state({turn:{...actor,headId:11}});
+  const ui=createBattleControls(game,{getState:()=>live,loadPortrait:id=>{
+    seen.push(id);return id===11?delayed.promise:Promise.resolve(lease);
+  },press(){}});
+  t.after(async()=>{await ui.dispose();scope.dispose();await engine.dispose()});
+  await Promise.resolve();
+  live.turn={...target,headId:12};
+  ui.update();
+  await new Promise(resolve=>setImmediate(resolve));
+  const portrait=node('actor-portrait'),picture=portrait.getChildAt(0);
+  assert.ok(picture instanceof Bitmap);
+  assert.equal(picture.touchEnabled,false);
+  assert.equal(picture.scaleX,picture.scaleY);
+  delayed.resolve(lease);
+  live.turn.hp--;
+  ui.update();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(seen,[11,12]);
+  assert.equal(portrait.numChildren,1);
+  assert.equal(portrait.getChildAt(0),picture);
+  live.turn.headId=undefined;
+  ui.update();
+  assert.equal(portrait.numChildren,0);
+  assert.equal(released,0);
+});
+
+test('Fold7 narrow browser chrome clears the status card above both control pages',()=>{
+  for(const [width,height] of [[873,269],[740,266],[780,294]]){
+    const area={x:0,y:0,width,height};
+    const plan=planView(buildBattleHud(words,{compact:true,short:true}),{orientation:'landscape',form:'phone',screen:area,safe:area});
+    for(const controls of [['KeyW','KeyA','KeyS','KeyD'],['KeyT','KeyV','KeyL','KeyR','Escape','KeyC','Equal','Minus']]){
+      noOverlap([...['actor-card','encounter-meta'].map(k=>safely(plan,k,1)),
+        ...[...controls,'more','Tab','KeyM','KeyI','KeyB','Enter','KeyQ','KeyF'].map(k=>safely(plan,k,44))]);
+    }
+  }
+});
+
+test('the Play safe rectangle is converted to UI units again after every resize',async t=>{
+  const {createBattleControls}=await import('../web/jyx2/ui/native/battle-ui.mjs');
+  const live=state(),sizes=[];
+  let closed=0;
+  const game={orientation:'landscape',safe:{x:0,y:0,width:1168,height:360},uiScale:360/269,
+    show(view){
+      const area={x:0,y:0,width:game.safe.width/game.uiScale,height:game.safe.height/game.uiScale};
+      const plan=planView(view,{orientation:'landscape',form:'phone',screen:area,safe:area});
+      const top=safely(plan,'actor-card',1),up=safely(plan,'KeyW',44),zoom=safely(plan,'Equal',44);
+      noOverlap([top,up]);noOverlap([top,zoom]);
+      sizes.push(up.height);
+      return {refresh(){},close(){closed++}};
+    }};
+  const controls=createBattleControls(game,{layout:'compact',getState:()=>live,press(){}});
+  t.after(()=>controls.dispose());
+  game.uiScale=1;controls.update();
+  game.uiScale=360/269;controls.update();controls.update();
+  assert.deepEqual(sizes,[46,56,46]);
+  assert.equal(closed,2);
+});
+
+test('the Chinese action button identifies one short target without obscuring a multi-target or empty warning',()=>{
+  const view=targets=>projectBattleUi({state:state({selection:{type:'magic'}}),
+    preview:{type:'magic',name:'野球拳',targets,stamina:3}},battleWords('zh')).commands.Enter.text;
+  assert.equal(view([{...target,name:'林平之'}]),'擊林平之');
+  assert.equal(view([target,target]),'出招');
+  assert.equal(view([]),'出招？');
+});

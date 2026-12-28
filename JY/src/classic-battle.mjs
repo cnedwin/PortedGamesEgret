@@ -98,7 +98,7 @@ export function createClassicBattle(battle, { rng = Math.random, tileWidth = 18,
     texts: [], blood: [], impacts: [],
     get attackMotion() {
       if (animation?.actor.action === 'attack') return {
-        key: animation.actor.key, progress: Math.min(1, animation.elapsed / animation.duration), impactAt: impactFraction,
+        key: animation.actor.key, aim: animation.aim, progress: Math.min(1, animation.elapsed / animation.duration), impactAt: impactFraction,
       };
     },
   };
@@ -108,6 +108,7 @@ export function createClassicBattle(battle, { rng = Math.random, tileWidth = 18,
     elapsedMs: 0, frame: 0, totalEnemies: enemies.length, remainingEnemies: enemies.length,
     lastEvent: null, auto: false, settlement: null, progression: [], presentation, inventoryDelta: [],
     get canAct() { return this.result === null && this.pendingResult === null && !animation && this.turn?.side === 0 && !this.auto; },
+    get turnOrder() { return order.filter(active); },
     get moveRange() { return this.turn ? moveRange(this.turn) : 0; },
     get activeMagicName() { return magicAt(this.selectedMagicId)?.name ?? '武學'; },
   };
@@ -277,9 +278,9 @@ export function createClassicBattle(battle, { rng = Math.random, tileWidth = 18,
     return --carried.count;
   }
 
-  function floatText(target, value, color, size = 25) {
+  function floatText(target, value, color, kind = null) {
     const text = String(value);
-    presentation.texts.push({ key: visualId++, text, color, size, frame: 0,
+    presentation.texts.push({ key: visualId++, text, color, kind, size: 25, frame: 0,
       x: target.x - (47 + 6 * text.length) / (2 * tileWidth),
       y: target.y - (47 - 6 * text.length) / (2 * tileWidth) });
   }
@@ -288,6 +289,7 @@ export function createClassicBattle(battle, { rng = Math.random, tileWidth = 18,
     const lost = Math.min(target.hp, hurt);
     target.hp -= lost;
     target.hitFrame = state.frame;
+    target.hitFrom = { x: actor.x, y: actor.y };
     floatText(target, '-' + lost, 0xff6868);
     const style = visualId % bloodFrames.length;
     presentation.blood.push({ key: visualId++, group: 'eft/bld00' + style, x: target.x, y: target.y, z: 0,
@@ -351,7 +353,7 @@ export function createClassicBattle(battle, { rng = Math.random, tileWidth = 18,
       const amount = Math.min(Math.max(0, actor.hp - 1), Math.trunc(actor.poison / 3));
       if (amount) {
         actor.hp -= amount;
-        floatText(actor, '-' + amount, 0x8eea8a);
+        floatText(actor, '-' + amount, 0xd9a1fa, 'venom');
       }
     }
     order.shift();
@@ -440,12 +442,13 @@ export function createClassicBattle(battle, { rng = Math.random, tileWidth = 18,
       actor.actFrame = 0;
       emit('cast', actor, details);
       animate(actor, 570, {
+        aim: { x: target.x, y: target.y, magicId: id },
         impact() {
           markEffect(actor, cells, details);
           for (const { opponent, amount } of strikes[index]) {
             if (!active(opponent)) continue;
             if (magic.hurtType === 1) {
-              floatText(opponent, '-' + amount, 0xb68bfa);
+              floatText(opponent, '-' + amount, 0xb68bfa, 'mp');
               emit('hit', opponent, { attacker: actor.id, mpHurt: amount, ...details });
             } else hit(actor, opponent, amount, details);
           }
@@ -480,7 +483,8 @@ export function createClassicBattle(battle, { rng = Math.random, tileWidth = 18,
           amount = recipient.poison - before;
         }
         actor.expGot += amount;
-        floatText(recipient, (amount > 0 ? '+' : '') + amount, 0x9eeacb);
+        floatText(recipient, (amount > 0 ? '+' : '') + amount,
+          type === 'poison' ? 0xe0a4fa : 0x9eeacb, type === 'medicine' ? null : type);
         emit(type, actor, { target: recipient.id, amount, effectId: action.effectId });
       },
       done: () => finishTurn(actor),

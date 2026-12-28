@@ -30,6 +30,42 @@ export function readingDescription(heading, build, options = {}) {
     ...Object.fromEntries(Object.entries(profiles).map(([name,profile])=>[name,build(profile)]))};
 }
 
+// The old script uses U+FF0E for both stops and runs of dots. Egret treats
+// that character as a normal wide glyph, so a pause can straddle two lines.
+// Use measured soft wraps only. The original text stays in the semantic
+// label and the journal, and a resize always starts from that same source.
+function readingBreaks(text,metrics,tailOnly=false) {
+  const lines=metrics?.lines;
+  if(!lines || lines.length<2)return text;
+  for(let i=tailOnly?lines.length-1:1;i<lines.length;i++){
+    const prev=lines[i-1],line=lines[i];
+    if(prev.end!==line.start)continue; // authored newline
+    const splitDots=text[line.start]==='．';
+    const shortTail=i===lines.length-1 && line.width<metrics.width*.25;
+    if(tailOnly && !shortTail)continue;
+    if(!splitDots && !shortTail)continue;
+    const before=text.slice(prev.start,prev.end);
+    const stops=Array.from(before.matchAll(/[，。！？；：、]+[」』）”’]*/gu));
+    // Move a complete clause to a short last line. Pick the earliest
+    // natural pause that leaves at least half of the previous line filled.
+    const stop=shortTail
+      ? stops.find(m=>m.index+m[0].length>=before.length*.5)
+      : stops.at(-1);
+    let cut=stop && stop.index+stop[0].length;
+    if(!cut || cut===before.length || cut<before.length*.5){
+      if(!splitDots)continue;
+      // Carry the last word with the pause even without a nearby comma.
+      cut=before.search(/\p{Script=Han}{1,2}．*$/u);
+      if(cut<=0)continue;
+    }
+    // The rest will wrap differently after this change. Reusing further
+    // break positions from the old layout can create a one-glyph line.
+    const at=prev.start+cut;
+    return text.slice(0,at)+'\n'+text.slice(at);
+  }
+  return text;
+}
+
 // Each replacement installs only measured native paragraph displays, and every
 // asynchronous result belongs to the current view generation. Keep the shared
 // browser provider/cache inside Play; do not duplicate canvas text raster code.
@@ -66,6 +102,20 @@ export function createReadingRows({game,scope,body='reading-body',rows,language=
           shadow:{color:journal?0x96703c:0x100b05,alpha:journal ? .12 : .64,offsetX:1,offsetY:1,blur:3},
           locale:language()==='en'?'en':'zh-TW',color:ink});
         await paragraph.ready;
+        if(journal || body==='dialogue-body'){
+          // One break can push a lone stop onto the last line. Only
+          // reconsider that tail, and only with the newly measured lines.
+          let text=entry.body;
+          for(let pass=0;pass<2 && alive();pass++){
+            const measured=paragraph.metrics;
+            const next=readingBreaks(text,measured,pass===1);
+            if(next===text)break;
+            text=next;
+            paragraph.set({text});
+            await paragraph.ready;
+            if(paragraph.metrics===measured)break;
+          }
+        }
         return {entry,paragraph};
       }));
       if(!alive()){child.dispose();scopes.delete(child);return false;}

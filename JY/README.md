@@ -38,11 +38,12 @@ Set out commits the automatic save. Back leaves the previous character intact. I
 
 ## 探索与操作 · Travel and controls
 
-- 标题左侧开始或继续旅程，读档、设定和指南独立排列。拖动左下摇杆移动和连续转向，松开即停。也可点地面寻路。右下方可对话、开行囊或呼出江湖选单。
-- 在对白里点「回看」翻阅手卷。在江湖行囊里点选物品查看说明，再点同一件或按「使用」。战斗道具仍可直接选择。
-- 触屏战斗只有一个可走格时会自动预览该格，按确认才会移动。取消可重新选指令。
+- 标题左侧开始或继续旅程，读档、设定和指南独立排列。拖动左下摇杆移动和连续转向，松开即停。也可点地面寻路。右下方可开行囊或呼出江湖选单。大地图按「附近」或 Enter 可查看可到达的地点和实际路程，选定后沿路前往。室内按「對話」与面前的人物交谈。身旁只有一个目标并且未面向对方时，先转身，再次确认才互动。
+- 在对白里点「回看」翻阅手卷。长段落先翻到末行再继续。同一次游玩中，完整读过的场景对白再次出现时可点「跳過已讀」，遇到新台词、选择或其他事件指令会停下。在江湖行囊里点选物品查看说明，再点同一件或按「使用」。战斗道具仍可直接选择。
+- 客栈确认页列出房价、余额、缺少的银两或付款后的余款。钱不够仍可选择住店，掌柜会按原剧情答复。
+- 触屏战斗只有一个可走格时会自动预览该格，按确认才会移动。取消可重新选指令。空放、满血医疗和未中毒时解毒会显示红色感叹号，仍可确认执行。
 
-Drag the stick to steer, release to stop or tap terrain to navigate. The lower-right controls open dialogue, the inventory and the travel menu. Review past lines on the scroll. Tap an inventory item once to inspect it, then tap it again or press Use. In battle, item selection stays immediate. A sole legal movement tile previews automatically and still needs confirmation.
+Drag the stick to steer, release to stop or tap terrain to navigate. On the world map, Nearby or Enter lists reachable gates by walking distance. Choose one to follow a route. Indoors, Talk turns to a single adjacent target if needed. Confirm again to interact. At inns the room price and available silver appear before the choice. Review past lines on the scroll. Continue reveals any remaining lines before advancing. Skip read works on repeated scene dialogue in the current journey and pauses at new lines, choices and other script commands. Tap an inventory item once to inspect it, then tap it again or press Use. In battle, item selection stays immediate. A sole legal movement tile previews automatically and still needs confirmation.
 
 ### 看路与行船 · Camera and sailing
 
@@ -68,9 +69,9 @@ Look for the brush and half-open scroll in the study. Follow the runner past the
 
 The game uses Egret World3D and WebGL2. Movement, story events, combat, and saves share the same game state. The browser client lives in `web/`, the game rules in `src/`, and local launch and data tools in `tools/`.
 
-大地图上点地面或地标即可寻路。路线和终点会显示在画面上，点另一处可以改道。战斗中，手机点高亮格可预览移动路线、武学范围或暗器目标，再按「确定」执行。PC 可悬停预览移动、单击执行，武学和暗器点选后按 Enter 确认。
+大地图上点地面或地标即可寻路。路线和终点会显示在画面上，点另一处可以改道。战斗中，青色表示移动范围，朱色表示攻击范围。点亮格预览路线或招式，选定后按「前往」「出招」或 Enter 执行。落点有误可改选，按 Esc 可取消。按「更多」调整镜头、开关动镜或休息。
 
-Select terrain or a landmark on the world map to see your route and destination. Select another point to reroute. In combat, tap a highlighted tile to preview movement, a skill area, or a thrown-weapon target, then confirm. On PC, hover to preview movement and click to move. Select a skill or thrown-weapon target and press Enter to confirm.
+Select terrain or a landmark on the world map to see your route and destination. Select another point to reroute. In combat, jade marks movement and vermilion marks attacks. Pick a tile to preview the path or technique. Choose Go, Cast or Enter to commit. Pick another tile to change your aim or press Esc to cancel. Open More to rest, zoom or toggle camera motion.
 
 高像素密度手机按可见区域分别设置大地图、室内和战斗画布。地名在接近时才绘制，拉远镜头能看到随高度变化的雾效。小虾米居与客栈的木框、铺石、茶具和人物衣饰沿用原有贴图。详见[真机对照记录](QUALITY.md)。
 
@@ -135,8 +136,11 @@ When you invite a companion and the dialogue leaves the refusal unexplained, a t
 | 战斗：移动、武学、状态 · Battle: move, martial art, status | M、I、V | 点高亮格预览，再按「确定」 · tap a highlighted tile to preview, then confirm | 按键映射见 `web/jyx2/ui/native/input-mapping.mjs` · see the native mapping |
 | 战斗：切换武学、休息、药品暗器、支援 · Battle: change art, rest, items, support | Q / F、L、B、T | 战斗菜单 · the battle menu | |
 | 战斗：取消、投降、重开本场 · Battle: cancel, give up, restart | Esc、Esc、R | 战斗菜单 · the battle menu | |
+| 战斗镜头 · Battle camera | `=`、`-`、`C` | 更多 → 拉近、拉远、动镜 · More → zoom in, zoom out, camera motion | |
 
-PC 上悬停可预览移动路线，单击执行；武学和暗器选好目标后按 Enter 确认。 · On PC, hover to preview a move and click to make it; confirm a martial art or thrown weapon with Enter.
+PC 上悬停预览移动路线，单击锁定落点，再按「前往」或 Enter。教学切磋「先試一招」双方相隔两格。移动一步就能试拳，切磋不计战绩。系统开启「减少动态效果」时停用动态镜头。
+
+Hover to preview a move on PC. Click to lock a tile, then choose Go or press Enter. The practice duel starts two tiles apart. Step once to get into punching range. Practice leaves the record unchanged. The camera respects the system reduced motion setting.
 
 ## 引擎能力对照表 · Engine capabilities
 

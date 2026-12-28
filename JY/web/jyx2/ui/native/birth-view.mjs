@@ -35,7 +35,7 @@ export function birthDescription(en){
     const lineHeight=tall?(tablet?43:37):(tablet?42:36);
     const stat=i=>row([
       text('key-'+i,names[i],en?17:19,{align:'left',color:C.ink}),
-      text('delta-'+i,'',15,{width:31,align:'right',color:C.redDim}),
+      text('delta-'+i,'',15,{width:32,align:'center',bold:true,color:C.redDim}),
       text('value-'+i,'',23,{width:36,bold:true,color:C.paleInk,fontFamily:displayFont})
     ],lineHeight,{name:'stat-'+i,gap:0});
     function section(indices,group){
@@ -90,11 +90,23 @@ export function openBirth({game,draft,retry,words,viewFor,context}){
     }
     return name;
   };
+  // Compare only like-for-like, visible martial disciplines. A tied roll
+  // is not a class choice, and hidden potential is never used for advice.
+  function traitHint(){
+    const arts=sections[1];
+    const highest=Math.max(...arts.map(i=>draft.value(i)));
+    const leads=arts.filter(i=>draft.value(i)===highest);
+    if(leads.length===1){
+      const name=copy[en?'en':'zh'][leads[0]];
+      return draft.canUndo?say('擅長'+name+' · 正負數為增減，可還原上一組。','Best: '+name+' · Undo restores the last roll.'):
+        say('擅長'+name+' · 重擲會更換天賦，保留姓名。','Best: '+name+' · Reroll keeps your name.');
+    }
+    return draft.canUndo?say('小字為本次增減，還原可取回上一組。','Changes since last roll · Undo restores it.'):
+      say('重擲會更換整組天賦，保留姓名。','Reroll all traits and keep your name.');
+  }
   const bind={
     'hero-name':{text:signature,label:()=>say('姓名','Hero name'),tap:edit},
-    hint:{text:()=>retry?say('存檔失敗，請重試或返回。','Save failed. Retry or go back.'):draft.name?
-      draft.canUndo?say('小字為本次增減，還原可取回上一組。','Changes since last roll · Undo restores it.'):
-      say('重擲會更換整組天賦，保留姓名。','Reroll all traits and keep your name.'):
+    hint:{text:()=>retry?say('存檔失敗，請重試或返回。','Save failed. Retry or go back.'):draft.name?traitHint():
       say('請輸入姓名（1–12 字）','Enter a name (1–12 letters or digits)')},
     reroll:{tap:act(()=>draft.roll())},undo:{tap:act(()=>draft.undo()),disabled:()=>!draft.canUndo},
     back:{tap:()=>context.close()},
@@ -102,7 +114,7 @@ export function openBirth({game,draft,retry,words,viewFor,context}){
   };
   for(const i of sections.flat()){
     bind['value-'+i]={text:()=>String(draft.value(i))};
-    bind['delta-'+i]={text:()=>{
+    bind['delta-'+i]={color:()=>draft.change(i)>0?0x00614b:0x992f1b,text:()=>{
       const delta = draft.change(i);
       return delta > 0 ? '+'+delta : delta < 0 ? '−'+(-delta) : '';
     }};

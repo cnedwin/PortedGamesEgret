@@ -52,3 +52,23 @@ test('a member sheet marks all equipped slots while retaining the caller’s ski
     assert.deepEqual(hero,before);
   }
 });
+
+test('a reroll distinguishes gains, losses and unchanged values and never invents a specialty for a tie',()=>{
+  const values=Array(32).fill(.5);
+  values[7]=.99; values[16]=.99; values[17]=0; values[16+6]=values[16+7]=.99;
+  const draft=createOrigins({id:0,name:'雲'},()=>values.shift());
+  let bind;
+  const view={refresh(){}};
+  openBirth({game:{invalidate(){}},draft,words:{language:'zh'},context:{signal:{}},
+    viewFor(_id,_description,bindings){bind=bindings;return {view}}});
+  assert.match(bind.hint.text(),/御劍/);
+  bind.reroll.tap();
+  assert.equal(bind['delta-0'].text(),'+12');
+  assert.equal(bind['delta-1'].text(),'−13');
+  assert.equal(bind['delta-2'].text(),'');
+  assert.notEqual(bind['delta-0'].color(),bind['delta-1'].color());
+  assert.doesNotMatch(bind.hint.text(),/御劍|拳掌/);
+  bind.undo.tap();
+  assert.match(bind.hint.text(),/御劍/);
+  assert.equal(bind['delta-0'].text(),'');
+});

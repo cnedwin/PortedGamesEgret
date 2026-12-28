@@ -1,6 +1,21 @@
 # 品质验收 · Quality — JY · 江湖侠客梦 · A Wuxia Dream
 
-## 7.6.0 · 本地候选版本 / Local candidate
+## 7.6.0 · 战场镜头与操作复查
+
+- 从小虾米居选「先試一招」。用鼠标或触屏点两个不同亮格，移向「前往」时核对落点不会跟着变。确认前不耗体力，移动一步后首回合就能对林平之出拳。核对中毒和内力飘字、结束后的胜负记录、物品和存档版本。
+- 雪地检查选格与血条可辨性，在「更多」切换缩放与动镜，再转为竖屏。按系统减少动态效果时，检查镜头没有突进。桃林看落英和草丛，武当看窗光与太极地纹，演武台看战鼓、兵器架及地砖。
+- 区分 140 场规则模拟、22 类有实际排阵的场地及 4 类预留场地。预留场地 9、12、15、18 可用原图层和临时站位验图，不记作剧情触发。
+- 使用 `node --test JY/test/battle-cinema.test.mjs JY/test/battle-surfaces.test.mjs JY/test/battle-landmarks.test.mjs JY/test/native-battle-ui.test.mjs` 复查镜头、选区批次、地表响应、布景和界面。短时渲染帧采样只代表当次场景。
+
+## 7.6.0 · 探索与战斗复查 / Exploration and combat
+
+- 在新建角色页重掷并还原，核对正负号、颜色、姓名和武学提示。武学并列时不指定最强项。序章长段落先翻至末行，回看仍保留原文。
+- 第一次从小虾米居出门，打开「附近」，取消后再进入，选河洛客栈。确认主角沿路步行入场，室内恢复「對話」。到柜台核对价格、可用银两与差额。向店小二完整问话后再交谈，跳过已读，核对没有跳过未读内容。
+- 用雪地上的移动与武学预览核对浅色区域的边线及消耗。切换横竖屏时，已选格与场景保留，结算后战场仍可见。只核对原版数值，不根据模拟器表现推定手机帧率。
+
+Reroll and undo a new character. Leave the study, cancel Nearby, then take the route to Heluo Inn. Check the price and balance before staying, read the waiter's lines and skip them on a repeat visit. Check move and cast previews in sunlight and shadow. Rotate while selecting a tile and after the fight to verify the battlefield remains visible.
+
+## 7.6.0 · 本地开发版 / Local build
 
 在小虾米居向上走一步，与黑帝斯交谈。选「先試一招」可练习移动、点招式名、预览目标、取消与切换自动战斗。回到房内核对自动档版本、物品和胜负未变。「隨機試煉」仍按正式规则结算。开战前可从选人页退出。
 
@@ -14,6 +29,7 @@ node tools/verify-world-preservation.mjs
 node tools/verify-world-preservation.mjs --original
 node tools/share-room-materials.mjs --check
 node tools/build-offline-client.mjs --check
+node test/accept.mjs --capture --native-gpu --travel --out "$OUT/travel"
 node test/accept.mjs --capture --native-gpu --travel --battle --battle-order move,restart,skill,restart,item,restart,rest --out "$OUT/battle"
 node test/hosted-offline-browser.mjs "$OUT/slots"
 node test/hosted-client-browser.mjs "$OUT/client"

@@ -7,15 +7,58 @@ const wood = 0x80402b, darkWood = 0x3d211e, lacquer = 0xb54829, brass = 0xd29a54
 const jade = 0x347375, silk = 0xf3d9a7;
 const innLights = river => river ? [21.67,25.74,28.47] : [21.67,24.98,28.47];
 
+// Tapering ink strokes on the same silk as the landscape. Leave a blank
+// corner on the right for the seal, even on the shorter cabinet scroll.
+function brushwork(b, at, plum) {
+  const ink = 0x203837;
+  function stroke(x,y,u,v,w,tone=ink) {
+    const k = w/Math.hypot(u-x,v-y);
+    const a = (v-y)*k, c = (x-u)*k;
+    b.face(tone,at(x-a,y-c),at(x+a,y+c),at(u+a*.43,v+c*.43),at(u-a*.43,v-c*.43));
+  }
+  if (plum) {
+    for (const line of [[.06,.04,.23,.30,.045],[.21,.28,.48,.43,.033],[.46,.42,.60,.70,.023],
+      [.59,.69,.78,.87,.013],[.31,.34,.26,.66,.019],[.26,.62,.12,.81,.012],
+      [.50,.49,.76,.39,.017],[.74,.39,.94,.56,.011],[.60,.71,.53,.93,.011]]) stroke(...line);
+    for (const [x,y,r] of [[.16,.77,.06],[.29,.62,.072],[.29,.78,.036],[.58,.71,.074],
+      [.72,.82,.049],[.52,.91,.044],[.78,.40,.066],[.88,.52,.049],[.48,.45,.051]]) {
+      const petal = a => at(x+r*Math.cos(a),y+1.21*r*Math.sin(a),.005);
+      for (let i=0;i<5;i++) {
+        const a=i*Math.PI*.4+x;
+        b.triangle(0x9d1e29,petal(a),petal(a+1.1),at(x,y,.005),0xffae69);
+      }
+    }
+  } else {
+    for (const [x,y,u,v,w] of [[.12,.03,.21,.44,.031],[.21,.46,.34,.97,.025],
+      [.41,.03,.43,.56,.019],[.43,.58,.41,.95,.014]]) stroke(x,y,u,v,w);
+    for (const [x,y,u,v,tone] of [[.43,.57,.17,.72,0x749184],[.43,.57,.71,.45,0x749184],
+      [.20,.44,.55,.62,ink],[.28,.75,.55,.85,ink],[.15,.20,.33,.36,ink],[.56,.62,.79,.57,ink]]) {
+      stroke(x,y,u,v,.011,tone);
+      const direction = Math.sign(u-x);
+      for (const [dx,dy] of [[.135,.08],[.159,-.06],[.122,-.19],[.025,-.22],[-.059,-.16]]) {
+        const a = direction*dx, h = dy+.042*Math.sin(27*v);
+        b.face(tone,at(u,v,.005),at(u+.53*a-.14*h,v+.56*h+.14*a,.005),
+          at(u+a,v+h,.005),at(u+.37*a+.09*h,v+.35*h-.09*a,.005),0x365951);
+      }
+    }
+  }
+}
+
 // Painted silk mounted over brocade. Keep both dowels clear of the borrowed
 // chair backs. The ridge facets become successively darker towards the river.
-function scroll(b, wall, center, y, width, height) {
+function scroll(b, wall, center, y, width, height, subject) {
   const { at, beam, panel } = wall;
   panel(center,y,.152,width,height,0x244843,0x597872);
   panel(center,y+.10,.161,width-.13,height-.20,0xdbc49c,0xffefca);
   for (const h of [y-.024,y+height-.024]) {
     beam(center,h,.16,width+.16,.048,.066,darkWood);
     for (const sign of [-1,1]) beam(center+sign*(width/2+.065),h,.16,.057,.052,.073,brass);
+  }
+  panel(center+width*.33,y+height*.76,.181,.076,.088,0xbc3e2a);
+  if (subject) {
+    const paper = (s,t,d=0) => at(center+(s-.5)*(width-.15),y+.12+t*(height-.24),.169+d);
+    brushwork(b,paper,subject==='plum');
+    return;
   }
   for (let layer=0;layer<3;layer++) {
     const point = (u,v) => at(center+u*(width-.15), y+.12+v*(height-.24),.167+layer*.006);
@@ -29,7 +72,6 @@ function scroll(b, wall, center, y, width, height) {
       last = peak;
     }
   }
-  panel(center+width*.30,y+height*.76,.175,.076,.088,0xbc3e2a);
 }
 
 function manuscripts(b, x, y, z) {
@@ -79,9 +121,9 @@ function homeInterior(b) {
   }
   // West-facing casements look into the dining room rather than over the chests.
   for (const u of [-2.75,-1.63,1.53,2.70]) screenWindow(west,u,.875,.139,1.03,1.11);
-  scroll(b,wallFrame(b,14.96,0,21.36,true),-.04,.73,1.47,1.31);
+  scroll(b,wallFrame(b,14.96,0,21.36,true),-.04,.73,1.47,1.31,'bamboo');
   scroll(b,north,-.80,1.23,1.20,.83);
-  scroll(b,north,2.79,1.10,1.19,.99);
+  scroll(b,north,3.225,1.10,1.19,.99,'plum');
   manuscripts(b,21.83,.984,17.69);
   manuscripts(b,23.54,.984,17.62);
   plumBough(b,24.13,.984,17.7);

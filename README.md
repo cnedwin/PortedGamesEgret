@@ -4,9 +4,9 @@
 
 引擎能力矩阵基准 · Matrix baseline [Egret Rebuild 7.5.0](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.5.0) ([`cb6e72e1`](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
 
-当前 29 款游戏统一使用白鹭引擎 7.5.0。仓库只保存一份[共享快照](shared/egret/README.md)。各游戏使用的模块和引擎版本见[版本清单](CAPABILITIES.md)和各目录的 `vendor/SOURCE.md`。
+《江湖侠客梦》使用白鹭引擎 7.6.0，其余 28 款游戏使用 7.5.0。仓库按引擎提交保存[共享快照](shared/egret/README.md)。各游戏使用的模块和引擎版本见[版本清单](CAPABILITIES.md)和各目录的 `vendor/SOURCE.md`。
 
-All 29 games use Egret 7.5.0 from one [shared snapshot](shared/egret/README.md). See the [version list](CAPABILITIES.md) and each game's `vendor/SOURCE.md` for the pinned modules.
+A Wuxia Dream uses Egret 7.6.0. The other 28 games use 7.5.0. The repository stores one [shared snapshot](shared/egret/README.md) per engine revision. See the [version list](CAPABILITIES.md) and each game's `vendor/SOURCE.md` for the pinned modules.
 
 [逐款查看 7.4 和 7.5 新能力的使用场景与实现 · Explore the 7.4 and 7.5 changes in each game](docs/EGRET-7.5.md)
 
@@ -122,9 +122,9 @@ The market is still open in Luoyang as armies gather outside Nanpi. Choose one o
 
 ### 江湖侠客梦 · A Wuxia Dream
 
-从小虾米居出发，访客栈、招募同伴，预判落点和消耗，再确认回合行动。向《金庸群侠传》、智冠公司与金庸先生致敬。
+在白鹭 7.6.0 重制版里，从小虾米居出发，与林平之切磋，访客栈、结交同伴，寻找十四天书。向《金庸群侠传》、智冠公司与金庸先生致敬。
 
-Start at Xiaoxiami’s house, meet companions at the inn and preview the cost and reach of each turn. A tribute to Heroes of Jin Yong, Soft-World and Jin Yong.
+In this Egret 7.6.0 remake, spar with Lin Pingzhi, meet companions at the inn and seek the fourteen books. A tribute to Heroes of Jin Yong, Soft-World and Jin Yong.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/JY/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/jy) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/jy) · [游戏指南 / Guide](JY/README.md)
 

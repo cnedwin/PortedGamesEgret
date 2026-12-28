@@ -64,6 +64,12 @@ export async function runEncounter({
       // combat rules. Real trainer and story encounters never pass here.
       Object.assign(hero, {hp:hero.maxHp, mp:hero.maxMp, physicalPower:100});
       Object.assign(partner, {speed:1, attack:8, defence:8, maxHp:18, hp:18});
+      // Two clear paving steps on battlefield 5. Change the rehearsal's
+      // private participants only, never the template or the story party.
+      if (spec.battlefieldId === 5 && spec.team.length === 1 && spec.enemy.length === 1) {
+        Object.assign(hero, { x:27, y:29 });
+        Object.assign(partner, { x:25, y:29 });
+      }
       spec.name = tr('training.drill');
     }
     // Warm a bounded set of opening skills while the arena and actors load.
@@ -118,7 +124,7 @@ export async function runEncounter({
     });
     view = await createBattleView({ engine, browser: nativeHost.game.browser, worldParent: worldBoard, overlayParent: overlayBoard,
       spec, width, height, scale, loadArt, bakeGround, json, visualStyle: game.visualStyle, arena,
-      itemEffectIds, textPressure });
+      itemEffectIds, textPressure, language: game.language });
     await prepared;
     listeners.signal.throwIfAborted();
 

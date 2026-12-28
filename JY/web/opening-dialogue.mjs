@@ -18,32 +18,35 @@ function legacyRows(text) {
 }
 
 export function paginateDialogue(text, lineSeparator='\n') {
-  const lines=legacyRows(text), pages=[];
-  for (let i=0; i<lines.length; i+=4) {
-    const remaining=lines.length-i;
-    if (remaining>=5 && remaining<=8) {
-      // Prefer the last complete sentence on the penultimate page. Both
-      // pages must still fit, and the last should contain more than a word.
-      const tail=lines.slice(i).join('');
-      const limit=lines.slice(i,i+4).join('').length;
-      for (const boundary of [/[。！？．…]+[」』）]?/gu,/[，、；：]/gu]) {
-        const stops=Array.from(tail.matchAll(boundary));
-        for (const stop of stops.reverse()) {
-          const cut=stop.index+stop[0].length;
-          if (cut>limit || cut<limit*.4 || tail.length-cut<10) continue;
-          const last=legacyRows(tail.slice(cut));
-          if (last.length>4) break;
-          pages.push(legacyRows(tail.slice(0,cut)).join(lineSeparator),last.join(lineSeparator));
-          return pages;
-        }
+  let lines=legacyRows(text);
+  const pages=[];
+  // Keep the original four-row page budget. Try a sentence, a clause,
+  // then a word boundary before cutting the line at its full length.
+  while (lines.length>4) {
+    const remaining=Math.ceil(lines.length/4)-1;
+    const tail=lines.join(''),limit=lines.slice(0,4).join('').length;
+    let next;
+    for (const boundary of [
+      /(?:[。！？．…]+[」』）”’]*|[.!?]+["'”’)]*(?=\s|$))[ \t]*/gu,
+      /(?:[，、；：]|[,;:](?=\s))[ \t]*/gu,
+      /\s+/gu
+    ]) {
+      for (const stop of Array.from(tail.slice(0,limit+1).matchAll(boundary)).reverse()) {
+        const cut=stop.index+stop[0].length;
+        if (cut>limit || cut<limit*.4 || tail.length-cut<10) continue;
+        const last=legacyRows(tail.slice(cut));
+        if (last.length>remaining*4) break;
+        pages.push(legacyRows(tail.slice(0,cut)).join(lineSeparator));
+        next=last;
+        break;
       }
-      if (remaining===5 && [...lines.at(-1)].length<=9) {
-        pages.push(lines.slice(i,i+3).join(lineSeparator),lines.slice(i+3).join(lineSeparator));
-        return pages;
-      }
+      if(next)break;
     }
-    pages.push(lines.slice(i,i+4).join(lineSeparator));
+    if(next){lines=next;continue;}
+    const count=lines.length===5 && [...lines.at(-1)].length<=9 ? 3 : 4;
+    pages.push(lines.splice(0,count).join(lineSeparator));
   }
+  pages.push(lines.join(lineSeparator));
   return pages;
 }
 
@@ -149,7 +152,21 @@ export function createOpeningDialogue({game,engine=game?.engine,scope=game?.scop
           fontSize:18,lineHeight:23});
         let view;
         let ended=false;
+        const hasMore=()=>{
+          const body=view?.scroll('dialogue-body');
+          return body && body.maximum-body.offset>5;
+        };
         const page={
+          // Only return true for an actual acknowledgement. The caller
+          // uses it to leave the script's waiting state.
+          advance(){
+            if(!waiter||ended)return false;
+            if(!hasMore())return acknowledge(false);
+            view.scroll('dialogue-body').page(1);
+            view.refresh();
+            requestFrame();
+            return false;
+          },
           focusContinue(){ if (waiter && !ended) view?.focus('dialogue-continue'); },
           close(){if(ended)return;ended=true;reading.close();view?.close();child.dispose();}};
         current=page;
@@ -161,14 +178,9 @@ export function createOpeningDialogue({game,engine=game?.engine,scope=game?.scop
           }
           view=game.show(description,{
             bind:{
-              'dialogue-page':{text:()=>count+(view?.scroll('dialogue-body').maximum>5?(progress?' ↓':' · '+labels.scroll):'')},
-              'dialogue-copy':{pointerOnly:true,tap(){
-                if(!waiter)return;
-                const body=view.scroll('dialogue-body');
-                if(body.maximum-body.offset>5){body.page(1);return;}
-                acknowledge(false);
-              }},
-              'dialogue-continue':{disabled:()=>!waiter,tap:()=>acknowledge(false)},
+              'dialogue-page':{text:()=>count+(hasMore()?(progress?' ↓':' · '+labels.scroll):'')},
+              'dialogue-copy':{pointerOnly:true,tap:page.advance},
+              'dialogue-continue':{disabled:()=>!waiter,tap:page.advance},
               'dialogue-history':{label:()=>labels.history,disabled:()=>!waiter||!onJournal||!canJournal(),tap:()=>{if(waiter&&canJournal())onJournal?.();}},
               'dialogue-skip-read':{label:()=>labels.skipRead,disabled:()=>!waiter||!onSkipRead||!canSkipRead(),tap:()=>{if(waiter&&canSkipRead())onSkipRead?.();}}
             },
@@ -216,6 +228,6 @@ export function createOpeningDialogue({game,engine=game?.engine,scope=game?.scop
       if(!closed)requestFrame();
     }
   }
-  return {talk,focusContinue:()=>current?.focusContinue(),prepareSkin:()=>Promise.resolve(),confirm:()=>acknowledge(false),skip:()=>acknowledge(true),close,
+  return {talk,focusContinue:()=>current?.focusContinue(),prepareSkin:()=>Promise.resolve(),confirm:()=>current?.advance()??false,skip:()=>acknowledge(true),close,
     get waiting(){return waiter!==undefined},get presenting(){return active}};
 }

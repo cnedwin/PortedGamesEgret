@@ -7,10 +7,10 @@ import {lozenge,lacquer} from './inkwork.mjs';
 const ink=0x091115, ivory=0xfff6e4, gold=0xe3c797;
 
 const DIRECTIONS=Object.freeze({up:'ArrowUp',left:'ArrowLeft',right:'ArrowRight',down:'ArrowDown'});
-const COPY={en:{up:'Move up',down:'Move down',left:'Move left',right:'Move right',talk:'Talk',continue:'Continue',
+const COPY={en:{up:'Move up',down:'Move down',left:'Move left',right:'Move right',talk:'Talk',nearby:'Nearby',continue:'Continue',
   bag:'Bag',menu:'Menu',exit:'Go to exit',history:'Review dialogue',skip:'Skip read dialogue',
   historyShort:'Review',skipShort:'Skip read',title:'Travel controls'},
-zh:{up:'向上移動',down:'向下移動',left:'向左移動',right:'向右移動',talk:'對話',continue:'繼續',
+zh:{up:'向上移動',down:'向下移動',left:'向左移動',right:'向右移動',talk:'對話',nearby:'附近',continue:'繼續',
   bag:'行囊',menu:'選單',exit:'前往出口',history:'對話回看',skip:'跳過已讀',title:'探索操作'}};
 const F='fill';
 const panel=(children,extra={})=>({type:'panel',width:F,height:F,children,...extra});
@@ -72,7 +72,7 @@ function drawPouch(g,x,y){
   g.lineStyle(1.2,ivory,.86).moveTo(x-2,y-3).lineTo(x-5,y+2)
     .moveTo(x+1,y-3).lineTo(x+2,y).lineStyle();
 }
-function travelArt(view) {
+function travelArt(view,world) {
   const dpad=view.get('explore-dpad'),c=view.rect('explore-dpad').width/2;
   const base=layerBehind(dpad).graphics;
   halo(base,c,c,c*.98,.66);
@@ -95,7 +95,7 @@ function travelArt(view) {
     drawIcon(node.graphics,'chevron-'+key,mid,mid,21,ivory,2.2);
     marks.set(code,node);
   }
-  for(const [key,icon] of [['talk','message-circle-more'],['bag','backpack'],['menu','scroll-text'],
+  for(const [key,icon] of [['talk',world?'compass':'message-circle-more'],['bag','backpack'],['menu','scroll-text'],
     ['history','history'],['skip','skip-forward']]){
     const name='explore-'+key, main=key==='talk', g=layerBehind(view.get(name)).graphics;
     const {width,height}=view.rect(name),x=width/2,y=height/2;
@@ -221,7 +221,7 @@ export function createExploreControls({game,signal=game?.scope.signal,language=(
   function built(v,description){
     retireControls();
     finishView(v,description);
-    const paintStick=travelArt(v),pad=v.get('explore-dpad'),center=v.rect('explore-dpad').width/2;
+    const paintStick=travelArt(v,state().world),pad=v.get('explore-dpad'),center=v.rect('explore-dpad').width/2;
     paintStick(0,0);
     stick=createTravelStick({ownership,paint(x,y,held){
       if(disposed||pad.isDisposed)return;
@@ -250,6 +250,7 @@ export function createExploreControls({game,signal=game?.scope.signal,language=(
         ownership.pulse(code,activation?.source??'semantic');
       refresh();
     }}]));
+  const actionName=()=>state().reading?L().continue:state().world?L().nearby:L().talk;
   function buildView(){
     const description=exploreControlDescription(L());
     const bind={...directionBindings,
@@ -261,8 +262,8 @@ export function createExploreControls({game,signal=game?.scope.signal,language=(
       disabled:()=>!onSkipRead||!optional('showSkipRead')(),tap:()=>run(onSkipRead)},
     'explore-exit-row':{visible:optional('showExit')},'explore-exit':{label:()=>L().exit,
       disabled:()=>!onExit||!optional('showExit')(),tap:()=>run(onExit)},
-    'explore-talk-caption':{text:()=>state().reading?L().continue:L().talk},
-    'explore-talk':{label:()=>state().reading?L().continue:L().talk,
+    'explore-talk-caption':{text:actionName},
+    'explore-talk':{label:actionName,
       disabled:()=>!commandsAllowed()||state().canInteract===false,tap:()=>run(onCommand,'Enter')},
     'explore-bag-caption':{text:()=>L().bag},
     'explore-bag':{label:()=>L().bag,disabled:()=>!commandsAllowed()||state().reading,

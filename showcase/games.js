@@ -311,17 +311,17 @@ export const GAMES = [
   {
     id: 'jy', folder: 'JY', kind: '3d',
     scenes: [
-      { zh: "江湖行旅 · 山水题字与朱漆云纹", en: "A landscape of ink and cinnabar · Native title screen" },
+      { zh: "江湖行旅 · 霞光里的山河", en: "The journey begins · Mountains at dawn" },
       { zh: "小虾米居 · 序章对白", en: "Xiaoxiami’s house · Prologue dialogue" },
-      { zh: "回合战斗 · 移动路线与体力消耗", en: "Turn-based battle · Move preview and stamina cost" },
+      { zh: "擂台切磋 · 野球拳的目标与体力消耗", en: "Practice duel · Target and stamina cost" },
     ],
     zh: "江湖侠客梦", en: "A Wuxia Dream",
     genre: { zh: "武侠角色扮演", en: "Wuxia role-playing" },
-    summary: { zh: "从小虾米居出发，访客栈、招募同伴，预判落点和消耗，再确认回合行动。向《金庸群侠传》、智冠公司与金庸先生致敬。", en: "Start at Xiaoxiami’s house, meet companions at the inn and preview the cost and reach of each turn. A tribute to Heroes of Jin Yong, Soft-World and Jin Yong." },
+    summary: { zh: "在白鹭 7.6.0 重制版里，从小虾米居出发，与林平之切磋，访客栈、结交同伴，寻找十四天书。向《金庸群侠传》、智冠公司与金庸先生致敬。", en: "In this Egret 7.6.0 remake, spar with Lin Pingzhi, meet companions at the inn and seek the fourteen books. A tribute to Heroes of Jin Yong, Soft-World and Jin Yong." },
     features: [
       {
         title: { zh: "原生数据界面与屏幕栈", en: "Native data views and screen stack" },
-        description: { zh: "青绿山水、朱漆云纹与矢量图标由白鹭原生界面绘制。按住罗盘行走，翻卷回看对白，在行囊里预览物品后再使用。", en: "Egret combines painted landscapes, lacquer textures and vector icons in native views. Hold the compass to travel, open the scroll to review dialogue and inspect inventory items before use." },
+        description: { zh: "白鹭原生界面将山水画卷与金色题字叠在一起。按住罗盘行走，翻卷回看对白，在行囊里预览物品后再使用。", en: "Native Egret views layer gold calligraphy over painted mountains. Hold the compass to travel, open the scroll to review dialogue and inspect inventory items before use." },
         source: 'web/jyx2/ui/native/front-end.mjs',
       },
       {
@@ -335,9 +335,9 @@ export const GAMES = [
         source: 'web/dream-gallery.mjs',
       },
       {
-        title: { zh: "战场实例化与预编译", en: "Instanced battlefields, programs prepared" },
-        description: { zh: "战场上成片的树木和草实例化绘制，进入战斗前在加载画面里预编译着色器。", en: "Trees and grass on the battlefield are instanced, and its shaders are prepared under the loading screen before a fight." },
-        source: 'web/jyx2/scene/native-battle-terrain.mjs',
+        title: { zh: "战场光影与出招预览", en: "Battlefield lighting and attack previews" },
+        description: { zh: "武当窗光掠过太极地纹，桃林飘落花瓣。点选落脚点或招式先看目标和消耗，确认后镜头跟随出招。", en: "Window light falls across the yin-yang floor at Wudang. Petals drift through the peach grove. Preview your target and stamina cost, then watch the camera follow the strike." },
+        source: 'web/jyx2/scene/native-battle-view.mjs',
       },
       {
         title: { zh: "固定字形与分批网格准备", en: "Fixed glyphs and sliced geometry preparation" },

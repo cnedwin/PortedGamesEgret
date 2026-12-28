@@ -1,4 +1,3 @@
-import { tacticalFocus } from './board-viewport.mjs';
 import { Bitmap, Sprite, createAssetRef, createAssetType, createSharedMaterial2D, createTexture, isTexture } from '@egret/engine';
 import { combatArtGroup, combatPoseId, createCombatArt, impactArtId } from './jyx2/effects/combat-art.mjs';
 import { createCombatCues } from './jyx2/effects/dream-cues.mjs';
@@ -28,9 +27,10 @@ function motion(role, tick) {
 }
 
 export async function createBattleView({ engine, browser, worldParent = engine.stage, overlayParent = engine.stage,
-  spec, width, height, scale, loadArt, bakeGround, json, itemEffectIds, textPressure,
+  spec, width, height, scale, loadArt, bakeGround, json, itemEffectIds, textPressure, language,
   visualStyle, arena }) {
-  const project = (x, y) => [(x - y) * 18 * scale, (x + y) * 9 * scale];
+  let pitch=1;
+  const project = (x, y) => [(x - y) * 18 * scale, (x + y) * 9 * scale * pitch];
   const floor = [];
   const buildings = [];
   for (let index = 0; !arena && index < spec.width * spec.height; index++) {
@@ -67,9 +67,6 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
   const inkMaterial = combatArt.size && !arena ? createSharedMaterial2D({ filter: 'linear' }) : undefined;
   const glowMaterial = combatArt.size && !arena ? createSharedMaterial2D({ blend: 'add-accumulate', filter: 'linear' }) : undefined;
   arena?.setSpriteArt(art);
-  // Keep a wide view for crowds. A small skirmish needs enough room to read
-  // the leading foot and the two hands before committing to the next tile.
-  const encounterZoom = arena ? roles.length >= 13 ? .91 : roles.length >= 9 ? .98 : roles.length >= 7 ? 1.13 : roles.length > 3 ? 1.43 : 1.76 : 1;
   const groundArt = new Map(terrain.map(id => [id, art.get(artKey(smap, id))]));
   const groundGroup = `field${spec.battlefieldId}`;
   let groundIndex = 0;
@@ -124,7 +121,7 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
     const overlays = overlayParent.addChild(scope.use(new Sprite()));
     const gridSprite = overlays.addChild(scope.use(new Sprite()));
     gridSprite.touchEnabled = false;
-    const grid = createProjectedGrid(gridSprite.graphics, { width, height, project, root, scale, groundSeals: arena?.groundSeals });
+    const grid = !arena && createProjectedGrid(gridSprite.graphics, { width, height, project, root, scale });
     const flash = overlays.addChild(scope.use(new Bitmap(leases.get(artKey('title', 203)))));
     flash.visible = false;
     // Prepare one fixed signed-digit page in the existing battle loading phase.
@@ -177,7 +174,7 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
       });
     }
 
-    function drawGauge({role, index, x, y, span, emphasized}) {
+    function drawGauge({role, index, x, y, span, emphasized, targeted}) {
       let gauge = gaugeNodes.get(index);
       if (!gauge) {
         gauge = { node: gauges.addChild(scope.use(new Sprite())) };
@@ -189,23 +186,48 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
       gauge.node.y = Math.round(y);
       const hp = Math.max(0, Math.min(span, Math.ceil(span * role.hp / role.maxHp)));
       const posture = emphasized ? Math.max(0, Math.min(span, Math.ceil(span * role.posture / role.maxPosture))) : 0;
-      if (gauge.hp === hp && gauge.posture === posture && gauge.span === span) return;
-      Object.assign(gauge, { hp, posture, span });
+      if (gauge.hp === hp && gauge.posture === posture && gauge.span === span && gauge.targeted === targeted) return;
+      Object.assign(gauge, { hp, posture, span, targeted });
       const g = gauge.node.graphics;
       g.clear();
-      const thickness = emphasized ? 3 : 2;
+      const thickness = emphasized && !arena ? 3 : 2;
       g.beginFill(0x171f1e, .90).drawRect(-1, -1, span + 2, thickness + (posture ? 4 : 2)).endFill();
       if (hp) {
         g.beginFill(role.side === 0 ? 0x4dc6ac : 0xc45642).drawRect(0, 0, hp, thickness).endFill();
         g.beginFill(role.side === 0 ? 0xa3efd0 : 0xffb085).drawRect(0, 0, hp, .7).endFill();
       }
+      if (targeted) {
+        // Stay above the gauge, clear of the face and the impact. The same
+        // shape works for one target or for every recipient of an area art.
+        const cx = span / 2;
+        g.beginFill(0x38230c,.94).moveTo(cx-4.5,-7).lineTo(cx+4.5,-7)
+          .lineTo(cx,-1).lineTo(cx-4.5,-7).endFill();
+        g.beginFill(0xffde80).moveTo(cx-3,-6.2).lineTo(cx+3,-6.2)
+          .lineTo(cx,-2.4).lineTo(cx-3,-6.2).endFill();
+      }
       if (posture) g.beginFill(0xf1c065).drawRect(0, thickness + 1, posture, 1).endFill();
     }
 
+    const effectLabels = language === 'en'
+      ? { poison:'Poison ', detox:'Poison ', venom:'Venom ', mp:'MP ' }
+      : { poison:'中毒 ', detox:'毒性 ', venom:'毒傷 ', mp:'內力 ' };
     function drawNumbers(texts, zoom) {
-      numberLabels.update(texts, entry => {
+      numberLabels.update(texts.map(entry => ({
+        ...entry, alpha: Math.min(1, (40-(entry.frame ?? 0))/12),
+        text: (effectLabels[entry.kind] ?? '') + entry.text, size: entry.kind ? 20 : 25,
+      })), entry => {
         const [px, py] = project(entry.x, entry.y);
-        return [Math.round(root.x + px * zoom), Math.round(root.y + py * zoom)];
+        const x = root.x + px * zoom, y = root.y + py * zoom;
+        if (!arena?.lens) return [Math.round(x), Math.round(y)];
+        // Leave the point of contact clear. Project the caption just off
+        // the outside shoulder, turning inward at the edge of the lens.
+        const lens = arena.lens;
+        const left = lens.x + 4, right = lens.x + lens.width - 4;
+        const size = entry.kind ? 20 : 25;
+        const span = size * (entry.text.length * .58 + (entry.kind ? 2.9 : 0));
+        const offset = 13 * zoom;
+        const labelX = x < width/2 ? x - offset - span : x + offset;
+        return [Math.round(Math.max(left, Math.min(right - span, labelX))), Math.round(y - 13 * zoom)];
       });
     }
 
@@ -232,13 +254,14 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
     function draw(state, cursor, preview) {
       const { focus, closeUp, shakeX, shakeY, swordLight, swordLightColor, texts, blood } = state.presentation;
       const lens = arena?.lens ?? { x:0, y:0, width, height };
-      const framing = arena ? tacticalFocus(state, project, width, height, lens, encounterZoom) : undefined;
-      const zoom = state.presentation.zoom * (closeUp ? 1 : framing?.zoom ?? encounterZoom);
+      const framing = arena?.compose?.(state,cursor);
+      pitch = framing?.pitch ?? 1;
+      const zoom = state.presentation.zoom * (closeUp ? 1 : framing?.zoom ?? 1);
       const [cameraX, cameraY] = framing ? [framing.x, framing.y] : project(focus.x, focus.y);
       root.scaleX = root.scaleY = zoom;
       root.x = Math.round(width / 2 + (shakeX - cameraX) * zoom);
       root.y = Math.round(height / 2 + (shakeY - cameraY + (closeUp ? 20 * scale : 0)) * zoom);
-      if (cursor && state.selection) {
+      if (!arena && cursor && state.selection) {
         const [px, py] = project(cursor.x, cursor.y);
         const x = root.x + px * zoom, y = root.y + py * zoom;
         root.x += Math.min(lens.x + lens.width * .82, Math.max(lens.x + lens.width * .18, x)) - x;
@@ -270,9 +293,10 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
         }
         if (role.breathless && role.hp > 0) sorted.push({ key: `stagger${index}`, group: 'title', id: 205,
           px: px - 5, py: py - height - 36 * scale, depth: py + 1, rotation: role.cooldown });
-        const emphasized = !dense || role === state.turn || (preview?.targets ? preview.targets.includes(role) : role === state.target);
-        if (role.hp > 0) bars.push({role, index, emphasized, span: emphasized ? 26 : 18,
-          x: px, y: py - height - (arena ? 63 : 55)});
+        const targeted = Boolean(preview?.targets?.includes(role));
+        const emphasized = !dense || role === state.turn || (preview?.targets ? targeted : role === state.target);
+        if (role.hp > 0) bars.push({role, index, emphasized, targeted, span: emphasized ? (arena ? 21 : 26) : 18,
+          x: px, y: py - height - (arena ? 61 + (1-pitch)*18 : 55)});
         else if (gaugeNodes.has(index)) gaugeNodes.get(index).node.visible = false;
       }
       for (const bar of arrangeGauges(bars, !!arena)) drawGauge(bar);
@@ -308,7 +332,7 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
       // Suppress that pass only, leaving the model and contact cues intact.
       const hideRings = arena && reduced && state.presentation.impacts.length;
       arena?.draw(hideRings ? { ...state, presentation: { ...state.presentation, impacts: [] } } : state,
-        root.x, root.y, zoom, frames);
+        root.x, root.y, zoom, frames, cursor, preview);
       sorted.sort((a, b) => a.depth - b.depth || a.px - b.px);
       put(objects, objectNodes, sorted);
       flash.visible = swordLight > 0;
@@ -320,8 +344,10 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
         flash.x = width / 2 - flash.naturalWidth * flash.scaleX / 2;
         flash.y = height / 2 - flash.naturalHeight * flash.scaleY / 2 - 40;
       }
-      drawNumbers(texts, zoom);
-      grid.draw(state, cursor, preview, lens);
+      // A result freezes the last combat frame. Retire floating damage
+      // before it can show through the receipt as part of the XP amount.
+      drawNumbers(state.result == null ? texts : [], zoom);
+      if (grid) grid.draw(state, cursor, preview, lens);
     }
 
     return { draw, tileAt, opponentAt, getNumberLabelStats: () => numberLabels.getStats(), close() { scope.dispose(); art.clear(); combatArt.clear(); } };

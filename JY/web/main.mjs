@@ -5,7 +5,7 @@ import { createBrowserAudio } from '@egret/engine/web/audio';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { createOpeningDialogue, openingProgress } from './opening-dialogue.mjs';
-import { createOpeningReading } from './opening-reading.mjs';
+import { createOpeningReading, createEventReading } from './opening-reading.mjs';
 import { loadOpening, openingEventId, playOpening } from './opening-event.mjs';
 import { createBattleMenu } from './battle-menu.mjs';
 import { attachNativeBattleControls } from './jyx2/ui/native/battle-ui.mjs';
@@ -42,7 +42,7 @@ import { loadActorArt } from './jyx2/actors/actor-art.mjs';
 let canvas = document.querySelector('#game');
 const bootNotice = document.querySelector('#notice');
 const touchExploration = matchMedia('(pointer: coarse)');
-const battleControls = new Set([...moves.keys(), 'KeyM', 'KeyI', 'KeyL', 'KeyQ', 'KeyF', 'KeyB', 'KeyT', 'KeyV', 'KeyR', 'Tab']);
+const battleControls = new Set([...moves.keys(), 'KeyM', 'KeyI', 'KeyL', 'KeyQ', 'KeyF', 'KeyB', 'KeyT', 'KeyV', 'KeyR', 'Tab', 'Equal', 'Minus', 'KeyC']);
 const normalizeEnter = code => code === 'NumpadEnter' ? 'Enter' : code;
 const isConfirm = code => normalizeEnter(code) === 'Enter' || code === 'Space';
 const homeScene = 70;
@@ -430,6 +430,9 @@ async function openMap(game, destination, takePreparedHome) {
   for (const board of [worldBoard,overlayBoard]) board.clipRect={x:0,y:0,width,height};
   boardMask.visible=false;
   let battleArena;
+  // Session preference is shared by subsequent encounters, never written to a save.
+  const lensOptions = { zoom: 1, animate: true };
+  const stillBattle = matchMedia('(prefers-reduced-motion: reduce)');
   let boardRect=containBoard(nativeHost.game.screen,width,height);
   function boardToStage(x,y) {
     const point=boardPoint(boardRect,x,y);
@@ -445,6 +448,9 @@ async function openMap(game, destination, takePreparedHome) {
     boardRect=battleArena?battleLens(screen,width,height):containBoard(screen,width,height);
     const clip=boardRect.clip ?? {x:0,y:0,width,height};
     battleArena?.frame(clip);
+    // A resize clears the arena surface even when the simulation is frozen
+    // at its final frame. Redraw once without advancing the combat clock.
+    if (battle) battle.drawnFrame = undefined;
     for (const board of [worldBoard,overlayBoard]) {
       board.clipRect=clip;
       board.x=boardRect.x; board.y=boardRect.y;
@@ -548,7 +554,7 @@ async function openMap(game, destination, takePreparedHome) {
     restoreFocus() { canvas.focus({ preventScroll: true }); dialogue.focusContinue(); },
   });
   const openingReading = opening && createOpeningReading(game.slotIdentity);
-  let openingCommand;
+  let openingCommand, eventReading;
   let exitGuideVisible=game.openingDone && destination.id === homeScene;
   let explore;
   const openingExit = destination.id === homeScene && scene.exits?.[0];
@@ -568,11 +574,13 @@ async function openMap(game, destination, takePreparedHome) {
   };
   const battleHudUi = attachNativeBattleControls(nativeHost.game, canvas, {
     signal: listeners.signal, language: () => game.language,
-    layout: 'compact', claimGameplayKeys: false,
+    layout: 'compact', claimGameplayKeys: false, loadPortrait,
     getState: () => battle?.model.state,
     getModel: () => battle?.model,
     getPreview: () => battle?.preview,
     getContext: () => ({
+      cameraZoom: battleArena ? lensOptions.zoom : undefined,
+      cinematic: lensOptions.animate && !stillBattle.matches, reducedMotion: stillBattle.matches,
       prompt: canvas.dataset.battlePrompt, mode: canvas.dataset.battleCommandMode,
       invalid: canvas.dataset.battlePreview === 'invalid',
       title: sceneName.textContent,
@@ -651,11 +659,15 @@ async function openMap(game, destination, takePreparedHome) {
   const heroName=game.roleState.find(entry=>entry.id===0)?.name;
   if (heroName) speakerNames.set(catalog.roles[0].headId,heroName);
   speakerNames.set(114, '黑帝斯');
+  if (destination.id === 61 || destination.id === 1) {
+    speakerNames.set(105,tr('inn.keeper'));
+    speakerNames.set(106,tr('inn.waiter'));
+  }
   const dialogue = createOpeningDialogue({
     game: nativeHost.game, engine, scope, width, height, requestFrame, presentFrame,
     language: () => game.language, onJournal: () => journal.show(), canJournal: () => journal.hasEntries,
-    canSkipRead: () => Boolean(openingActive && openingReading?.known(openingCommand)),
-    onSkipRead: skipKnownOpening, onAcknowledge() { if (openingActive) canvas.dataset.opening = 'running'; },
+    canSkipRead: () => Boolean(openingActive ? openingReading?.known(openingCommand) : eventReading?.known()),
+    onSkipRead: skipKnownDialogue, onAcknowledge() { if (openingActive) canvas.dataset.opening = 'running'; },
     density: wantsMap3d ? 3 : 1,
     bottomDocked: () => Boolean(map3dView),
     loadPortrait, speakerName: head => speakerNames.get(head),
@@ -778,7 +790,7 @@ async function openMap(game, destination, takePreparedHome) {
         drill, leaveTraining: trainerActive ? leaveTraining : undefined,
         listeners, effects, music, sound, menu, touchExploration, viewSettings, width, height, scale,
         engine, nativeHost, worldBoard, overlayBoard, textPressure,
-        onArena(next) { battleArena = next; layoutBoard(); },
+        onArena(next) { battleArena = next; next?.setLensOptions(lensOptions); layoutBoard(); },
         onMusic(active) { musicActive = active; },
         async activate(session, spec) {
           // Keep the Egret keyboard target active while the map layers are hidden.
@@ -1128,22 +1140,41 @@ async function openMap(game, destination, takePreparedHome) {
     delete canvas.dataset.blocked;
     Object.assign(canvas.dataset, { event: 'loading', eventId: id });
     const position = { x, y, facing };
+    const reading = eventReading = createEventReading(game,scene.id,slot,id);
+    function run(program,invoke) {
+      return runGameScript(program,(name,...args)=>{
+        if(name!=='talk'&&name!=='newtalk'&&name!=='oldtalk')reading.boundary();
+        return invoke(name,...args);
+      });
+    }
     let errorText;
     try {
-      const result = await playGameEvent({ program: await readEventProgram(id), run: runGameScript,
+      const result = await playGameEvent({ program: await readEventProgram(id), run,
         game, catalog, sceneId: scene.id, eventSlot: slot, usedItem, view: {
           words:tr,
           getProgram: readEventProgram,
           getScene: sceneId => sceneFor(json, game, sceneId),
           preview: previewScene,
           talk(text, head, style, voice) {
-            canvas.dataset.event = 'talk';
-            return dialogue.talk({ text, head, style, voice });
+            const line={text,head,style,voice};
+            return reading.read(line,()=>{
+              canvas.dataset.event = 'talk';
+              return dialogue.talk(line);
+            });
           },
           message: showMessage,
           oldTalk: id => json(`/api/talk/${id}`),
-          ask(title) {
+          ask(title,offer) {
             canvas.dataset.event = 'choice';
+            if(offer){
+              const {price,money}=offer;
+              const detail=price===0?tr('inn.recovery'):money<price?
+                tr('inn.short',{money,amount:price-money}):tr('inn.balance',{money,amount:money-price});
+              return menu.choose(price===0?tr('inn.free'):tr('inn.price',{price}),[
+                {label:tr(price===0?'inn.rest':'inn.stay'),value:true},
+                {label:tr('inn.decline'),value:false}
+              ],listeners.signal,2,{showBack:false,detail});
+            }
             return menu.askJoin(listeners.signal, title);
           },
           reward: (id, count) => showItemReward(id, count, 'event'),
@@ -1195,6 +1226,7 @@ async function openMap(game, destination, takePreparedHome) {
       ({ x, y, facing } = position);
       await previewScene(scene);
     } finally {
+      eventReading = undefined;
       if (!closing) {
         root.alpha = 1;
         cameraOverride = forcedPlayerPicture = undefined;
@@ -1240,13 +1272,25 @@ async function openMap(game, destination, takePreparedHome) {
     return menu.choose(tr(loading?'save.selectLoad':'save.selectWrite'), choices, listeners.signal, 2);
   }
 
-  async function openWorldMenu(bagOnly) {
+  async function openWorldMenu(bagOnly, nearby = false) {
     worldMenuActive = true;
     held = undefined;
     pointerWalk = undefined;
     if (worldNavigation) worldNavigation.hide();
     updateExploreControls();
     try {
+      if (nearby) {
+        const places = travel.nearby({x,y});
+        if (!places.length) {
+          worldNavigation.show('unreachable',tr('map.noneNearby'),tr('map.explore'),true);
+          return;
+        }
+        const target = await menu.choose(tr('map.nearby'), places.map(({name,steps,target}) => ({
+          label:name, detail:steps ? tr('map.steps',{n:steps}) : tr('map.atGate'), value:target
+        })),listeners.signal);
+        if (target && !closing && !listeners.signal.aborted) queueWalk(target);
+        return;
+      }
       await showWorldMenu({ menu, signal: listeners.signal, game, catalog, bagOnly, canUseGear, actions: {
         history: journal.hasEntries ? () => journal.show() : undefined,
         useQuestItem(itemId) {
@@ -1322,6 +1366,7 @@ async function openMap(game, destination, takePreparedHome) {
   }
 
   function showBattleResult(state) {
+    battle.drawnFrame = undefined;
     canvas.dataset.trainer = 'result';
     canvas.dataset.battleResult = state.result ? 'win' : 'loss';
     delete canvas.dataset.battlePrompt;
@@ -1360,8 +1405,8 @@ async function openMap(game, destination, takePreparedHome) {
     battle.drawnFrame = undefined;
   }
 
-  function needsBattleConfirmation(type, touch) {
-    return type === 'magic' || type === 'dart' || touch && type === 'move';
+  function needsBattleConfirmation(type) {
+    return type === 'magic' || type === 'dart' || type === 'move';
   }
 
   function syncBattleCursor() {
@@ -1369,6 +1414,7 @@ async function openMap(game, destination, takePreparedHome) {
     const selection = state.selection;
     if (battle.selection !== selection) {
       battle.selection = selection;
+      battle.aimPinned = false;
       const cells = selection?.cells ?? [];
       const enemies = new Set(state.roles.filter(role => role.side !== state.turn?.side && !role.dead)
         .map(role => role.x + ',' + role.y));
@@ -1377,7 +1423,7 @@ async function openMap(game, destination, takePreparedHome) {
       // A sole reachable tile cannot be selected by shifting the cursor.
       // Preview it, keeping explicit confirmation in the player's hands.
       const soleMove = selection?.type === 'move' && cells.length === 1;
-      setBattleCursor(cell, soleMove || !touchExploration.matches || !needsBattleConfirmation(selection?.type, true));
+      setBattleCursor(cell, soleMove || !touchExploration.matches || !needsBattleConfirmation(selection?.type));
       if (selection) canvas.dataset.battleCommandMode = selection.type;
       else delete canvas.dataset.battleCommandMode;
     }
@@ -1402,7 +1448,7 @@ async function openMap(game, destination, takePreparedHome) {
         distance = score;
       }
     }
-    if (best) setBattleCursor(best);
+    if (best) { battle.aimPinned = true; setBattleCursor(best); }
   }
 
   function chooseBattleCell(cell) {
@@ -1461,9 +1507,10 @@ async function openMap(game, destination, takePreparedHome) {
       canvas.dataset.battlePreview = 'invalid';
       return;
     }
+    battle.aimPinned = true;
     setBattleCursor(selectable);
-    const touch = point.source === 'touch' || touchExploration.matches;
-    if (needsBattleConfirmation(state.selection.type, touch)) return;
+    // Board taps only aim. The visible action (or Enter) commits on all devices.
+    if (needsBattleConfirmation(state.selection.type)) return;
     chooseBattleCell(selectable);
   }
 
@@ -1508,6 +1555,18 @@ async function openMap(game, destination, takePreparedHome) {
       return;
     }
     if (prompt || state.pendingResult !== null) return;
+    if (battleArena && ['Equal','Minus','KeyC'].includes(code)) {
+      if (code === 'KeyC') {
+        if (!stillBattle.matches) lensOptions.animate = !lensOptions.animate;
+      } else {
+        const increment = code === 'Equal' ? 1 : -1;
+        lensOptions.zoom = Math.max(6, Math.min(16, Math.round(lensOptions.zoom * 10) + increment)) / 10;
+      }
+      battleArena.setLensOptions(lensOptions);
+      battle.drawnFrame = undefined;
+      requestFrame();
+      return;
+    }
     if (code === 'Escape' && state.selection) model.cancelSelection();
     else if (code === 'Escape' || code === 'KeyR') {
       canvas.dataset.battlePrompt = code === 'KeyR' ? 'restart' : 'surrender';
@@ -1585,6 +1644,7 @@ async function openMap(game, destination, takePreparedHome) {
 
   function queueWalk(target) {
     if (!target || !fits(scene, target.x, target.y)) {
+      if (!worldNavigation) hint.textContent=tr('map.noPath');
       if (worldNavigation) {
         held = pointerWalk = undefined;
         worldNavigation.show('unreachable',tr('route.unreachable'),tr('route.select'),true);
@@ -1598,6 +1658,7 @@ async function openMap(game, destination, takePreparedHome) {
     const destination = isWorld ? { ...target, name:entrance?.name??tr('route.target') } : undefined;
     if (!path) {
       if (destination) worldNavigation.show('unreachable',destination.name,tr('route.noPath'),true);
+      else hint.textContent=tr('map.noPath');
       return;
     }
     pointerWalk = { ...route, destination };
@@ -1978,10 +2039,26 @@ async function openMap(game, destination, takePreparedHome) {
       }
       return;
     }
-    const interaction = !repeat && isConfirm(code) && !move ? facingEvent() : undefined;
-    if (interaction) {
+    if (!repeat && isConfirm(code) && !move) {
       consume();
-      void dispatchEvent(interaction);
+      if (isWorld) {
+        void openWorldMenu(false,true);
+        return;
+      }
+      const interaction = facingEvent();
+      if (interaction) {
+        void dispatchEvent(interaction);
+        return;
+      }
+      // A second deliberate press is required to open a chest or start an
+      // event. Never pick a side on the player's behalf between two actors.
+      const neighbours = facingOffsets.map((_,i)=>i).filter(i=>travel.face(x,y,i));
+      if (neighbours.length===1) {
+        held = pointerWalk = undefined;
+        facing = neighbours[0];
+        requestFrame();
+        hint.textContent=tr('map.turn');
+      } else hint.textContent=tr('map.face');
       return;
     }
     if (!repeat && !move && (code === 'Escape' || code === 'KeyB')) {
@@ -2039,17 +2116,22 @@ async function openMap(game, destination, takePreparedHome) {
       const reading=openingActive||trainerActive||recruitActive||eventActive;
       return {visible:!closing&&!reading&&!worldMenuActive&&!battle&&!menu.active&&!journal.open&&!dialogue.presenting,
         canMove:!reading&&!worldMenuActive&&!eventEnded,canInteract:!eventEnded,reading,
-        showExit:exitGuideVisible,showMovement:touchExploration.matches,showHistory:false,showSkipRead:false};
+        world:isWorld,showExit:exitGuideVisible,showMovement:touchExploration.matches,showHistory:false,showSkipRead:false};
     },
     onMoveDown:code=>pressGameKey(code,false),
     onMoveUp:code=>{if(held===code){held=undefined;dirty=true;}},
     onCommand:code=>pressGameKey(code,false),
-    onExit:goToOpeningExit,onHistory:()=>journal.show(),onSkipRead:skipKnownOpening
+    onExit:goToOpeningExit,onHistory:()=>journal.show(),onSkipRead:skipKnownDialogue
   });
   addEventListener('blur',()=>{explore.clearHeld('blur');nativeInput.suspend('blur');},{signal:listeners.signal});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'){explore.clearHeld('hidden');nativeInput.suspend('hidden');}},{signal:listeners.signal});
-  function skipKnownOpening() {
-    if (!openingActive || !dialogue.waiting || !openingReading?.start(openingCommand)) return;
+  function skipKnownDialogue() {
+    if (!dialogue.waiting) return;
+    if (!openingActive) {
+      if(eventReading?.skip())dialogue.skip();
+      return;
+    }
+    if (!openingReading?.start(openingCommand)) return;
     if (dialogue.skip()) canvas.dataset.opening = 'running';
   }
   function goToOpeningExit() {
@@ -2074,7 +2156,8 @@ async function openMap(game, destination, takePreparedHome) {
   },{signal:listeners.signal});
   function updateBattleHover() {
     const state=battle?.model.state;
-    if(nativeHost.game.device!=='mouse'||!state?.canAct||state.selection?.type!=='move'
+    // Keep the chosen tile fixed while the pointer travels to Confirm.
+    if(nativeHost.game.device!=='mouse'||!state?.canAct||battle.aimPinned||state.selection?.type!=='move'
       ||menu.active||canvas.dataset.battlePrompt)return;
     const point=nativeHost.game.toStage(nativeHost.game.pointer.x,nativeHost.game.pointer.y);
     if(uiOwnsStagePoint(point))return;

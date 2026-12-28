@@ -156,6 +156,7 @@ function rowCard(row,columns,mode,upright,solo) {
   const titleBudget=action?19:compact?5.6:small?(mode==='choice'&&!row.image?14:8):25;
   const label=text(undefined,trim(title,titleBudget),{
     fontFamily:displayFont,size:world?upright?17:15:solo?21:compact?15:small?17:18,
+    align:mode==='choice'&&small&&!caption&&!row.image?'center':'left',
     bold:true,height:caption&&!solo?22:28,color:row.disabled?C.muted:C.cream
   });
   const captionLines=mode==='member'&&upright?wrap(caption,17,3):[trim(caption,small?14:35)];
