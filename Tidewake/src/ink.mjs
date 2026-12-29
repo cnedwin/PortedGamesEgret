@@ -1,3 +1,5 @@
+import { portraitPixels } from './portrait-pixels.mjs';
+import { createReadings } from './helm-readings.mjs';
 import { markFor, plate, lettering, mount } from './brass.mjs';
 import * as levels from './view/atlas-levels.mjs';
 import { createAtlas } from './atlas.mjs';
@@ -25,6 +27,7 @@ export function createInk(game, app, fail) {
     photos = layer(),
     panels = layer(),
     pens = layer();
+  const readings = createReadings(game, pens);
   const atlasView = createAtlas(game, photos, app);
   const fills = [],
     hits = [],
@@ -103,14 +106,19 @@ export function createInk(game, app, fail) {
         .drawRect(0, 0, w, h).endFill();
     }
   }
-  function preloadCrew() {
-    if (loading || atlas) return;
+  const tiles = [];
+  const decode = (url, split = false) => portraitPixels(url, split, scope.signal).catch(() => null);
+  const repaint = () => { if (app.page !== 'sea') app.dirty = true; };
+  function preloadCrew(split = true) {
+    if (loading || atlas || tiles.length) return;
     loading = true;
-    game
-      .loadTexture(new URL('../assets/crew.jpg', import.meta.url).href)
-      .then((tex) => {
-        atlas = tex;
-        app.dirty = true;
+    const url = new URL('../assets/crew.jpg', import.meta.url).href;
+    (split ? decode(url, true) : Promise.resolve(null))
+      .then(async slices => {
+        if (scope.signal.aborted) return;
+        if (slices) tiles.push(...slices.map(pixels => ({ pixels })));
+        else atlas = await game.loadTexture(url);
+        repaint();
       })
       .catch((e) => console.warn('Portraits', e))
       .finally(() => {
@@ -122,13 +130,23 @@ export function createInk(game, app, fail) {
   function portraitLevel(name, apply, ready, staged) {
     let full, preview;
     async function load(url, small) {
+      if (!small) {
+        const pixels = await decode(url);
+        if (scope.signal.aborted) return;
+        if (pixels) {
+          apply(pixels[0], 1774, 887, false);
+          app[staged] = app[ready] = true;
+          repaint();
+          return;
+        }
+      }
       const tex = await game.loadTexture(url);
       try {
         const image = tex.value.imageData;
         apply(copyImageData2DPixels(image), image.width, image.height, small);
         app[staged] = true;
         if (!small) app[ready] = true;
-        app.dirty = true;
+        repaint();
       } finally {
         tex.release();
       }
@@ -178,19 +196,39 @@ export function createInk(game, app, fail) {
       pic.scaleX = pic.scaleY = size / 250;
       return;
     }
-    if (!atlas) {
+    // The receipt uses one face, not a 6 MiB texture. Keep unused tiles in
+    // CPU memory and give each visible face a single scope-owned lease.
+    const tile = tiles[id];
+    if (tile && !tile.lease) {
+      tile.loading ??= game.textureFromPixels(442, 442, tile.pixels)
+        .then(lease => {
+          tile.lease = lease;
+          tile.pixels = null;
+          repaint();
+        })
+        .catch(error => {
+          // Fall back once to the original atlas if a tile lease is refused.
+          tiles.length = 0;
+          console.warn('Portrait tile', error);
+          if (!scope.signal.aborted) preloadCrew(false);
+        });
+      return;
+    }
+    const lease = tile?.lease ?? atlas;
+    if (!lease) {
       preloadCrew();
       return;
     }
-    const pic = (icons[ni] ??= photos.addChild(scope.use(new Bitmap(atlas))));
+    const pic = (icons[ni] ??= photos.addChild(scope.use(new Bitmap(lease))));
     ni++;
     pic.visible = true;
     pic.x = x;
     pic.y = y;
-    if (pic.frameId !== id) {
+    if (pic.frameId !== id || pic.textureLease !== lease) {
+      if (pic.textureLease !== lease) pic.textureLease = lease;
       pic.sourceRect = {
-        x: Math.round(443.5 * (id % 4)) + 3,
-        y: Math.round(443.5 * Math.floor(id / 4)) + 3,
+        x: tile ? 3 : Math.round(443.5 * (id % 4)) + 3,
+        y: tile ? 3 : Math.round(443.5 * Math.floor(id / 4)) + 3,
         width: 436,
         height: 436,
       };
@@ -201,16 +239,31 @@ export function createInk(game, app, fail) {
   function place(p) {
     if (!p.label || !p.slot) return;
     const { x, y, w, h, align, size } = p.slot,
-      b = p.label.bounds,
-      d = p.label.display;
+      d = p.label.display,
+      b = p.label.bounds ?? d.getStatus().metrics?.contentBounds;
+    if (!b) return;
     const scale = Math.min(size / p.px, w / Math.max(1, b.width), h / Math.max(1, b.height));
     d.scaleX = d.scaleY = scale;
     d.x = x + (w - b.width * scale) * align - b.x * scale;
     d.y = y + (h - b.height * scale) / 2 - b.y * scale;
     d.visible = true;
   }
+  // Hidden slots from the previous menu must not keep whole atlas pages
+  // alive during a voyage. Keep prepared helm keys warm across overlays.
+  function retire(p) {
+    if (p.sticky || p.wait || !p.label || p.asleep) return;
+    p.label.setRasterActive(false);
+    p.asleep = true;
+  }
   function update(p) {
     if (!p.label || p.wait) return;
+    if (p.asleep) {
+      p.asleep = false;
+      p.label.text = p.value;
+      p.label.setRasterActive(true);
+      finish(p);
+      return;
+    }
     if (p.label.text === p.value) {
       place(p);
       return;
@@ -226,7 +279,7 @@ export function createInk(game, app, fail) {
       .then(() => {
         pending--;
         p.wait = false;
-        if (!p.slot) return;
+        if (!p.slot) return retire(p);
         if (shown !== p.value) update(p);
         else place(p);
         invalidate();
@@ -241,7 +294,11 @@ export function createInk(game, app, fail) {
     // Keep prepared captions in their own slots. A reload countdown or
     // translated caption must never replace a label on the compass.
     const face = [px, color, bold].join('-');
-    const key = reserve || fixed.has(value) ? face + ':' + value : face;
+    // Rapidly changing readings must not fill and compact the shared caption
+    // atlas. A TextField uses the same font, colour and layout in its own raster.
+    const moving = !reserve && (app.page === 'sea' || app.page === 'duel') && !fixed.has(value) && /[0-9]/.test(value);
+    if (moving && bold && !display && readings.draw(String(value), x, y, w, h, size, color, align)) return;
+    const key = moving ? 'meter:' + face : reserve || fixed.has(value) ? face + ':' + value : face;
     if (reserve) {
       fixed.add(value);
       if (labels.has(key)) return;
@@ -249,22 +306,22 @@ export function createInk(game, app, fail) {
     if (!labels.has(key)) labels.set(key, { used: 0, list: [] });
     const type = labels.get(key),
       index = reserve ? 0 : type.used++,
-      p = (type.list[index] ??= { px });
+      p = (type.list[index] ??= { px, sticky: reserve });
     p.value = String(value);
     p.slot = reserve ? null : { x, y, w, h, size, align };
     if (!p.start) {
       p.start = true;
       pending++;
-      game
-        .createAtlasLabel({
-          scope,
-          text: p.value,
-          fontSize: px,
-          fontFamily: display ? serif : sans,
-          fontWeight: bold ? 700 : 400,
-          color,
-          locale: app.c.lang,
-        })
+      const create = moving ? game.createLabel : game.createAtlasLabel;
+      create({
+        scope,
+        text: p.value,
+        fontSize: px,
+        fontFamily: display ? serif : sans,
+        fontWeight: bold ? 700 : 400,
+        color,
+        locale: app.c.lang,
+      })
         .then((label) => {
           pending--;
           p.label = label;
@@ -340,6 +397,7 @@ export function createInk(game, app, fail) {
     for (const t of labels.values()) t.used = 0;
   }
   function end() {
+    readings.end();
     for (let i = nf; i < fills.length; i++) fills[i].visible = false;
     for (let i = nh; i < hits.length; i++) {
       const h = hits[i];
@@ -353,11 +411,14 @@ export function createInk(game, app, fail) {
         const p = t.list[i];
         p.slot = null;
         if (p.label) p.label.display.visible = false;
+        retire(p);
       }
     invalidate();
   }
   return {
     gunPlane,
+    warmReadings: readings.warm,
+    get readingsReady() { return readings.ready; },
     // Use the actual atlas and label pool. No temporary controls, visible
     // pixels, extra input targets or invalidations while these settle.
     reserveCaption(value, size, bold = true) {

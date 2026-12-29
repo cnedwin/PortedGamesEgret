@@ -1,8 +1,9 @@
 import test from 'node:test';
-import { gzipSync } from 'node:zlib';
+import { brotliDecompressSync, gzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { runInNewContext } from 'node:vm';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -52,9 +53,25 @@ test('Tidewake keeps Egret external and delivers every launch module at its orig
   }
   assert.deepEqual(stageRecovery(root), ['Tidewake']);
   assert.ok(read(page).includes('await import("./' + entry + '")'));
+  const staged = read(page);
+  const hooks = [...staged.matchAll(/<script>(globalThis\.demoStaticReady=[\s\S]+?)<\/script>/g)];
+  assert.equal(hooks.length, 2);
+  assert.ok(hooks[0].index < staged.indexOf('<script type="importmap">'));
+  assert.ok(staged.lastIndexOf('data-demo-hint="modulepreload"') < hooks[1].index);
+  const link = { dataset: { demoHint: 'modulepreload' }, removeAttribute() {} };
+  const tab = { location: { origin, href: site + 'Tidewake/' }, navigator: {}, document: { querySelectorAll: () => [link] }, setTimeout, clearTimeout };
+  runInNewContext(hooks[0][1], tab);
+  await tab.demoStaticReady;
+  assert.equal(link.rel, undefined, 'the import graph is not parsed yet');
+  runInNewContext(hooks[1][1], tab);
+  await tab.demoStaticReady;
+  assert.equal(link.rel, 'modulepreload');
   const worker = read(join(dir, 'demo-static.js'));
   const pack = JSON.parse(worker.match(/\(self,(\{"name":"Tidewake\/engine-.+?\})\)\);/)[1]);
   const bytes = readFileSync(join(root, pack.name));
+  assert.deepEqual(brotliDecompressSync(readFileSync(join(dir, entry + '.br'))), readFileSync(join(dir, entry)));
+  const source = brotliDecompressSync(readFileSync(join(root, pack.name + '.br')));
+  assert.equal(source.length, pack.length);
   assert.ok(bytes.length < 520000, 'startup unexpectedly includes the full engine');
   for (const target of Object.values(scoped)) assert.ok(Object.hasOwn(pack.offsets, target.slice(3)));
   assert.equal('sha256-' + createHash('sha256').update(bytes).digest('base64'), pack.integrity);
@@ -78,6 +95,22 @@ test('Tidewake keeps Egret external and delivers every launch module at its orig
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), file);
   }));
   assert.equal(calls, 1);
+  const plain = (body, metadata = pack) => engineTransport({
+    location: { origin },
+    fetch(url, opts) {
+      assert.equal(opts.headers.Accept, 'application/vnd.egret.modules, application/octet-stream');
+      return new Response(body, { headers: { 'Content-Type': 'application/vnd.egret.modules' } });
+    },
+  }, metadata);
+  const transfer = plain(source);
+  for (const name of names) {
+    const file = readFileSync(join(root, name));
+    const response = await transfer(new Request(site + name), name, [file.length]);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), file);
+  }
+  for (const refused of [plain(source.subarray(1)), plain(source, { ...pack, sourceIntegrity: 'wrong' })]) {
+    assert.equal(await refused(new Request(site + names[0]), names[0], [1]), undefined);
+  }
 });
 
 test('Tidewake falls back to full entries for new imports without narrowing the public map', async t => {
@@ -155,4 +188,44 @@ test('progress beyond five seconds is kept, but a wrong digest never supplies co
   assert.equal(aborted, false);
   assert.equal(await result.text(), data.toString());
   assert.equal(await get({ ...pack, integrity: 'sha256-wrong' }), undefined);
+});
+
+test('only the first Tidewake install with an open game warms one verified pack without delaying activation', async () => {
+  const home = site + 'Tidewake/';
+  const path = shared + '/engine/dist/index.js';
+  const code = Buffer.from('export const ready = true;');
+  const body = gzipSync(code);
+  const pack = {
+    name: 'Tidewake/engine-test.pack', offsets: { [path]: 0 }, length: code.length,
+    integrity: 'sha256-' + createHash('sha256').update(body).digest('base64'), size: body.length,
+  };
+  for (const [active, saveData, url, shouldStart] of [
+    [true, false, home, false], [false, true, home, false], [false, false, site + 'JY/', false],
+    [false, false, home + '?lang=en', true],
+  ]) {
+    const requests = [];
+    let install, respond;
+    const scope = {
+      location: { origin }, registration: { scope: home, active }, navigator: { connection: { saveData } },
+      clients: { matchAll: async () => [{ url }] },
+      addEventListener(type, fn) { if (type === 'install') install = fn; },
+      fetch(url, options) {
+        requests.push([url.href, options.priority]);
+        return new Promise(resolve => { respond = resolve; });
+      },
+    };
+    const get = engineTransport(scope, pack);
+    let pending;
+    install({ waitUntil(promise) { pending = promise; } });
+    await pending;
+    if (!shouldStart) {
+      assert.deepEqual(requests, []);
+      continue;
+    }
+    assert.deepEqual(requests, [[site + pack.name, 'high']]);
+    const module = get(new Request(site + path), path, [code.length, '', 'text/javascript']);
+    respond(new Response(body));
+    assert.equal(await (await module).text(), code.toString());
+    assert.equal(requests.length, 1);
+  }
 });

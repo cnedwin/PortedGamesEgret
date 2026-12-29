@@ -188,6 +188,10 @@ export function createSea(scene, sky = seaSky()) {
     staged = null;
   }
   function preparePassage(port) {
+    if (port === lastPort && coasts && quay) {
+      discardPassage();
+      return true;
+    }
     if (staged?.port !== port) {
       discardPassage();
       staged = { port, parts: coastSections(port, materials.shore, materials.leaf) };
@@ -255,11 +259,14 @@ export function createSea(scene, sky = seaSky()) {
         scene.background = scene.environment = dusk ? sunset : sky;
         setColor3D(hemi.color, dusk ? 0xb0b5ef : 0xb7d7fc);
       }
-      lastPort = port;
-      if (quay) disposeSubtree3D(quay, { keep: [materials.quay, materials.leaf] });
-      quay = prepared?.quay ?? buildQuay(port, materials.quay, materials.leaf);
-      if (prepared) prepared.quay = null;
-      scene.addChild(quay);
+      // Daylight changes the illumination, not the port's vertex buffers.
+      if (lastPort !== port) {
+        lastPort = port;
+        if (quay) disposeSubtree3D(quay, { keep: [materials.quay, materials.leaf] });
+        quay = prepared?.quay ?? buildQuay(port, materials.quay, materials.leaf);
+        if (prepared) prepared.quay = null;
+        scene.addChild(quay);
+      }
       const [shallow, deep, fade, mist, light, exposure] = palette;
       scene.fog = { kind: 'linear', color: linearColor3D(mist), near: 31, far: port === 2 ? 191 : 236 };
       scene.backgroundIntensity = exposure;

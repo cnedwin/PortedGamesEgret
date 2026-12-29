@@ -296,6 +296,8 @@ try {
   await until(page, () => window.tidewake.state.sea?.t >= 3.1);
   checks.push([started.includes('crew.jpg') && started.includes('complexion.jpg') &&
     !started.includes('battery.m4a'), 'Full face and receipt atlases load at sea, no duplicate first gun']);
+  const helm = await page.evaluate(() => tidewake.helmStatus);
+  checks.push([helm.glyphs, 'Helm glyph page ready during live gunnery']);
   report('House of Sails', checks, page.problems);
 } finally {
   try {

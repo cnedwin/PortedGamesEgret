@@ -1,6 +1,6 @@
 // Protect native module and image requests that never pass through window.fetch.
 // No navigation handling, persistent asset cache, game data or save routes.
-import { gzipSync } from 'node:zlib';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -62,10 +62,20 @@ export function packTidewake(root, html, files) {
     return bytes;
   });
   if (length > 5 * 1024 * 1024) throw Error('Review Tidewake startup graph size');
-  const data = gzipSync(Buffer.concat(parts), { level: 9 });
+  const raw = Buffer.concat(parts);
+  const data = gzipSync(raw, { level: 9 });
   const name = 'Tidewake/engine-' + createHash('sha256').update(data).digest('hex').slice(0, 20) + '.pack';
   writeFileSync(join(root, name), data, { flag: 'wx' });
-  return { name, offsets, length, size: data.length, integrity: 'sha256-' + digest(data) };
+  // Optional HTTP representations, scoped to the two hashed startup files.
+  // An ordinary static host still serves exactly the original ESM and gzip.
+  const entry = html.match(/<script type="module" src="(src\/launch-[a-f0-9]{20}\.mjs)">/)?.[1];
+  if (entry) {
+    const script = join(root, 'Tidewake', entry);
+    writeFileSync(script + '.br', brotliCompressSync(readFileSync(script)), { flag: 'wx' });
+    writeFileSync(join(root, name + '.br'), brotliCompressSync(raw), { flag: 'wx' });
+  }
+  return { name, offsets, length, size: data.length, integrity: 'sha256-' + digest(data),
+    sourceIntegrity: 'sha256-' + digest(raw) };
 }
 
 // Serialized only into Tidewake's worker. A single cancelled import must
@@ -87,10 +97,14 @@ export function engineTransport(scope, pack) {
       progress();
       const response = await scope.fetch(new URL('/Demo/' + pack.name, scope.location.origin), {
         mode: 'same-origin', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
-        signal: controller.signal,
+        signal: controller.signal, priority: 'high',
+        headers: { Accept: 'application/vnd.egret.modules, application/octet-stream' },
       });
       if (response.status !== 200 || !response.body) return;
-      const data = new Uint8Array(pack.size);
+      // Only the negotiated representation is already decoded by the HTTP
+      // stack. Authenticate the exact bytes in either case before slicing.
+      const plain = response.headers.get('Content-Type') === 'application/vnd.egret.modules';
+      const data = new Uint8Array(plain ? pack.length : pack.size);
       const reader = response.body.getReader();
       let offset = 0;
       while (true) {
@@ -106,7 +120,9 @@ export function engineTransport(scope, pack) {
       }
       if (offset !== data.length) return;
       const hash = await crypto.subtle.digest('SHA-256', data);
-      if ('sha256-' + btoa(String.fromCharCode(...new Uint8Array(hash))) !== pack.integrity) return;
+      const expected = plain ? pack.sourceIntegrity : pack.integrity;
+      if ('sha256-' + btoa(String.fromCharCode(...new Uint8Array(hash))) !== expected) return;
+      if (plain) return data.buffer;
       const stream = new Response(data).body.pipeThrough(new DecompressionStream('gzip'));
       const bytes = await new Response(stream).arrayBuffer();
       if (bytes.byteLength === pack.length) return bytes;
@@ -115,10 +131,23 @@ export function engineTransport(scope, pack) {
       clearTimeout(deadline);
     }
   }
+  // A first visit can start the shared request during installation. Do not
+  // wait for the pack before activating the worker or starting the launch
+  // script. No speculative transfer for background updates or other tabs.
+  const loadPack = () => startup ??= download().catch(() => null);
+  const home = 'https://egret.com/Demo/Tidewake/';
+  if (scope.registration?.scope === home) scope.addEventListener('install', event => {
+    if (scope.registration.active || scope.navigator.connection?.saveData ||
+        typeof DecompressionStream !== 'function' || typeof TransformStream !== 'function' ||
+        !('integrity' in Request.prototype)) return;
+    event.waitUntil(scope.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+      if (windows.some(client => client.url.startsWith(home))) void loadPack();
+    }).catch(() => {})); // The first module request can always start it instead.
+  });
   return async (request, path, record) => {
     if (!Object.hasOwn(pack.offsets, path) || typeof DecompressionStream !== 'function') return;
     request.signal.throwIfAborted();
-    const bytes = await (startup ??= download().catch(() => null));
+    const bytes = await loadPack();
     request.signal.throwIfAborted();
     if (!bytes) return;
     const start = pack.offsets[path];
@@ -278,11 +307,18 @@ export function stageRecovery(directory) {
     const version = digest(worker).replace(/[^a-zA-Z0-9]/g, '').slice(0, 20);
     // Speculative preloads can retain a failed response even after a worker
     // has taken control. Restore the hints before the first module executes.
-    const wait = '<script>globalThis.demoStaticReady=(async()=>{if(location.origin==="https://egret.com")' +
+    const register = '<script>globalThis.demoStaticReady=(async()=>{if(location.origin==="https://egret.com")' +
       '{let timer;try{await Promise.race([(' + enableRecovery + ')("' + folder + '","' + version + '"),' +
-      'new Promise(r=>{timer=setTimeout(r,20000)})]);}finally{clearTimeout(timer)}}' +
+      'new Promise(r=>{timer=setTimeout(r,20000)})]);}finally{clearTimeout(timer)}}';
+    // On slow connections start registration before the long Tidewake import
+    // map and module list arrive. Only release hints after parsing them all.
+    const early = pack && html.includes('<script type="importmap">');
+    const hints =
       'for(const link of document.querySelectorAll("link[data-demo-hint]")){' +
-      'link.rel=link.dataset.demoHint;link.removeAttribute("data-demo-hint");}})()</script>';
+      'link.rel=link.dataset.demoHint;link.removeAttribute("data-demo-hint");}';
+    const wait = early
+      ? '<script>globalThis.demoStaticReady=globalThis.demoStaticReady.then(()=>{' + hints + '})</script>'
+      : register + hints + '})()</script>';
     const barrier = 'await globalThis.demoStaticReady;\n';
     const open = src ? 'await import(' + JSON.stringify('./' + src[1].replace(/^\.\//, '')) + ').catch(e=>{' +
       (src[2] ? 'window.showCampusRetry();' : 'globalThis.egretLaunch?.fail();') + 'throw e;});' : '';
@@ -290,7 +326,7 @@ export function stageRecovery(directory) {
     // An early failed preload poisons that URL in the document's module map.
     const staged = ['NineProvinces', 'StarBanner'].includes(folder)
       ? html.replace(/link\.rel\s*=\s*'modulepreload';/g, "link.dataset.demoHint = 'modulepreload';")
-      : html;
+      : early ? html.replace('<script type="importmap">', () => register + '})()</script>\n<script type="importmap">') : html;
     const next = staged.replace(/(<link\b[^>]*?\s)rel="((?:module)?preload)"/gi, '$1data-demo-hint="$2"')
       .replace('</head>', () => wait + '\n</head>').replace(tag, () => '<script type="module">' + barrier + open);
     if (!next.includes('globalThis.demoStaticReady=')) throw Error('No head in ' + folder);

@@ -249,7 +249,7 @@ async function warm(page, aliases, graph, output, profiles) {
   if (launch) {
     for (const name of launch.entries) visit(profiles.get(name)?.path ?? aliases.get(name));
     // These are dynamic in the engine but mandatory for the very first menu.
-    for (const name of ['webgl2', 'hover', 'input/BrowserHoverInput', 'text']) {
+    for (const name of ['webgl2', 'hover', 'input/BrowserHoverInput', 'text', 'game/browserGameGlyphFont']) {
       visit('engine/dist/web/' + name + '.js');
     }
   } else {
