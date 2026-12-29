@@ -29,6 +29,7 @@ import { prepareSailingPrograms, prepareWaterProgram } from './view/sea.mjs';
 import { createDuelView, createStudy } from './view/duel.mjs';
 import { createSound } from './audio.mjs';
 import { createInk } from './ink.mjs';
+import { deckKeys } from './deck-keys.mjs';
 import { clearChannel, obscured } from './sim/seamanship.mjs';
 import { muster } from './sim/strait.mjs';
 import { bindGunnery } from './gunnery.mjs';
@@ -198,6 +199,7 @@ async function main() {
   );
   const held = new Set(),
     taps = new Set();
+  const deckInput = scope.use(deckKeys(actions, taps));
   let shipView,
     snapshot = '',
     worldView,
@@ -221,6 +223,7 @@ async function main() {
   }
   function go(page) {
     gunnery.cancel();
+    if (page === 'sea' || page === 'duel') deckInput.cross();
     if (page === 'shore' || page === 'duel') waitForRelease = actions.pressed('interact');
     if (page === 'captains') a.signFrom = a.page;
     a.page = page;
@@ -740,7 +743,7 @@ async function main() {
     },
   };
   function pressed(k) {
-    return held.has(k) || taps.has(k) || (Object.hasOwn(binds, k) && actions.pressed(k));
+    return held.has(k) || taps.has(k) || (Object.hasOwn(binds, k) && deckInput.pressed(k));
   }
   function handle() {
     browser.poll();
@@ -754,6 +757,7 @@ async function main() {
     if (!actions.pressed('interact')) waitForRelease = false;
     const just = (k) => actions.justPressed(k);
     if (gunnery.cancelOnEscape(just('back'))) return;
+    if (a.page === 'duel' || (a.page === 'sea' && !a.sight)) deckInput.latch(a.page === 'duel', waitForRelease);
     if (just('back')) {
       if (['scope', 'parley', 'redirect'].includes(a.page)) go('sea');
       else if (a.page === 'course') a.course();
