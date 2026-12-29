@@ -101,8 +101,8 @@ function skyProbe(size, dusk = false) {
   return { step, finish: () => new CubeTexture3D(faces, { mipmaps: true }) };
 }
 
-export function* skyRows(size) {
-  const sky = skyProbe(size);
+export function* skyRows(size, dusk = false) {
+  const sky = skyProbe(size, dusk);
   while (sky.step()) yield;
   return sky.finish();
 }

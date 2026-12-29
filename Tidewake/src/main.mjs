@@ -26,7 +26,7 @@ import {
 import { createOcean } from './view/ocean.mjs';
 import { prepareSky } from './view/sea-sky.mjs';
 import { prepareSailingPrograms, prepareWaterProgram } from './view/sea.mjs';
-import { buildDeck, prepareDeckPrograms, createStudy } from './view/duel.mjs';
+import { buildDeck, deckPasses, prepareDeckPrograms, createStudy } from './view/duel.mjs';
 import { createSound } from './audio.mjs';
 import { createInk } from './ink.mjs';
 import { deckKeys } from './deck-keys.mjs';
@@ -126,6 +126,7 @@ async function main() {
   const scene = new Scene3D();
   let deck,
     deckParts,
+    deckLinks,
     fightingAs = -1,
     shoreView,
     island;
@@ -708,19 +709,35 @@ async function main() {
       fightView?.dispose();
       fightView = null;
       deck = new Scene3D();
+      deckLinks = null;
       deckParts = buildDeck(deck, id);
       fightingAs = id;
     }
-    if (!deckParts) return;
+    if (needed) deckLinks = null;
+    if (!deckParts && !deckLinks) return;
     const start = performance.now();
+    if (deckLinks) {
+      const work = deckLinks;
+      do {
+        const pass = work.next();
+        if (pass.done) {
+          deckLinks = null;
+          break;
+        }
+        pass.value.catch(() => {
+          if (deckLinks === work) deckLinks = null;
+          measure('deckProgramRetry', start);
+        });
+      } while (performance.now() - start < 1);
+      return;
+    }
     do {
       const part = deckParts.next();
       if (part.done) {
         fightView = part.value;
         deckParts = null;
+        if (!needed && !parallelDeck) deckLinks = deckPasses(renderer, deck);
         if (!needed && parallelDeck) {
-          // On hosts with no parallel linking, preparePrograms would block
-          // the current battle. Leave link-on-use in place for those hosts.
           const before = performance.now();
           void prepareDeckPrograms(renderer, deck).then(
             () => measure('deckPrograms', before),
@@ -1008,8 +1025,12 @@ async function main() {
       bank -= 1 / 60;
     }
     actions.endFrame();
-    if ((a.page === 'briefing' || (a.page === 'sea' && (a.route === 2 || a.v.roam))) &&
-        a.facesReady && (!c.legacy.captain || a.companionsReady)) prepareDeck(false);
+    // Prioritise assets in order of first use. If the player sails at once,
+    // the same builders finish inline and the deck can continue at sea.
+    const canStageDeck = a.page === 'briefing'
+      ? ocean.prepareDusk() && ocean.prepareStraitFleet()
+      : a.page === 'sea' && (a.route === 2 || a.v.roam);
+    if (canStageDeck && a.facesReady && (!c.legacy.captain || a.companionsReady)) prepareDeck(false);
     const live = a.page === 'sea' || a.page === 'duel' || a.page === 'shore';
     sound.update(a.v, a.page === 'sea', c.lang);
     const geometry = game.screen,

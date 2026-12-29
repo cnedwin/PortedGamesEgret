@@ -6,7 +6,7 @@ import { createOpenSea } from './open-sea.mjs';
 import { berths, berthShift } from './berths.mjs';
 import { createEncounter } from './encounter.mjs';
 import { createPointLight3D, Mesh3D, Object3D, createUnlitMaterial3D, disposeSubtree3D } from '@egret/engine/world3d';
-import { createShip, loft } from './ship.mjs';
+import { buildShip, createShip, loft } from './ship.mjs';
 import { loadCityWalls } from './sea-pigments.mjs';
 import { createHullDamage } from './hull-damage.mjs';
 import { createSea } from './sea.mjs';
@@ -273,13 +273,45 @@ function lens() {
 
 function flotilla(root, water) {
   const pool = new Map();
+  const strait = ['sloop', 'galleon', 'brig'];
+  let pending;
   function make(s, livery) {
-    const ship = createShip(s.kind, s.enemy, livery);
+    if (!s.enemy || livery !== -1 || s.kind !== pending?.kind)
+      return equip(createShip(s.kind, s.enemy, livery), s, livery);
+    // An immediate departure finishes exactly the hull already on the stocks.
+    let part;
+    do part = pending.parts.next(); while (!part.done);
+    pending = null;
+    return equip(part.value, s, livery);
+  }
+  function equip(ship, s, livery) {
     root.addChild(ship.node);
     const damage = createHullDamage(ship.node, s.kind, s.enemy);
     return { ...ship, livery, damage, state: {}, pitch: 0, roll: 0, bob: 0 };
   }
-  return (t, dt, v, harbor, reduced, surveyHull) => {
+  // The harbour and sea share this pool. Never draw an unfinished hull, or
+  // prepare more than the single ship of each class in a Strait encounter.
+  function prepareStraitFleet() {
+    const start = performance.now();
+    do {
+      if (!pending) {
+        const kind = strait.find(k => !pool.get(k + ' pirate')?.some(ship => ship.livery === -1));
+        if (!kind) return true;
+        pending = { kind, enemy: true, parts: buildShip(kind, true) };
+      }
+      const part = pending.parts.next();
+      if (part.done) {
+        const boat = equip(part.value, pending, -1);
+        boat.node.visible = false;
+        const key = pending.kind + ' pirate';
+        if (!pool.has(key)) pool.set(key, []);
+        pool.get(key).push(boat);
+        pending = null;
+      }
+    } while (performance.now() - start < 1.4);
+    return false;
+  }
+  function update(t, dt, v, harbor, reduced, surveyHull) {
     for (const list of pool.values()) for (const ship of list) ship.used = false;
     const contacts = harbor ? null : v.roam?.contacts;
     // Distant sails use one mesh. Once close enough to hail, give them the
@@ -364,7 +396,8 @@ function flotilla(root, water) {
       boat.damage(s, t, state.windAngle, near, 1 - clamp((sink - 0.17) / 0.3));
     }
     for (const list of pool.values()) for (const boat of list) if (!boat.used) boat.node.visible = false;
-  };
+  }
+  return { update, prepareStraitFleet };
 }
 
 function lightMesh(parent, name, b, opacity = 1) {
@@ -772,7 +805,7 @@ export function createOcean(scene, game, sky) {
     const quiet = harbor || !!options.surveyHull;
     reefs(quiet ? null : v, tick);
     shoreGun(quiet ? null : v, tick);
-    boats(tick, dt, v, harbor, reduced, options.surveyHull);
+    boats.update(tick, dt, v, harbor, reduced, options.surveyHull);
     const focus = cameraRig(camera, dt, tick, v, harbor, berths[portIndex], options);
     rescue(quiet ? null : v, tick, camera);
     const combat = focus?.hp > 0 && v.status === 'sailing';
@@ -810,5 +843,5 @@ export function createOcean(scene, game, sky) {
       if (e.shipIndex === v.active) break;
     }
   }
-  return { update, onEvents };
+  return { update, onEvents, prepareStraitFleet: boats.prepareStraitFleet, prepareDusk: sea.prepareDusk };
 }

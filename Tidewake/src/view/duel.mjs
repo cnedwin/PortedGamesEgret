@@ -1078,7 +1078,7 @@ function sparks(parent, color) {
   );
 }
 
-export function prepareDeckPrograms(renderer, scene) {
+function deckDraws(scene) {
   const requests = [];
   scene.traverse((mesh) => {
     if (!(mesh instanceof Mesh3D)) return;
@@ -1093,7 +1093,17 @@ export function prepareDeckPrograms(renderer, scene) {
     else if (material.depthWrite && material.alphaMode === 'opaque')
       requests.push({ mesh, material, pass: 'depth-prepass' });
   });
-  return renderer.preparePrograms(requests);
+  return requests;
+}
+
+export function prepareDeckPrograms(renderer, scene) {
+  return renderer.preparePrograms(deckDraws(scene));
+}
+
+// Without parallel compile the driver can block on each new program. Keep
+// the engine's own variant cache and stop this slice after a slow request.
+export function* deckPasses(renderer, scene) {
+  for (const draw of deckDraws(scene)) yield renderer.preparePrograms([draw]);
 }
 
 function finish(parts) {

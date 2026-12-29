@@ -29,23 +29,34 @@ export function createSound(scope) {
     } else music?.setVolume(volume, { fade: 0.42 });
     intensity = volume;
   }
-  function play(key, volume, rate = 1, pan = 0, maxInstances = 2) {
+  // Route impacts and delayed shots through the same bus. A call can start
+  // while a broadside is still ringing, or before a distant shot arrives.
+  function duck(active) {
+    const fade = active ? 0.016 : 0.32;
+    mixer.bus('ordnance').setVolume(active ? 0.34 : 1, { fade });
+    mixer.bus('music').setVolume(active ? 0.52 : 1, { fade });
+  }
+  function play(key, volume, rate = 1, pan = 0, maxInstances = 2, bus = 'effects') {
     if (!enabled || !mixer) return;
     const sound = need(key);
-    if (sound) return mixer.play(sound, { volume, rate, pan, maxInstances });
+    if (sound) return mixer.play(sound, { volume, rate, pan, maxInstances, bus });
   }
   function hail(v, key) {
     if (v.t < nextCall || !language) return;
     const cue = play(language + '-' + key, language === 'en' ? 0.96 : 0.77, 1, 0, 1);
     if (!cue) return;
     call = cue;
+    duck(true);
     nextCall = v.t + 4.8;
     return true;
   }
   function silence() {
     queue.length = 0;
-    call?.stop({ fade: 0.04 });
-    call = null;
+    if (call) {
+      call.stop({ fade: 0.04 });
+      call = null;
+      duck(false);
+    }
     sea?.stop();
   }
   return {
@@ -61,7 +72,7 @@ export function createSound(scope) {
         return;
       }
       try {
-        mixer = scope.use(createBrowserAudio({ onError: report })).mixer;
+        mixer = scope.use(createBrowserAudio({ onError: report, buses: ['music', 'effects', 'ordnance'] })).mixer;
         for (const key of ['sail', 'steel', 'fire']) need(key);
       } catch (error) {
         report(error);
@@ -69,6 +80,10 @@ export function createSound(scope) {
     },
     update(v, live, lang) {
       if (!enabled || !mixer) return;
+      if (call?.state === 'ended') {
+        call = null;
+        duck(false);
+      }
       if (fleet !== v?.ships) {
         silence();
         fleet = v?.ships;
@@ -94,12 +109,11 @@ export function createSound(scope) {
         for (let i = queue.length - 1; i >= 0; i--) {
           const s = queue[i];
           if (v.t < s.due) continue;
-          if (v.t - s.due < 0.2) play(s.key, s.volume, s.rate, s.pan);
+          if (v.t - s.due < 0.2) play(s.key, s.volume, s.rate, s.pan, 2, 'ordnance');
           queue.splice(i, 1);
         }
         if (contact > v.t) {
-          const speaking = nextCall > v.t + 2.7;
-          score('strait', speaking ? 0.12 : actor.hp < actor.maxHp * 0.32 ? 0.31 : 0.23);
+          score('strait', actor.hp < actor.maxHp * 0.32 ? 0.31 : 0.23);
           return;
         }
       } else if (sea) {
@@ -135,9 +149,9 @@ export function createSound(scope) {
       if (v.t < strikes.get(id)) return;
       strikes.set(id, v.t + (fire ? 0.12 : 0.25));
       const gain = fire ? (heavy ? 0.86 : 0.71) : hit ? 0.63 : 0.39;
-      const volume = gain / (1 + distance / 28) * (nextCall > v.t + 2.7 ? 0.64 : 1);
+      const volume = gain / (1 + distance / 28);
       const rate = heavy ? 0.79 : e.ammo === 'grape' ? 1.23 : e.ammo === 'chain' ? 1.1 : 1;
-      if (me) play(key, volume, rate, pan);
+      if (me) play(key, volume, rate, pan, 2, 'ordnance');
       else if (queue.length < 12) queue.push({ key, pan, volume, rate, due: v.t + distance / 343 });
     },
   };

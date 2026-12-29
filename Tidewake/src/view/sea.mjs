@@ -20,7 +20,7 @@ import { coastMaterials } from './sea-pigments.mjs';
 import { createQuayLife } from './quay-life.mjs';
 import { seaLife } from './sea-life.mjs';
 import { createSquall, stormSky } from './squall.mjs';
-import { seaSky } from './sea-sky.mjs';
+import { seaSky, skyRows } from './sea-sky.mjs';
 
 const waters = [
   // Shallow tint, absorption, distance, morning haze, sun, sky.
@@ -177,7 +177,23 @@ export function createSea(scene, sky = seaSky()) {
   const stormColor = linearColor3D(0x657882);
   const materials = coastMaterials(true);
   let quay, coasts, roaming;
-  let sunset, atDusk = false;
+  let sunset, rows, atDusk = false;
+  // The chart builds only the pixels. Switching the environment here would
+  // change the harbour's light before the captain commits to sailing.
+  function prepareDusk(immediate = false) {
+    if (sunset) return true;
+    rows ??= skyRows(128, true);
+    const start = performance.now();
+    do {
+      const part = rows.next();
+      if (part.done) {
+        sunset = part.value;
+        rows = null;
+        return true;
+      }
+    } while (immediate || performance.now() - start < 2);
+    return false;
+  }
   const evening = [0x32697a, 0x14223e, 6.5, 0xe09979, 0xffbd7d, 0.92];
   const peach = linearColor3D(evening[3]);
   let lastPort = -1,
@@ -201,7 +217,8 @@ export function createSea(scene, sky = seaSky()) {
     if (lastPort !== port || dusk !== atDusk) {
       if (dusk !== atDusk) {
         atDusk = dusk;
-        scene.background = scene.environment = dusk ? (sunset ??= seaSky(128, true)) : sky;
+        if (dusk) prepareDusk(true);
+        scene.background = scene.environment = dusk ? sunset : sky;
         setColor3D(hemi.color, dusk ? 0xb0b5ef : 0xb7d7fc);
       }
       lastPort = port;
@@ -288,5 +305,5 @@ export function createSea(scene, sky = seaSky()) {
   function reflect(renderer, camera) {
     sea.renderReflection(renderer, scene, camera);
   }
-  return { update, reflect, materials, heightAt: (x, z) => sea.heightAt(x, z) };
+  return { update, prepareDusk, reflect, materials, heightAt: (x, z) => sea.heightAt(x, z) };
 }
