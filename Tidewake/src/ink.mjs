@@ -302,7 +302,7 @@ export function createInk(game, app, fail) {
     const hot = style === 1;
     const focus = index === app.focus;
     const mark = markFor(id, w, h, style);
-    const round = !!hold && w === h;
+    const round = !!hold && w === h && !hold.startsWith('brace');
     const key = [w, h, style, focus, mark, round, style === 24 ? id : ''].join('/');
     if (hit.paint !== key) {
       hit.paint = key;

@@ -1,3 +1,4 @@
+import { braceControls } from './brace-controls.mjs';
 import { passageDesk } from './passage-desk.mjs';
 import { paintHelm, radar, chartName } from './helm-ui.mjs';
 import { worldDesk } from './world-ui.mjs';
@@ -1014,6 +1015,7 @@ export function paint(ui, a, screen) {
       ctrl('attack', L('斩击  E', 'Cut E'), right - rw, low, 1, rw);
       ctrl('dodge', L('闪避  F', 'Dodge F'), right - rw, low - k - pad, 0, rw);
     } else {
+      braceControls(ui, a, { left, bot, wide, k, rx, xCenter: X + W / 2, scale: screen.scale || 1 });
       const gun = (side, key, x, id) => {
         const timer = side < 0 ? q.left : q.right,
           locked = aim(v, side, a.ammo).target;
@@ -1185,10 +1187,10 @@ export function paint(ui, a, screen) {
         battle
           ? L('WASD 移动     Q 格挡     E 攻击     F 闪避', 'WASD move     Q guard     E attack     F evade')
           : r && !target
-            ? L('A D 转向   W S 调帆   N 瞭望   G 互动', 'A D steer   W S sails   N lookout   G interact')
+            ? L('A D 转向   W S 帆量   N 瞭望   G 互动', 'A D steer   W S sails   N lookout   G interact')
             : m === 0
-              ? L('A D 转向   W S 调帆   F 借风   G 调查', 'A D steer    W S sails    F trim    G inspect')
-              : L('A D 转向   W S 调帆   Q E 舷炮   F 互动', 'A D steer    W S sails    Q E guns    F action'),
+              ? L('A D 转向   W S 帆量   F 借风   G 调查', 'A D steer    W S sails    F trim    G inspect')
+              : L('A D 转向   W S 帆量   Q E 舷炮   F 互动', 'A D steer    W S sails    Q E guns    F action'),
         X + W / 2 - 180,
         bot - 29,
         360,

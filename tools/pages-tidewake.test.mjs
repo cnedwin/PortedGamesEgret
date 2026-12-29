@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { pagesEngine } from './pages-engine.mjs';
 import { bundlePagesModules } from './pages-modules.mjs';
@@ -26,11 +26,24 @@ test('Tidewake keeps Egret external and delivers every launch module at its orig
   }
   const dir = join(root, 'Tidewake');
   const page = join(dir, 'index.html');
+  writeFileSync(join(root, 'package.json'), '{"type":"module"}');
   writeFileSync(page, read(join(repo, 'Tidewake/index.html')).replaceAll('./vendor/', '../' + shared + '/'));
   const { games } = await bundlePagesModules(root);
   assert.deepEqual(games, ['Tidewake']);
   const html = read(page);
   const entry = html.match(/<script type="module" src="(src\/launch-[a-f0-9]{20}\.mjs)">/)[1];
+  const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual(Object.keys(map.scopes), ['./' + entry]);
+  const scoped = map.scopes['./' + entry];
+  assert.deepEqual(Object.keys(scoped).sort(), ['@egret/engine/web/kit', '@egret/engine/webgl2/world3d', '@egret/engine/world3d']);
+  for (const [name, target] of Object.entries(scoped)) {
+    assert.ok(target.startsWith('../' + shared + '/'));
+    assert.notEqual(target, map.imports[name]);
+    const slim = await import(pathToFileURL(join(dir, target)));
+    const original = await import(pathToFileURL(join(dir, map.imports[name])));
+    assert.ok(Object.keys(slim).length > 0 && Object.keys(slim).length < Object.keys(original).length);
+    for (const key of Object.keys(slim)) assert.equal(slim[key], original[key], name + '.' + key);
+  }
   const bundle = read(join(dir, entry));
   assert.match(bundle, /from["']@egret\/engine\/world3d["']/);
   assert.doesNotMatch(bundle, /\.\.\/\.\.\/assets\/|from["']\.\.?\//);
@@ -42,6 +55,8 @@ test('Tidewake keeps Egret external and delivers every launch module at its orig
   const worker = read(join(dir, 'demo-static.js'));
   const pack = JSON.parse(worker.match(/\(self,(\{"name":"Tidewake\/engine-.+?\})\)\);/)[1]);
   const bytes = readFileSync(join(root, pack.name));
+  assert.ok(bytes.length < 520000, 'startup unexpectedly includes the full engine');
+  for (const target of Object.values(scoped)) assert.ok(Object.hasOwn(pack.offsets, target.slice(3)));
   assert.equal('sha256-' + createHash('sha256').update(bytes).digest('base64'), pack.integrity);
   const names = Object.keys(pack.offsets);
   for (const module of ['webgl2', 'text', 'input/BrowserHoverInput']) {
@@ -63,6 +78,24 @@ test('Tidewake keeps Egret external and delivers every launch module at its orig
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), file);
   }));
   assert.equal(calls, 1);
+});
+
+test('Tidewake falls back to full entries for new imports without narrowing the public map', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'pages-voyage-drift-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'showcase'));
+  writeFileSync(join(root, 'showcase/games.js'), '');
+  for (const name of [shared, 'Tidewake/src', 'Tidewake/vendor/importmap.json', 'Tidewake/engine-files.json']) {
+    cpSync(join(repo, name), join(root, name), { recursive: true });
+  }
+  const page = join(root, 'Tidewake/index.html');
+  writeFileSync(page, read(join(repo, 'Tidewake/index.html')).replaceAll('./vendor/', '../' + shared + '/'));
+  const main = join(root, 'Tidewake/src/main.mjs');
+  writeFileSync(main, read(main) + '\nimport * as world from "@egret/engine/world3d"; globalThis.diagnostic = world;');
+  await bundlePagesModules(root);
+  const map = JSON.parse(read(page).match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(map.scopes, undefined);
+  assert.ok(read(page).includes('href="' + map.imports['@egret/engine/world3d'] + '"'));
 });
 
 test('unavailable or invalid transport falls back once to protected local modules and ignores query URLs', async () => {

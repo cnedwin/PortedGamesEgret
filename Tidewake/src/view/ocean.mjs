@@ -270,6 +270,7 @@ function flotilla(root, water) {
         .rotateOnAxis(zAxis, boat.roll + sink * 1.26);
       const state = boat.state;
       state.sail = harbor ? 1 : s.sail;
+      state.sailAngle = harbor ? undefined : s.sailAngle;
       state.sailHp = s.sailHp;
       state.rudder = s.rudder;
       state.speed = harbor ? 0 : s.speed;

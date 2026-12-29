@@ -81,6 +81,9 @@ const binds = {
   starboard: ['KeyE', 'Space', 'Pad:rightShoulder'],
   interact: ['KeyF', 'Pad:a'],
   ammo: ['KeyR', 'Pad:x'],
+  braceLeft: ['KeyJ', 'Pad:rightStickX-'],
+  braceRight: ['KeyL', 'Pad:rightStickX+'],
+  braceMode: ['KeyK', 'Pad:rightStickY-'],
   pilot: ['KeyP', 'Pad:y'],
   swap: ['KeyC', 'Pad:b'],
   map: ['KeyM', 'Pad:select'],
@@ -193,7 +196,12 @@ async function main() {
     a.noticeUntil = clock + 2.4;
     a.dirty = true;
   };
-  let waitForRelease = false;
+  let waitForRelease = false, waitForBrace = false;
+  const braceHeld = () => pressed('braceLeft') || pressed('braceRight');
+  function releaseYard() {
+    taps.delete('braceMode');
+    waitForBrace = braceHeld();
+  }
   function go(page) {
     if (page === 'shore' || page === 'duel') waitForRelease = actions.pressed('interact');
     if (page === 'captains') a.signFrom = a.page;
@@ -207,6 +215,7 @@ async function main() {
     a.notice = '';
     held.clear();
     taps.clear();
+    releaseYard();
     if (page === 'crew' && a.person === undefined) a.person = 0;
     if (page === 'captains') a.person = c.legacy.captain;
 
@@ -275,6 +284,14 @@ async function main() {
         held.add(k);
         taps.add(k);
       } else held.delete(k);
+    },
+    toggleBrace() {
+      if (a.page === 'sea') {
+        // Latch short taps until the next simulation step, including on
+        // displays whose refresh rate exceeds the fixed physics tick.
+        taps.add('braceMode');
+        waitForBrace = braceHeld();
+      }
     },
     toggleSound() {
       c.sound = !c.sound;
@@ -667,6 +684,12 @@ async function main() {
       else if (just('ammo')) a.round();
       else if (just('swap')) a.transfer();
       else if (just('pilot')) a.pilot();
+      if (a.page === 'sea') {
+        if (!waitForBrace) {
+          for (const key of ['braceLeft','braceRight']) if (just(key)) taps.add(key);
+        }
+        if (just('braceMode') && !braceHeld()) a.toggleBrace();
+      }
     } else if (a.page === 'lookout') {
       if (just('confirm')) go('home');
       else if (just('up') || just('down')) {
@@ -726,7 +749,12 @@ async function main() {
     } else if (a.page === 'sea') {
       const v = a.v,
         q = v.ships[v.active];
+      if (waitForBrace && !braceHeld()) waitForBrace = false;
+      const mode = taps.has('braceMode');
       const order = {
+        brace: mode || waitForBrace ? 0 : +pressed('braceRight') - pressed('braceLeft'),
+        autoTrim: mode && q.trimManual,
+        lockTrim: mode && !q.trimManual,
         steer: x,
         sail: -z,
         fire: +pressed('starboard') - pressed('port'),
@@ -789,6 +817,7 @@ async function main() {
           notice(L('黑帆号装甲已破 · 僚舰可协同击沉', 'Citadel breached · Escorts can finish the job'));
         if (e.type === 'rage') notice(L('黑帆号逼近 · 重炮射程 27 米', 'Black Sail closing · Heavy guns 27 m'));
         if (e.type === 'switch') {
+          releaseYard();
           a.ammoIndex = 0;
           if (v.roam) v.roam.anchored = false;
         }

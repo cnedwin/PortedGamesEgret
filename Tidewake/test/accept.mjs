@@ -33,6 +33,22 @@ try {
   await hit('anchor');
   const open = await get();
   checks.push([open.sea.roam.anchored && open.sea.goal.z < -700, 'Open sailing and manual anchoring']);
+  await page.keyboard.down('KeyJ');
+  await until(page, () => {
+    const v = window.tidewake.state.sea;
+    return v.ships[v.active].trimManual && v.ships[v.active].sailAngle < -0.2;
+  }, 5);
+  await page.keyboard.up('KeyJ');
+  await page.waitForTimeout(100);
+  const yard = async () => {
+    const { sea } = await get();
+    return sea.ships[sea.active];
+  };
+  const locked = await yard();
+  await page.waitForTimeout(180);
+  checks.push([locked.trimManual && (await yard()).sailAngle === locked.sailAngle, 'Yard holds its angle on release']);
+  await hit('braceMode');
+  checks.push([!(await yard()).trimManual, 'On-screen Auto hands sail trim back to the crew']);
   await hit('signals');
   await hit('signal0');
   await hit('pilot');
