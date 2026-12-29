@@ -4,6 +4,7 @@ import { createEncounter } from './encounter.mjs';
 import { Mesh3D, Object3D, createUnlitMaterial3D, disposeSubtree3D } from '@egret/engine/world3d';
 import { createShip, loft } from './ship.mjs';
 import { loadCityWalls } from './sea-pigments.mjs';
+import { createHullDamage } from './hull-damage.mjs';
 import { createSea } from './sea.mjs';
 import { aim } from '../sim/naval.mjs';
 
@@ -37,9 +38,9 @@ function lens() {
     v,
     harbor,
     berth,
-    { wide = camera.aspect >= 1, reduced = false, preview = false, inspect = 0, lookout = null, panorama = false },
+    { wide = camera.aspect >= 1, reduced = false, preview = false, inspect = 0, lookout = null, panorama = false, surveyHull = null },
   ) => {
-    const actor = v.ships[v.active],
+    const actor = v.ships[surveyHull?.index ?? v.active],
       [length, mast] = dims[actor.kind];
     const aspect = camera.aspect,
       landscape = wide && aspect >= 1;
@@ -62,16 +63,25 @@ function lens() {
         }
       }
     const watching = harbor && lookout !== null;
+    const view = surveyHull ?? watching;
     const snap =
-      viewing !== watching ||
+      viewing !== view ||
       mode !== harbor ||
       reduced ||
       x === undefined ||
       (harbor && (displayed !== actor.kind || previous !== berth));
-    viewing = watching;
+    viewing = view;
     previous = berth;
     displayed = actor.kind;
-    if (watching && panorama) {
+    if (surveyHull) {
+      // Inspect the actual damaged ship while its helm, shots and opponents are paused.
+      camera.fov = 40;
+      a = surveyHull.side * 1.19 - actor.yaw;
+      tilt = landscape ? 0.29 : 0.39;
+      ty = mast * 0.474;
+      const half = max((surveyHull.rails ? 0.68 : 0.855) * mast, 0.52 * length, (0.688 * length) / aspect);
+      d = half / Math.tan((camera.fov * PI) / 360);
+    } else if (watching && panorama) {
       // Keep the eye seaward of the buildings. At either end, look diagonally
       // along the streets rather than off the ends of the harbour.
       const turn = -0.13 + lookout * 0.46;
@@ -205,7 +215,7 @@ function lens() {
     camera.setPosition(x + sin(azimuth) * range * cos(pitch), y + range * sin(pitch), z + cos(azimuth) * range * cos(pitch));
     camera.lookAt(x, y, z);
     camera.updateViewMatrices();
-    return !!opponent;
+    return !surveyHull && !!opponent;
   };
 }
 
@@ -215,9 +225,10 @@ function flotilla(root, water) {
   function make(s, livery) {
     const ship = createShip(s.kind, s.enemy, livery);
     root.addChild(ship.node);
-    return { ...ship, livery, state: {}, pitch: 0, roll: 0, bob: 0, sunk: 0 };
+    const damage = createHullDamage(ship.node, s.kind, s.enemy);
+    return { ...ship, livery, damage, state: {}, pitch: 0, roll: 0, bob: 0, sunk: 0 };
   }
-  return (t, dt, v, harbor, reduced) => {
+  return (t, dt, v, harbor, reduced, surveyHull) => {
     for (const list of pool.values()) for (const ship of list) ship.used = false;
     const contacts = harbor ? null : v.roam?.contacts;
     // Distant sails use one mesh. Once close enough to hail, give them the
@@ -247,7 +258,7 @@ function flotilla(root, water) {
       if (s.hp <= 0) boat.sunk += dt * 0.39;
       const sink = boat.sunk;
       const node = boat.node;
-      node.visible = sink < 1;
+      node.visible = sink < 1 && (!surveyHull || i === surveyHull.index);
       if (!node.visible) continue;
       const { x, z, yaw } = s,
         fx = sin(yaw),
@@ -262,12 +273,23 @@ function flotilla(root, water) {
       boat.bob = mix(boat.bob, 0.25 * (bow + stern + starboard + port), k);
       boat.pitch = mix(boat.pitch, (motion * (bow - stern)) / (2 * r), k);
       const heel = harbor ? 0 : s.turnRate * s.speed * 0.027 - sin(v.wind - yaw) * s.sail * 0.034;
-      boat.roll = mix(boat.roll, motion * ((starboard - port) * 0.41 + heel), k);
+      const loss = harbor || npc ? 0 : clamp(1 - s.hp / s.maxHp);
+      const lastHit = s.impacts?.at(-1);
+      let listMoment = 0, recoil = 0;
+      if (lastHit && loss > 0) {
+        for (const hit of s.impacts) listMoment += hit.x * hit.damage;
+        const age = v.t - lastHit.time;
+        if (!reduced && age < 0.63 && !surveyHull) {
+          recoil = sin(age * 10) * (1 - age / 0.63) ** 2 * min(0.16, lastHit.damage / s.maxHp);
+        }
+      }
+      const listAngle = clamp(listMoment / s.maxHp, -loss, loss) * 0.165;
+      boat.roll = mix(boat.roll, motion * ((starboard - port) * 0.41 + heel) - listAngle, k);
       node
-        .setPosition(x, boat.bob - (s.draft ?? 0) - 0.055 - sink * sink * 13, z)
+        .setPosition(x, boat.bob - (s.draft ?? 0) - 0.055 - 0.24 * loss * loss - sink * sink * 13, z)
         .setRotation(0, -yaw, 0)
-        .rotateOnAxis(xAxis, boat.pitch - sink * 0.32)
-        .rotateOnAxis(zAxis, boat.roll + sink * 1.26);
+        .rotateOnAxis(xAxis, boat.pitch - sink * 0.32 - recoil * (lastHit?.z ?? 0))
+        .rotateOnAxis(zAxis, boat.roll + sink * 1.26 + recoil * (lastHit?.x ?? 0));
       const state = boat.state;
       state.sail = harbor ? 1 : s.sail;
       state.sailAngle = harbor ? undefined : s.sailAngle;
@@ -278,6 +300,8 @@ function flotilla(root, water) {
       state.mods = s.mods;
       state.sailId = s.sailId ?? 0;
       boat.update(reduced ? 0 : t, state);
+      boat.damage(s, t, state.windAngle, !harbor && !npc && sink < 0.7 &&
+        (!!surveyHull || distance(s, v.ships[v.active]) < 65));
     }
     for (const list of pool.values()) for (const boat of list) if (!boat.used) boat.node.visible = false;
     last = v;
@@ -502,7 +526,7 @@ function artillery(root) {
         spawn(e, 'fire', strength, 0.215, 1.14);
         spawn(e, 'smoke', strength * 0.88, 1.12, 0.73);
       } else if (e.type === 'hit') {
-        const y = e.sailDamage ? 3.73 : 1.48;
+        const y = e.ammo === 'chain' && e.sailDamage ? 3.73 : 1.48;
         spawn(e, 'hit', strength * 1.29, 0.33, y);
         spawn(e, 'smoke', strength * 1.3, 1.45, y - 0.59);
       } else if (e.type === 'splash' || e.type === 'sink') {
@@ -605,7 +629,8 @@ export function createOcean(scene, game, sky) {
       scene.fog.far = 352;
     }
     openSea(harbor ? null : v, portIndex, tick, 65);
-    boats(tick, dt, v, harbor, reduced);
+    const quiet = harbor || !!options.surveyHull;
+    boats(tick, dt, v, harbor, reduced, options.surveyHull);
     const combat = cameraRig(camera, dt, tick, v, harbor, berths[portIndex], options);
     // Fog describes horizontal visibility. The overhead battle camera can
     // rise by a mast length or more, especially on narrow screens.
@@ -614,13 +639,13 @@ export function createOcean(scene, game, sky) {
       scene.fog.near += height;
       scene.fog.far += height;
     }
-    lead(v.ships[v.active], !harbor && (combat || v.ships.length > 1));
-    anchor(harbor || (v.roam && distance(v.ships[v.active], v.goal) > 145) ? null : v.goal, camera, tick);
-    compass(harbor || (v.roam && survey && distance(v.ships[v.active], survey) > 125) ? null : survey, camera, tick);
+    lead(v.ships[v.active], !quiet && (combat || v.ships.length > 1));
+    anchor(quiet || (v.roam && distance(v.ships[v.active], v.goal) > 145) ? null : v.goal, camera, tick);
+    compass(quiet || (v.roam && survey && distance(v.ships[v.active], survey) > 125) ? null : survey, camera, tick);
     port(v, ammo, combat);
     starboard(v, ammo, combat);
-    guns.update(v, dt, harbor, reduced);
-    encounter(harbor ? null : v, camera, tick, survey);
+    guns.update(v, dt, quiet, reduced);
+    encounter(quiet ? null : v, camera, tick, survey);
     if (renderer) sea.reflect(renderer, camera);
   }
   if (game) void loadCityWalls(game, sea.materials.quay);

@@ -1,3 +1,4 @@
+import { mendHull } from './damage.mjs';
 import { makeShip } from './naval.mjs';
 import { near } from './roaming.mjs';
 
@@ -114,7 +115,7 @@ export function hail(v, npc, action) {
   } else if (action === 'supply' && !npc.traded && r.silver >= 10 && (s.hp < s.maxHp || s.sailHp < 1)) {
     npc.traded = true;
     r.silver -= 10;
-    s.hp = Math.min(s.maxHp, s.hp + 30);
+    mendHull(s, 30);
     s.sailHp = Math.min(1, s.sailHp + 0.35);
   } else if (action === 'raid') {
     r.infamy++;

@@ -209,6 +209,7 @@ async function main() {
     if (page === 'captains') a.signFrom = a.page;
     a.page = page;
     a.inspect = 0;
+    a.surveyHull = null;
     a.look = 0;
     a.panorama = true;
     a.epoch++;
@@ -465,6 +466,12 @@ async function main() {
       if (a.page === 'sea') go('course');
       else if (a.page === 'course') go('sea');
     },
+    inspectHull(index, side) {
+      const ship = a.v.ships[index];
+      go('pause');
+      const hit = ship.impacts.at(-1);
+      a.surveyHull = { index, side: side ?? (hit?.x < 0 ? -1 : 1) };
+    },
     pause() {
       if (a.page === 'pause') go(a.duel ? 'duel' : 'sea');
       else if (['sea', 'duel'].includes(a.page)) go('pause');
@@ -644,6 +651,7 @@ async function main() {
         screen: game.screen,
         log: c,
         sea: a.v,
+        surveyHull: a.surveyHull,
         traffic: a.offer?.world,
         raid: a.offer?.raid,
         spotted: a.spotted,
@@ -677,6 +685,7 @@ async function main() {
     if (just('back')) {
       if (['scope', 'parley', 'redirect'].includes(a.page)) go('sea');
       else if (a.page === 'course') a.course();
+      else if (a.surveyHull) go('pause');
       else if (['sea', 'duel', 'pause'].includes(a.page)) a.pause();
       else if (a.page === 'shore') a.leaveShore();
       else if (a.page === 'captains' && a.signFrom === 'chart') go('chart');
@@ -919,6 +928,7 @@ async function main() {
         preview: a.page === 'home',
         lookout: a.page === 'lookout' ? a.look : null,
         panorama: a.panorama,
+        surveyHull: a.surveyHull,
         inspect: a.page === 'yard' ? a.inspect : 0,
       });
     }

@@ -1,3 +1,5 @@
+import { mendHull } from './damage.mjs';
+
 // One companion per passage. Only the eventual receipt can pay silver or trust.
 // Capture the rank at departure so a later promotion cannot change this voyage.
 const validId = (id) => Number.isInteger(id) && id >= 0 && id < 8;
@@ -68,7 +70,7 @@ export function trigger(t, event, obj) {
       break;
     case 4:
       if (event !== 'damage' || obj?.enemy || !(obj?.hp > 0 && obj.maxHp > 0 && obj.hp / obj.maxHp <= 0.7)) return false;
-      obj.hp = Math.min(obj.maxHp, obj.hp + bonus.hull);
+      mendHull(obj, bonus.hull);
       break;
     case 5:
       if (event !== 'survey') return false;

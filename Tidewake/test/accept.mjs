@@ -201,10 +201,31 @@ try {
   await until(page, () => window.tidewake.state.sea.ships[0].yaw > 0.04);
   await page.keyboard.up('d');
   checks.push([(await get()).ammo === 'chain', 'Turned and loaded chain shot']);
+  await until(page, () => window.tidewake.state.sea.ships[0].impactSerial > 0, 30);
+  const damaged = (await get()).sea.ships[0];
+  checks.push([damaged.hp < damaged.maxHp && damaged.sailHp < 1 && damaged.impacts.length > 0,
+    'Enemy cannon hit leaves damage on both hull and cloth']);
   await hit('pause');
   const t = (await get()).sea.t;
   await page.waitForTimeout(200);
   checks.push([t === (await get()).sea.t, 'Pause stops ship simulation']);
+  await hit('hull');
+  const { surveyHull } = await get();
+  await hit('swapSide');
+  checks.push([surveyHull.index === 0 && (await get()).surveyHull.side === -surveyHull.side,
+    'Inspect the opposite side of the same ship']);
+  await hit('nextHull');
+  const other = await get();
+  checks.push([other.surveyHull.index !== 0 && other.sea.active === 0 && other.sea.t === t,
+    'Inspect a nearby vessel without transferring the helm or advancing shots']);
+  await page.keyboard.press('Escape');
+  await until(page, () => window.tidewake.state.page === 'pause' && !window.tidewake.state.surveyHull);
+  await hit('resume');
+  await page.waitForFunction((pausedTime) => window.tidewake.state.sea.t > pausedTime, t);
+  const resumed = await get();
+  checks.push([resumed.page === 'sea' && resumed.sea.ships[0].impacts[0].id === damaged.impacts[0].id,
+    'Resume the damaged ship with her scars intact']);
+  await hit('pause');
   await hit('return');
   await page.reload();
   await until(page, () => window.egretGame?.ready);

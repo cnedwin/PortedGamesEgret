@@ -154,14 +154,27 @@ export function radar(ui, a, layout) {
   const x = left + dial + (duel ? 12 : 3), w = panel - (x - left) - (duel ? 22 : 13);
   const hp = Math.max(0, duel ? a.duel.hp : q.hp), max = duel ? 100 : q.maxHp;
   const health = hp / max, ink = health < 0.3 ? 0xff9676 : jade;
-  text(title, x, top + face * 0.08, w * 0.54, face * 0.22, wide ? 16 : 14, light, 0, true);
-  text(Math.ceil(hp) + ' / ' + max, x + w * 0.54, top + face * 0.08, w * 0.46, face * 0.22, wide ? 15 : 13, ink, 1, true);
+  const damaged = !duel && (health < 1 || q.sailHp < 1);
   const barY = top + face * 0.33;
-  ui.block(x, barY, w, 5, shadow, 2);
-  if (health > 0) ui.block(x, barY, w * Math.min(1, health), 5, ink, 2);
+  const hullWidth = damaged ? Math.round(w * 0.54) : w;
+  if (damaged) {
+    const cloth = q.sailHp, sailInk = cloth < 0.5 ? 0xff9676 : brass;
+    const rigX = x + hullWidth + 7, rigW = w - hullWidth - 7;
+    const label = a.c.lang === 'zh' ? '船体 ' : 'Hull ';
+    const canvas = a.c.lang === 'zh' ? '帆况 ' : 'Rig ';
+    text(label + Math.ceil(hp) + '/' + max, x, top + face * 0.08, hullWidth, face * 0.22, wide ? 15 : 13, ink, 0, true);
+    text(canvas + Math.round(cloth * 100) + '%', rigX, top + face * 0.08, rigW, face * 0.22, wide ? 15 : 13, sailInk, 1, true);
+    ui.block(rigX, barY, rigW, 5, shadow, 2);
+    if (cloth > 0) ui.block(rigX, barY, rigW * cloth, 5, sailInk, 2);
+  } else {
+    text(title, x, top + face * 0.08, w * 0.54, face * 0.22, wide ? 16 : 14, light, 0, true);
+    text(Math.ceil(hp) + ' / ' + max, x + w * 0.54, top + face * 0.08, w * 0.46, face * 0.22, wide ? 15 : 13, ink, 1, true);
+  }
+  ui.block(x, barY, hullWidth, 5, shadow, 2);
+  if (health > 0) ui.block(x, barY, hullWidth * Math.min(1, health), 5, ink, 2);
   if (!duel) {
     text(q.speed.toFixed(1) + ' m/s', x, top + h * 0.44, w * 0.49, h * 0.26, wide ? 20 : 16, light, 0, true);
-    text((a.c.lang === 'zh' ? '帆 ' : 'Sail ') + Math.round(q.sail * 100) + '%',
+    text((a.c.lang === 'zh' ? '帆量 ' : 'Set ') + Math.round(q.sail * 100) + '%',
       x + w * 0.56 + 6, top + h * 0.44, w * 0.44 - 6, h * 0.26, wide ? 15 : 14, brass, 1, true);
     contacts(ui, v, q, mark, left + h / 2, top + h / 2, h / 2);
   }
