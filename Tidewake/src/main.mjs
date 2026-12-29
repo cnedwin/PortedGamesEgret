@@ -1,3 +1,6 @@
+import { embark, reroute, surveyMark, trimPilot } from './sim/crossing.mjs';
+import { anchorage, closest, near, salvage } from './sim/roaming.mjs';
+import { hail } from './sim/encounters.mjs';
 import { race, catchWind, windGauge } from './sim/regatta.mjs';
 import { planFinds, updateFinds, claimFind, describeFind } from './sim/discoveries.mjs';
 import { setPassage, fraction } from './sim/passage.mjs';
@@ -71,8 +74,11 @@ const binds = {
   ammo: ['KeyR', 'Pad:x'],
   pilot: ['KeyP', 'Pad:y'],
   swap: ['KeyC', 'Pad:b'],
-  map: ['KeyM'],
+  map: ['KeyM', 'Pad:select'],
   collect: ['KeyG', 'Pad:leftTrigger'],
+  dock: ['KeyH', 'Pad:rightTrigger'],
+  anchor: ['KeyX', 'Pad:leftStickButton'],
+  scope: ['KeyN', 'Pad:rightStickButton'],
   back: ['Escape', 'Pad:start'],
   confirm: ['Enter', 'Pad:a'],
 };
@@ -270,7 +276,11 @@ async function main() {
       a.dest = c.port ? 0 : 1;
       a.depart(true);
     },
-    depart(finale = false) {
+    roam() {
+      a.route = 1;
+      a.depart(false, true);
+    },
+    depart(finale = false, roaming = false) {
       if (finale && !finalOpen(c)) return;
       if (a.route === 2) {
         ui.prepareFaces();
@@ -279,14 +289,19 @@ async function main() {
       const o = (a.offer = offer(c, a.dest, a.route));
       a.v = createVoyage(manifests(c, words(c.lang).ships), o.seed, ['trade', 'explore', 'escort'][a.route]);
       a.v.weather = createWeather(o.seed, a.forecast());
-      const plan = setPassage(a.v, c.port, a.dest);
+      setPassage(a.v, c.port, a.dest);
+      if (roaming && !finale) embark(c, a.v, o);
+      a.dockOrder = false;
       a.v.requireClear = false;
       if (finale) {
         o.finale = true;
         challenge(a.v, c.legacy.victories);
       }
       beginTraffic(c, o);
-      if (!a.route) o.race = a.v.race = race(c, o);
+      if (!a.route) {
+        a.v.race = race(c, o);
+        if (!o.roam) o.race = a.v.race;
+      }
       if (o.raid) patrol(a.v, o.raid, o.world.pirates[o.raid.id][c.lang]);
       commission(c, a.v.ships);
       applySailing(c, a.v.ships);
@@ -296,7 +311,7 @@ async function main() {
       a.hunt = false;
       a.ammoIndex = 0;
       a.duel = null;
-      a.survey = a.route === 1 ? { x: a.dest % 2 ? 14 : -14, z: -Math.round(plan.length * 0.44) } : null;
+      a.survey = a.route === 1 ? surveyMark(a.v, a.dest) : null;
       a.switchTo = null;
       bank = 0;
       go('sea');
@@ -304,6 +319,70 @@ async function main() {
       o.finds = planFinds(c, a.dest, a.route, o.talent.id);
       a.spotted = -1;
       personal('depart', { voyage: a.v, charted: c.found[a.dest], spice: c.cargo[1] > 0 });
+    },
+    heading() {
+      return a.v.roam?.target ?? a.survey ?? a.v.goal;
+    },
+    choose(target) {
+      a.v.roam.target = target;
+      a.auto = a.hunt = false;
+      go('sea');
+      notice(L('已标记 · 自己掌舵或开启领航', 'Marked · Steer or use Pilot'));
+    },
+    orders() {
+      a.list = 0;
+      go('scope');
+    },
+    divert(dest) {
+      if (!reroute(c, a.v, a.offer, dest)) return;
+      a.dest = dest;
+      a.auto = a.hunt = false;
+      a.spotted = a.v.spotted = -1;
+      a.survey = a.route === 1 && !a.offer.discovery ? surveyMark(a.v, dest) : null;
+      go('sea');
+      notice(L('新目的港 · ', 'New course · ') + words(c.lang).ports[dest]);
+    },
+    anchor() {
+      a.auto = a.hunt = false;
+      anchorage(a.v, !a.v.roam.anchored);
+    },
+    dock() {
+      if (near(a.v, a.v.goal, a.v.goal.radius)) a.dockOrder = true;
+    },
+    nearby() {
+      const v = a.v,
+        r = v.roam;
+      return closest(v, r.sites, 14) ?? closest(v, r.contacts, 30);
+    },
+    inspectSea(t) {
+      if (!t || t.taken) return;
+      if (t.merchant && near(a.v, t, 30)) {
+        a.visitor = t;
+        go('parley');
+      } else if (salvage(a.v, t)) {
+        notice(
+          [
+            L('穿鲸石 · +18 银，顺风加速 24 秒', 'Sea arch · +18 S, boost 24s'),
+            L('灯塔工坊 · +12 银，全队修帆', 'Light station · +12 S, sails fixed'),
+            L('打捞沉船 · 获得 45 银', 'Wreck recovered · +45 S'),
+            L('补给湾 · +15 银，船体修复 35', 'Supply bay · +15 S, hull +35'),
+          ][t.kind],
+        );
+      }
+    },
+    hail(action) {
+      if (!hail(a.v, a.visitor, action))
+        return notice(L('需有船损或帆损，另备 10 银航次收益', 'Damage and 10 S from this voyage required'));
+      if (action === 'raid') {
+        a.auto = a.hunt = false;
+        go('sea');
+        notice(L('对方准备还击！到港声望 −2', 'Hostile! −2 standing on arrival'));
+      } else
+        notice(
+          action === 'greet'
+            ? L('商队回礼 · +12 银', 'Merchant gift · +12 S')
+            : L('完成补给 · −10 银', 'Resupplied · −10 S'),
+        );
     },
     collect() {
       const id = claimFind(a.offer.finds);
@@ -328,6 +407,7 @@ async function main() {
     },
     abort() {
       if (a.shore) a.leaveShore();
+      a.visitor = a.foe = null;
       a.duel = a.v = a.survey = a.offer = null;
       go('home');
     },
@@ -342,7 +422,9 @@ async function main() {
     nextTarget() {
       const q = a.v.ships[a.v.active];
       let best = null;
-      for (const e of a.v.ships) if (e.enemy && e.hp > 0 && (!best || distance(e, q) < distance(best, q))) best = e;
+      for (const e of a.v.ships)
+        if (e.enemy && e.hp > 0 && (!a.v.roam || near(a.v, e, 65)) && (!best || distance(e, q) < distance(best, q)))
+          best = e;
       return best;
     },
     canBoard() {
@@ -351,7 +433,8 @@ async function main() {
       return !!e && distance(q, e) <= 11 && (e.sailHp < 0.65 || e.hp < e.maxHp * 0.55);
     },
     interact() {
-      if (!a.route) {
+      const fighting = a.v.roam && a.nextTarget();
+      if (!fighting && !a.route) {
         if (!windGauge(a.v).open) return;
         const hit = catchWind(a.v);
         notice(
@@ -362,7 +445,7 @@ async function main() {
         return;
       }
       const q = a.v.ships[a.v.active];
-      if (a.survey) {
+      if (!fighting && a.survey) {
         const radius = surveyRadius(a.offer.talent),
           limit = surveySail(a.offer.talent);
         if (distance(q, a.survey) > radius || q.sail > limit)
@@ -372,11 +455,12 @@ async function main() {
               '%',
           );
         a.offer.discovery = true;
+        if (a.v.roam?.target === a.survey) a.v.roam.target = null;
         a.survey = null;
         if (!personal('survey', a.offer)) notice(words(c.lang).wonders[a.dest] + L('  ·  已落图', '  ·  Surveyed'));
         return;
       }
-      if (a.route === 1) {
+      if (!fighting && a.route === 1) {
         if (a.offer.island) return notice(L('遗物已收好，驶往金色航标', 'Relic secured · Sail to gold'));
         if (!a.offer.discovery) return;
         island = new Scene3D();
@@ -385,7 +469,7 @@ async function main() {
         go('shore');
         return;
       }
-      if (a.route !== 2) return;
+      if (!fighting && a.route !== 2) return;
       const mark = a.nextTarget();
       if (!a.canBoard() && mark && (mark.sailHp < 0.65 || mark.hp < mark.maxHp * 0.55)) {
         a.auto = true;
@@ -415,6 +499,7 @@ async function main() {
       for (let i = 1; i < c.line.length; i++) {
         const j = (v.active + i) % c.line.length;
         if (v.ships[j].hp > 0) {
+          if (a.v.roam?.anchored) anchorage(a.v, false);
           a.switchTo = j;
           a.auto = false;
           a.ammoIndex = 0;
@@ -424,6 +509,7 @@ async function main() {
     },
     pilot() {
       a.hunt = false;
+      if (a.v.roam?.anchored) anchorage(a.v, false);
       a.auto = !a.auto;
     },
     round() {
@@ -532,7 +618,8 @@ async function main() {
     if (!actions.pressed('interact')) waitForRelease = false;
     const just = (k) => actions.justPressed(k);
     if (just('back')) {
-      if (a.page === 'course') a.course();
+      if (['scope', 'parley', 'redirect'].includes(a.page)) go('sea');
+      else if (a.page === 'course') a.course();
       else if (['sea', 'duel', 'pause'].includes(a.page)) a.pause();
       else if (a.page === 'shore') a.leaveShore();
       else if (a.page === 'captains' && a.signFrom === 'chart') go('chart');
@@ -540,7 +627,11 @@ async function main() {
       else if (!['result', 'lost'].includes(a.page)) go('home');
     } else if ((a.page === 'sea' || a.page === 'course') && just('map')) a.course();
     else if (a.page === 'sea') {
-      if (just('collect') && a.spotted >= 0) a.collect();
+      if (a.v.roam && just('anchor')) a.anchor();
+      else if (a.v.roam && just('scope')) a.orders();
+      else if (a.v.roam && just('dock')) a.dock();
+      else if (just('collect') && a.spotted >= 0) a.collect();
+      else if (a.v.roam && just('collect')) a.inspectSea(a.nearby());
       else if (just('interact')) a.interact();
       else if (just('ammo')) a.round();
       else if (just('swap')) a.transfer();
@@ -609,12 +700,27 @@ async function main() {
         switchTo: a.switchTo,
       };
       a.switchTo = null;
-      if (x) {
+      if (v.roam) {
+        order.dock = a.dockOrder;
+        a.dockOrder = false;
+        if (v.roam.anchored && (x || z || a.hunt)) anchorage(v, false);
+      }
+      if (x || (v.roam && z)) {
         a.auto = false;
         a.hunt = false;
       }
-      if (a.auto) {
-        if (a.hunt && !a.nextTarget()) a.hunt = false;
+      if (v.roam) {
+        const turn = trimPilot(v, a.heading(), order, dt, a.auto && !a.hunt);
+        if (turn) {
+          a.hunt = a.auto = false;
+          if (turn === 'intercept') notice(L('海盗来袭 · 用侧舷对敌开炮', 'Pirates! Bring guns to bear'));
+        }
+      }
+      if (a.hunt && !a.nextTarget()) {
+        a.hunt = false;
+        if (v.roam) a.auto = false;
+      }
+      if (a.auto && (!v.roam || a.hunt)) {
         const target = a.hunt ? a.nextTarget() : (a.survey ?? v.goal);
         const err = Math.atan2(target.x - q.x, q.z - target.z) - q.yaw;
         order.steer = clip(2.3 * Math.atan2(Math.sin(err), Math.cos(err)) - 0.75 * q.turnRate);
@@ -628,7 +734,8 @@ async function main() {
       }
       stepVoyage(v, order, dt);
       sailTraffic(c, a.offer, v);
-      const seen = updateFinds(a.offer.finds, fraction(v), !!a.offer.island);
+      const offTrack = v.roam && Math.abs(q.x * v.goal.z - q.z * v.goal.x) > 90 * v.plan.length;
+      const seen = updateFinds(a.offer.finds, offTrack && !a.offer.island ? -1 : fraction(v), !!a.offer.island);
       v.spotted = seen;
       if (seen !== a.spotted) {
         a.spotted = seen;
@@ -640,13 +747,17 @@ async function main() {
         if (e.type === 'fire') sound.volley(e.enemy);
         if (e.type === 'sink' && e.enemy) {
           a.offer.kills++;
+          if (v.roam) notice(L('敌船沉没 · 战利品 +76 银', 'Sunk · +76 S on docking'));
           if (v.ships[e.shipIndex].raider) a.offer.raid.defeated = true;
           if (v.ships[e.shipIndex].boss) a.offer.flagshipDown = true;
         }
         if (e.type === 'breach' && c.line.length > 1)
           notice(L('黑帆号装甲已破 · 僚舰可协同击沉', 'Citadel breached · Escorts can finish the job'));
         if (e.type === 'rage') notice(L('黑帆号逼近 · 重炮射程 27 米', 'Black Sail closing · Heavy guns 27 m'));
-        if (e.type === 'switch') a.ammoIndex = 0;
+        if (e.type === 'switch') {
+          a.ammoIndex = 0;
+          if (v.roam) v.roam.anchored = false;
+        }
       }
       if (v.status === 'won') {
         if (v.race) v.race.elapsed = v.t;
@@ -730,7 +841,7 @@ async function main() {
       const harbor = !a.v;
       ocean.update(clock, dt, harbor ? preview(redraw) : a.v, harbor, harbor ? c.port : a.dest, camera, renderer, {
         ammo: a.ammo,
-        survey: a.survey,
+        survey: a.v?.roam ? (a.heading() === a.v.goal ? null : a.heading()) : a.survey,
         reduced,
         wide: camera.aspect >= 1.12,
         preview: a.page === 'home',

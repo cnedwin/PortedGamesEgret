@@ -308,6 +308,39 @@ export function settle(c, o, choice) {
   )
     return false;
   if (o.finds && (o.finds.dest !== p || o.finds.mode !== route || (o.finds.landed && !o.island))) return false;
+  if (
+    o.roam &&
+    (o.roam.docked !== true ||
+      !Array.isArray(o.roam.contacts) ||
+      !Array.isArray(o.roam.sites) ||
+      !o.legs ||
+      typeof o.legs !== 'object' ||
+      Array.isArray(o.legs) ||
+      !o.finds ||
+      Object.entries(o.legs).some(
+        ([k, l]) =>
+          !l?.finds ||
+          k !== String(l.finds.dest) ||
+          l.finds.dest === p ||
+          l.finds.mode !== route ||
+          (l.finds.landed && !l.island),
+      ) ||
+      !Number.isInteger(o.kills) ||
+      o.kills < 0 ||
+      !Number.isInteger(o.prizes) ||
+      o.prizes < 0 ||
+      o.kills + o.prizes > o.roam.contacts.length + 2 ||
+      o.roam.silver > o.roam.sites.length * 45 + o.roam.contacts.length * 12 ||
+      o.roam.infamy > o.roam.contacts.length ||
+      o.roam.day !== c.day ||
+      o.roam.from !== c.port ||
+      o.roam.to !== p ||
+      !Number.isSafeInteger(o.roam.silver) ||
+      o.roam.silver < 0 ||
+      !Number.isSafeInteger(o.roam.infamy) ||
+      o.roam.infamy < 0)
+  )
+    return false;
   const plan = makePassage(c.port, p);
   const freight = route === 0 ? (plan.freight + underwriting(c, p) + extraFreight(c)) * c.cargo[c.port] : 0;
   const boarded = o.prizes > 0,
@@ -315,7 +348,7 @@ export function settle(c, o, choice) {
   // A verdict at this port affects only the next voyage.
   const passage =
     [48, 55, 55][route] +
-    (route === 2 ? o.kills * 76 : 0) +
+    (route === 2 || o.roam ? o.kills * 76 : 0) +
     o.prizes * 90 +
     (o.discovery ? 50 : 0) +
     (first ? 48 : 0) +
@@ -332,11 +365,13 @@ export function settle(c, o, choice) {
   if (!replied && c.tales.replies[tale.id]) c.training.relic[tale.id] = true;
   const { silver, trust } = creditPassage(c, o.talent);
   const bounty = landTraffic(c, o, plan.days);
-  const finds = o.finds ? settleFinds(c, o.finds) : { silver: 0, ids: [], blueprints: [] };
+  const finds = o.finds
+    ? settleFinds(c, o.finds, o.roam ? Object.values(o.legs).map((l) => l.finds) : [])
+    : { silver: 0, ids: [], blueprints: [] };
   const premium = awardTime(c, o);
-  const purse = local.reward + passage + silver + freight + bounty + finds.silver + premium;
+  const purse = local.reward + passage + silver + freight + bounty + finds.silver + premium + (o.roam?.silver ?? 0);
   c.gold += purse;
-  c.reputation[p] += 1 + choice + trust;
+  c.reputation[p] = Math.max(0, c.reputation[p] + 1 + choice + trust - 2 * (o.roam?.infamy ?? 0));
   c.day++;
   c.pressure = c.pressure.map((x) => Math.trunc(x * Math.pow(0.52, plan.days / 10)) || 0);
   const market = count * p + (p >= 4 ? p : event % 4);

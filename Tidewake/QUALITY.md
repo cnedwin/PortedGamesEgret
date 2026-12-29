@@ -4,6 +4,21 @@
 
 2026-12-29，macOS arm64，Apple M4 Pro，Node v26.7.0。Edge 使用 ANGLE Metal，白鹭自动核验另用无头 Chromium。浏览器在隔离上下文运行，不使用玩家存档。测试结束关闭上下文和临时服务器。
 
+## 自由远航与交互 · Open sea and controls
+
+2026-12-29，以 `3c6833cb` 为短航线基线。保留旧航道逻辑供快捷航线使用，以下时长以游戏内时间计。
+
+| 核对内容 | 结果 |
+| --- | --- |
+| 固定步长 | 188 项规则、模型与界面测试通过。包括横向驶出旧边界、逆风绕岛、改港保留同一艘船和战利品、多港收据去重、误触保护与临时资源回收。 |
+| 27 个泉州出发方向 | 初始快艇，探险委托，目的港领航，60 Hz。21 条在 168–357 秒抵达，另 6 条先遇海盗，统计在首次接敌处截止。泉州至马六甲快捷航线 35.05 秒，远航 212.2 秒。 |
+| 桌面浏览器 | Edge 实际按键及点击验收 25 项通过。独立远航从泉州到马六甲未修改船位，213.2 秒时停在距金标 9.97 米处。等待后仍可掌舵，点击入港并回信才完成结算。其余三种岛礁、换港后靠岸、巡逻船迎战的近景另以定位夹具核对。 |
+| 界面 | 中文竖屏 375 × 812 与英文横屏 1280 × 720 逐一打开 14 个界面，检查按钮交叠及越界。覆盖市场、选航、船坞、驻舱、伙伴、船长、航海志、势力、环球志、远征和远航操作。 |
+| Fold7 | SM-F966U1，Android 17，Chrome 159，访客会话，本地打包资源，411 × 757 CSS 像素。抛锚、转舵、筛选船只、招呼、改港、二次确认劫掠、舷炮、领航石拱、调查、撤回通过。航行 3.405 秒 206 帧，交战 4.604 秒 278 帧，两段 rAF 间隔 P95 均为 16.7 ms。 |
+| 收尾与限制 | 部分调试连接在导航前断开，重连后按临时页 ID 核对消失并复测。最后一次访客会话和端口映射已清除，3 个原页面和方向不变。真机为短测，未覆盖整段远洋热负载、iOS 或实体手柄。 |
+
+The default sloop reached the Melaka anchorage in about 213 seconds in Edge, with a manual docking order still required. Mobile frame counts are short foreground samples on one Android device. Six of the 27 simulated departures encountered a pirate before arrival. These are encounter times, not completed passages.
+
 ## 28 港实景与观港 · Waterfronts
 
 2026-12-29，以 `3664c2de` 为对照。下方环球志、首发版数据保留供查阅。

@@ -10,6 +10,18 @@ A celadon ship runs aground outside Quanzhou. Both beacons shone white that nigh
 
 ## 玩法与操作 · How to play
 
+### 自由远航 · Open sea
+
+从当前港点 **自由远航**，右舷有一艘商船，左前方是穿鲸石拱。想先选目的地，点 **展开海图**，选港口和任务，再选 **自由远航**。赶时间时可以改选 **快捷航线**，沿用原来的短航道与自动靠港。
+
+- **瞭望 N** 列出附近目标，白方块是商船，红方块是敌船。可按岛礁、商船或海盗筛选。标记一个目标后可以自己转舵，也可以按 P 领航。碰舵或调帆就会接管。按 **X** 抛锚或起锚，锚泊时海面和周围船只仍在动。要暂停整个世界请按 Esc。
+- **G** 调查或交涉。进入 14 米内可打捞沉船、探访石拱、修帆或补船。30 米内可向商船问好、用航次余银补给，或者劫掠。二次确认劫掠后会开战，每次使目的港声望收益减少 2。离海盗 35 米以内会遭到拦截。
+- **海图 M → 改换目的港** 保留当前位置、损伤和本次海获。登岛任务随港口切换，改回原航向仍能继续。到金标 16 米内点 **入港 H** 才结算，开过去也可以。暂停菜单的「撤回港口」放弃本次航程和海获。已有收获或航行超过 30 秒时需要再确认一次。
+
+From the current port choose **Open sea**, or set the destination and job on the chart first. **Quick sail** keeps the short channel and automatic arrival. **Lookout (N)** marks a sight or vessel. Steer yourself or use **Pilot (P)**. Filter the lookout by islands, merchants or pirates. Steering or adjusting canvas takes over. **X** drops or weighs anchor. The sea stays live until you pause.
+
+Press **G** to search wrecks, investigate arches or visit repair stations within 14 m. Hail traders within 30 m for news, supplies or a fight. Confirm a raid to start combat. A raid costs two standing at the final port. Pirates engage within 35 m. Use **Map (M) → Change port** to keep sailing with the same fleet, damage and recovered loot. **Dock (H)** inside 16 m of the gold beacon to settle. Returning from the pause menu abandons the voyage.
+
 ### 观港 · Harbour view
 
 靠岸后点 **观港**，越过船帆看街景。点左右箭头切换三个视角，在键盘或手柄上按左右方向键也可以。点 **返回船上** 或按 Esc 回到港口菜单。观港不消耗航行日，不改变货物、船员或委托进度。
@@ -43,6 +55,7 @@ Choose one of eight founding captains. Amani improves steering, while Inés shor
 | --- | --- |
 | 港口 · Port | 点按按钮，或用方向键选取、Enter 确认 · Tap, or use arrow keys and Enter |
 | 航行 · Sailing | W / S 升降帆，A / D 转舵，P 领航，M 查看海图，C 切舰 · Set sail, steer, toggle pilot, open chart, switch ships |
+| 远航 · Open sea | N 瞭望，X 抛锚，G 互动，H 入港。手柄按右摇杆、左摇杆、左扳机、右扳机 · Lookout, anchor, interact, dock via R3, L3, LT, RT |
 | 通商 · Trade | 风带内看准金色区，按 F、手柄 A 或点「借风」提速 · Press F, gamepad A or tap the boost as the needle enters gold |
 | 海战 · Gunnery | Q / E 左右舷开火，R 换弹，F 逼近或抛钩 · Port / starboard broadside, cycle ammunition, close or grapple |
 | 岛上 · Ashore | WASD 或方向键移动，F 调查，Esc 回船 · Move, investigate, return to ship |
@@ -61,6 +74,7 @@ Choose any two of the 28 ports. The atlas plots the shortest passage through 48 
 
 | 航线 · Route | 值得留意的事 · What to watch for |
 | --- | --- |
+| 远航 · Open sea | N 瞭望，X 抛锚，G 互动，H 入港。手柄按右摇杆、左摇杆、左扳机、右扳机 · Lookout, anchor, interact, dock via R3, L3, LT, RT |
 | 通商 · Trade | 在「海上势力」花 48 银与商团签约。盟友的出发港或目的港与本航线任一端重合时，每件出发港特产多拿 4 银运费，多家不叠加。 · Invest 48 silver in a trading house under **Fleets**. If its route shares either endpoint with yours, earn 4 extra silver per crate of your departure port’s specialty. The bonus applies once. |
 | 探险 · Explore | 装瞭望台、带阿玛妮更容易发现奇遇。海上点「调查」或「打捞」，登岛取宝后也留意遗址提示。抵港打开「航海志 → 发现录」，查阅30 处海上奇迹、24 艘沉船和 28 处遗址。 · A crow’s nest and Amani improve the odds of a find. Tap **Inspect** or **Salvage** and look for a ruins prompt after a shore expedition. Check **Logbook → Finds** for 30 wonders, 24 wrecks and 28 ruins. |
 | 护航 · Escort | 「海上势力」列出五家 AI 商团与十五股海盗。红旗标出海盗，离泉州越远，战力越高。击退巡弋的海盗并抵港，可领战力两倍的悬赏，该股海盗休整八天。 · **Fleets** tracks five AI trading houses and fifteen pirate bands. Red flags farther from Quanzhou are stronger. Defeat a patrol and reach port for twice its power in silver and eight days of respite from that band. |
@@ -71,9 +85,9 @@ Trading houses choose routes, buy and sell goods, expand their fleets, form alli
 
 ### 借风与快船榜 · Catch the wind
 
-从泉州带一件青瓷出发，选「通商」就有资格挑战这条航道的快船纪录。每趟经过三处风带。指针扫入金色区时按 F、手柄 A 或点「借风」，抓住阵风加速。一次航行中成功三次就能点亮金帆。打开「航海志 → 快船榜」查看 378 组港口的成绩。想刷新纪录，下一趟记得换上当下出发港的特产。
+从泉州带一件青瓷出发，选「通商」与「快捷航线」就有资格挑战这条航道的快船纪录。每趟经过三处风带。指针扫入金色区时按 F、手柄 A 或点「借风」，抓住阵风加速。一次航行中成功三次就能点亮金帆。打开「航海志 → 快船榜」查看 378 组港口的成绩。想刷新纪录，下一趟记得换上当下出发港的特产。
 
-Carry at least one local specialty on a **Trade** run to qualify for that route’s time record. Try celadon from Quanzhou. Each passage has three wind gates. Press F, gamepad A or tap the boost when the needle crosses gold. Catch all three on one run to light the golden sail. The logbook tracks 378 port pairs. Race again with local cargo to beat your time.
+Carry at least one local specialty on a **Quick sail** trade run to qualify for that route’s time record. Try celadon from Quanzhou. Each passage has three wind gates. Press F, gamepad A or tap the boost when the needle crosses gold. Catch all three on one run to light the golden sail. The logbook tracks 378 port pairs. Race again with local cargo to beat your time.
 
 ### 两卷航程 · Two books
 
@@ -110,9 +124,9 @@ Compare sail plans under **Shipyard → Rigging**. Try Swallow for a light run, 
 
 ## 已验证 · Verified
 
-规则测试覆盖航路、两卷剧情、八人委托、成长、存档、海战与登岛。桌面浏览器已从本地展示站进入游戏，并分别验证探险、接舷与终战流程。具体环境、版本与覆盖范围见 [QUALITY.md](QUALITY.md)。
+规则测试覆盖自由航行、改港与结算、航路、两卷剧情、八人委托、成长、存档、海战与登岛。桌面浏览器已从本地展示站进入游戏，并分别验证探险、接舷与终战流程。具体环境、版本与覆盖范围见 [QUALITY.md](QUALITY.md)。
 
-The rule suite covers sea lanes, both books, crew commissions, progression, saves, combat and shore expeditions. Desktop runs cover local gallery entry, exploration, boarding and the final encounter. See the quality record for the scope of each run.
+The rule suite covers open sailing, diversions, payouts, sea lanes, both books, crew commissions, progression, saves, combat and shore expeditions. Desktop runs cover local gallery entry, exploration, boarding and the final encounter. See the quality record for the scope of each run.
 
 ## 已知问题 · Known issues
 
@@ -134,7 +148,7 @@ Hair tips now have finite coordinates and blinking leaves the ears fixed. Portra
 
 航区之间按航道网络航行。港内和近岸是局部三维场景，未实现可任意绕行大陆的无缝地球、跨设备同步或多人联机。
 
-The world uses a sea-lane network with local 3D scenes. Seamless free navigation, cross-device saves and multiplayer are outside this release.
+The world uses a sea-lane network with local 3D scenes. Seamless navigation around entire continents, cross-device saves and multiplayer are outside this release.
 
 ## 目录结构 · Layout
 

@@ -14,6 +14,16 @@ House of Sails is an original single-player sailing RPG built with Egret 7.6.0. 
 
 On a Quanzhou–Melaka run a trader prices celadon, checks the load line and seeks an ally. An explorer brings a pilot and reefs near the shelf. An escort captain weighs the quicker kill against a chance to board. Any of these passages can advance the investigation. New ships, crew, skills and refits should change the next decision at sea.
 
+## 一座港口可以驶过 · Sailing past the harbour
+
+快捷航线保留短时跑商、自动入港和计时榜。自由远航沿用龙骨、帆装、载重、风向和洋流。从泉州直航马六甲的局部海面由 165 米展开到 973 米。港外抛锚后，继续追船或返身打捞都无倒计时。目标标记、领航、入港是三个独立操作。
+
+海面小图以船头为上，显示 160 米内的岛礁与船影。商船与海盗沿各自的巡航圈行驶，敌对后加入原有战斗模拟。远船复用简化网格，65 米内换用完整船模。水面跟随玩家沿世界格点移动。陆地保留碰撞，取消快捷航道的侧向强制回舵。
+
+改港不会重开海面。海图显示沿所选真实航路推算的进度，局部海战、岛礁和改港方位采用游戏尺度。每港保存独立勘察记录，到港统一校验，同一发现只付一次。目的港的信件和任务在该港结算。
+
+Quick sail retains race records. Open sea keeps the same hull and wind physics and separates marking a bearing, following it and docking. The ship can cross the arrival radius without ending the voyage. A diversion changes the destination on the route map, preserving the local sailing space and each port’s survey progress. Physical encounter positions are local gameplay coordinates. On docking, claims are checked against the departure log before any discoveries are recorded.
+
 ## 抵港构图 · At anchor
 
 航线、交易和剧情继续使用同一组港口编号。停泊后，港口的独立布局决定岸线的进退、建筑高差、地标和泊船。主线四港见 `src/view/port-towns.mjs`，其余三组各八港见 `east-quays.mjs`、`atlantic-quays.mjs`、`pacific-quays.mjs`。地标参考 [各航区的资料](CULTURES.md)。各地取材年代不同，城镇比例和街巷位置服务于游戏取景。

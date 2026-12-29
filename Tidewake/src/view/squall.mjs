@@ -157,6 +157,7 @@ export function stormSky(scene) {
     uniforms[0] = t;
     uniforms[1] = w.rain * (w.pattern === 'spout' ? 1.55 : 1);
     uniforms[2] = w.flash;
-    sky.setPosition(0, 0, v.ships[v.active].z);
+    const ship = v.ships[v.active];
+    sky.setPosition(v.roam ? ship.x : 0, 0, ship.z);
   };
 }

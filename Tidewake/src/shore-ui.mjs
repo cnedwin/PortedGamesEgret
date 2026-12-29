@@ -139,7 +139,7 @@ export function paintShore(ui, a, screen) {
     right = x + w - 12,
     top = y + 10,
     bottom = y + h - 12;
-  const width = Math.min(372, w - 126),
+  const width = Math.min(372, w - 116),
     data = trail(v.port),
     last = v.stage === 2;
   const dx = v.target.x - v.player.x,
@@ -148,22 +148,27 @@ export function paintShore(ui, a, screen) {
   const range = Math.ceil(Math.hypot(dx, dz));
   const hint = v.near ? L('已抵达', 'In reach') : arrow + '  ' + range + ' m';
   const label = culture(v.port, a.c.lang)?.wonder ?? words(a.c.lang).wonders[v.port];
-  B(left, top, width, 67);
-  T(label + '   ·   ' + Math.min(3, v.stage + 1) + ' / 3', left + 12, top + 4, width - 24, 28, 17, gold, 0, true);
-  T(L(...data[Math.min(v.stage, 2)]) + '   ' + hint, left + 12, top + 33, width - 24, 27, 15, ivory);
-  K('shoreReturn', L('返回船上', 'To ship'), right - 96, top, 96, 45, a.leaveShore);
+  B(left, top, width, 70);
+  T(label, left + 11, top + 3, width - 65, 26, 17, gold, 0, true);
+  T(L(...data[Math.min(v.stage, 2)]), left + 11, top + 31, width - 89, 25, 16, ivory, 0, true);
+  T(Math.min(3, v.stage + 1) + ' / 3', left + width - 55, top + 3, 44, 26, 14, mist, 1);
+  T(hint, left + width - 75, top + 31, 64, 25, 15, v.near ? jade : gold, 1, true);
+  const segment = (width - 30) / 3;
+  for (let i = 0; i < 3; i++)
+    B(left + 11 + i * (segment + 4), top + 60, segment, 3, i < v.stage ? jade : i === v.stage ? gold : 0x365563, 1);
+  K('shoreReturn', L('返回船上', 'To ship'), right - 84, top, 84, 46, a.leaveShore);
   const line = (label, color) => {
     const noteWidth = Math.min(372, w - 24);
-    B(left, top + 73, noteWidth, 34);
-    T(label, left + 10, top + 74, noteWidth - 20, 32, 14, color);
+    B(left, top + 77, noteWidth, 34);
+    T(label, left + 10, top + 78, noteWidth - 20, 32, 14, color);
   };
   if (last && v.near)
     line(
       v.low
         ? L('退潮 · 可开启宝箱', 'Low tide · Open the chest')
         : (v.hooked
-            ? L('钩住宝箱，请留在附近  ', 'Hook set · Stay here  ')
-            : L('涨潮 · 可先抛钩  ', 'High tide · Hook now  ')) +
+            ? L('留在箱边，自动开启还需 ', 'Stay here · Opens in ')
+            : L('可先抛钩 · 距退潮 ', 'Hook now · Low tide in ')) +
             Math.ceil(v.wait) +
             ' s',
       jade,
@@ -177,7 +182,8 @@ export function paintShore(ui, a, screen) {
         : L('距退潮  ', 'Low tide in  ') + Math.ceil(v.wait) + ' s',
       mist,
     );
-  const k = wide ? 58 : 49,
+  else if (v.near) line(L('已靠近线索，按调查查看', 'Choose Inspect to read the clue'), jade);
+  const k = wide ? 58 : Math.min(54, Math.floor((w - 134) / 3)),
     mid = left + k + 6,
     low = bottom - k;
   function hold(id, label, x, y, width = k, style = 0) {
@@ -194,18 +200,21 @@ export function paintShore(ui, a, screen) {
       : v.low
         ? L('开箱', 'Open')
         : L('抛钩', 'Hook');
-  const size = wide ? 146 : 118;
-  hold('interact', action + (wide ? '  F' : ''), right - size, low, size, v.near ? 1 : 0);
-  if (wide)
+  const size = wide ? 146 : Math.min(128, w - 3 * k - 46);
+  hold('interact', action + (wide ? '  F' : ''), right - size, low, size, v.hooked ? 2 : v.near ? 1 : 0);
+  if (wide) {
+    const start = mid + 2 * k + 16,
+      space = right - size - 10 - start;
     T(
-      L('WASD 移动      F 调查      Esc 返船', 'WASD move      F inspect      Esc to ship'),
-      x + w / 2 - 170,
+      L('WASD 移动    F 互动    Esc 返船', 'WASD move    F action    Esc return'),
+      start,
       bottom - 36,
-      340,
+      space,
       30,
       14,
       ivory,
       0.5,
       true,
     );
+  }
 }
