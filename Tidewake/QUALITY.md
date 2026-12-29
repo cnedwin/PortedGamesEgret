@@ -4,6 +4,18 @@
 
 2026-12-29，macOS arm64，Apple M4 Pro，Node v26.7.0。Edge 使用 ANGLE Metal，白鹭自动核验另用无头 Chromium。浏览器在隔离上下文运行，不使用玩家存档。测试结束关闭上下文和临时服务器。
 
+## 港城纵深与近海细节 · Port districts and sea encounters
+
+2026-12-29 · Windows，Node 24.24.0，Edge 159 无头，WebGL2 ANGLE D3D11，RTX 5090 Laptop。比较基准为 `91db1b5be`。使用独立浏览器数据，未连接手机。
+
+- 28 港分别检查船边和全景，测试相机直接选港。全景和码头近景各有三个机位。货物、船员、航线及时间规则不变。场景模型测试覆盖横纵取景、90 米可见性范围，以及距港口原点 48 米以远的三段街区。每段至少十个五米宽的区块有建筑立面。这里统计的是立面覆盖范围，不能据此推算房屋数。
+- 每港仍用一个建筑网格和一个植被网格。引擎材质共用一张新增的 93,128 字节立面图。28 港中单港最大三角形数从 27,426 到 33,618，主网格最大 62,498 顶点。只对换港构建计时，复用材质，每港预热一次后测七次，取各港中位数的中位数，7.61 → 11.40 毫秒。泊船时不会逐帧重建城市。
+- `node --test test/*.test.mjs` 194 项通过。含鲸群、海豚、海上发现、岛上调查范围、港口、航线与存档。特写使用指定遭遇、时刻和镜头，不能推算自然遇见频率。
+- `node test/accept.mjs --gpu` 27 项通过。首次旧图差异 6.23%，已并排检查泉州后排屋顶与灯笼、门楼和水面，以及跨系统字形差异。保留船位和菜单布局，更新一张港口基线，最后一轮差异 0.15%，阈值仍为 2%。在 1600×900 用鼠标、393×852 和 852×393 用浏览器模拟触摸打开观港、切换高度、左移、返船再出海。两种触屏尺寸下，观港入口及观港内的按钮均至少 44 CSS 像素。
+- `node vendor/egret.mjs check` 0 错误，1 项提示为未扫描共用的浏览器辅助模块。默认 `verify` 的 SwiftShader 在输入后截屏等待超过 30 秒，未完成。使用同一工具导出的 `verifyGame`，通过浏览器启动参数改用 Edge 原生显卡，8 项通过，`engineWarnings` 为空。未测手机真机、实体手柄、Safari、Firefox 和长时航行。
+
+On Windows, all 194 Node tests and 27 Edge GPU acceptance checks passed. The 28-port review uses fixed camera stops. The local geometry benchmark times construction on changing ports, not frames. Peak geometry rose from 27,426 to 33,618 triangles for one port with the same two mesh submissions. The median build time went from 7.61 to 11.40 ms. The reviewed harbour baseline differs by 0.15% on the last run. Mouse and emulated touch reached open sailing after a change of view. The default software renderer timed out capturing an input screenshot. All eight engine checks passed with the hardware Edge launcher. No phone, physical gamepad, Safari, Firefox or endurance run was included.
+
 ## 自由远航与交互 · Open sea and controls
 
 2026-12-29，以 `3c6833cb` 为短航线基线。保留旧航道逻辑供快捷航线使用，以下时长以游戏内时间计。

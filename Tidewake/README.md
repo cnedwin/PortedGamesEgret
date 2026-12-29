@@ -24,11 +24,15 @@ Press **G** to search wrecks, investigate arches or visit repair stations within
 
 ### 观港 · Harbour view
 
-靠岸后点 **观港**，越过船帆看街景。点左右箭头切换三个视角，在键盘或手柄上按左右方向键也可以。点 **返回船上** 或按 Esc 回到港口菜单。观港不消耗航行日，不改变货物、船员或委托进度。
+靠岸后点 **观港**，从桅顶高度看港城全景。点左上角 **码头近景** 下到水边，再点 **港城全景** 升高。左右箭头沿岸切换三个机位。键盘和手柄用上下切换高度，左右切换机位。点 **返回船上** 或按 Esc 回到港口菜单。观港不消耗航行日，不改变货物、船员或委托进度。
 
 试着沿同一条航路找三处细节。从泉州双塔下的石阶启航，停靠长崎看出岛扇形铜仓和吊货架，再把檀香山设为终点，看火山口内凹的山脊。要在一座城市观港，请选它作这一程的终点。
 
-Choose **Harbour** while docked. Use the on-screen arrows, arrow keys or D-pad to look along the quay. Choose **Back aboard** or press Esc to return. Try a stop at Nagasaki on your way from Quanzhou to Honolulu. Look for the twin pagodas, the fan of copper warehouses and the low rim of the crater. Make each port your destination to see it up close.
+Choose **Harbour** while docked to see the city from mast height. Tap **Quayside** for a closer look or **City view** to rise again. Use the on-screen arrows to move between three stops. Arrow keys and the D-pad change height vertically and move along the quay horizontally. Choose **Back aboard** or press Esc to return. Try a stop at Nagasaki on your way from Quanzhou to Honolulu. Look for the twin pagodas, the fan of copper warehouses and the low rim of the crater. Make each port your destination to see it up close.
+
+自由远航时留意船头伴游的海豚。遇到鲸群时，可以观察母鲸与幼鲸先后浮出海面。海豚不占瞭望目标。
+
+Watch for dolphins off the bow on open passages. At a whale sighting, watch the adult and calf surface in turn. Dolphins never occupy a lookout slot.
 
 ### 环球志 · World atlas
 
