@@ -97,7 +97,9 @@ export function paint(ui, a, screen) {
   function harbor() {
     const initial = page === 'home',
       width = wide ? Math.min(424, W * 0.405) : Math.min(W - 18, 460);
-    const height = initial ? (wide ? 484 : 365) : 490;
+    const target = Math.max(38, Math.ceil(44 / (screen.scale || 1)));
+    const compact = initial && wide && (target > 46 || H < 520);
+    const height = initial ? (wide ? 484 : 365 + (target - 38) * 5) : 490;
     const x = wide ? X + 18 : X + (W - width) / 2,
       y = wide ? Y + (H - height) / 2 : Y + H - height - 10;
     const u = x + 18,
@@ -105,9 +107,10 @@ export function paint(ui, a, screen) {
       half = (len - 10) / 2;
     const btn = (k, t, dy, fn, style = 0, left = 0, bw = len, h = 42, size = 16) =>
       K(k, t, u + left, y + dy, bw, h, fn, style, '', size);
-    const pair = (id, l, r, dy, fl, fr, style = 0) => {
-      btn(id + 'L', l, dy, fl, 0, 0, half);
-      btn(id + 'R', r, dy, fr, style, half + 10, half);
+    const pair = (id, l, r, dy, fl, fr, style = 0, size = 16) => {
+      const h = initial ? Math.max(42, target) : 42;
+      btn(id + 'L', l, dy, fl, 0, 0, half, h, size);
+      btn(id + 'R', r, dy, fr, style, half + 10, half, h, size);
     };
     const line = (v, dy, size = 15, col = ivory, h = 25, b = false) => T(v, u, y + dy, len, h, size, col, 0, b);
     const pick = (key, title, value, count, set, yy) => {
@@ -125,69 +128,116 @@ export function paint(ui, a, screen) {
     }
     if (page === 'lookout') {
       const x = X + W / 2,
-        y = Y + H - 62;
+        target = Math.max(48, Math.ceil(44 / (screen.scale || 1))),
+        side = Math.max(54, target),
+        y = Y + H - target - 14;
+      const font = Math.max(15, Math.ceil(12 / (screen.scale || 1)));
+      const halfReturn = Math.max(59, Math.ceil(font * 3.66));
       const labelX = W >= 780 ? X + 14 : x - 115,
-        labelY = W >= 780 ? y + 5 : y - 48;
+        labelY = W >= 780 ? y + (target - 38) / 2 : y - 48;
       B(labelX, labelY, 230, 38);
-      center(w.ports[port], labelX + 4, labelY, 222, 38, 19, gold, true);
+      center(w.ports[port], labelX + 4, labelY, 222, 38, Math.max(19, font), gold, true);
       const pan = (step) => () => {
         a.look += step;
         a.dirty = true;
       };
-      if (a.look > -1) K('panLeft', '‹', x - 121, y, 54, 48, pan(-1), 0, '', 28);
-      if (a.look < 1) K('panRight', '›', x + 67, y, 54, 48, pan(1), 0, '', 28);
-      K('close', L('返回船上', 'Back aboard'), x - 59, y, 118, 48, go, 1, '', 15);
+      if (a.look > -1) K('panLeft', '‹', x - halfReturn - 8 - side, y, side, target, pan(-1), 0, '', 28);
+      if (a.look < 1) K('panRight', '›', x + halfReturn + 8, y, side, target, pan(1), 0, '', 28);
+      const heightLabel = a.panorama ? L('↓ 码头近景', '↓ Quayside') : L('↑ 港城全景', '↑ City view');
+      K(
+        'changeHeight',
+        heightLabel,
+        X + 14,
+        Y + 14,
+        Math.max(134, font * 7),
+        target,
+        () => {
+          a.panorama = !a.panorama;
+          a.dirty = true;
+        },
+        0,
+        '',
+        Math.max(16, font),
+      );
+      K('close', L('返回船上', 'Back aboard'), x - halfReturn, y, halfReturn * 2, target, go, 1, '', font);
       return;
     }
     if (initial) {
       if (wide) B(0, 0, screen.width * 0.49, screen.height, 'wash', 0);
       else B(0, y - 56, screen.width, screen.height - y + 56, 'fade', 0);
-      const j = wide ? 74 : 0;
-      T(zh ? 'H O U S E   O F   S A I L S' : '航  海  世  家', u, y + 3, len, 24, 14, gold, 0, true);
-      T(L('航海世家', 'House of Sails'), u - 2, y + 26, len, wide ? 81 : 56, wide ? 62 : 44, ivory, 0, true);
-      if (wide) {
-        B(u, y + 123, 54, 2, gold, 1);
-        T(
-          c.tales.ending
-            ? L('卷二   /   四海归帆', 'BOOK II    /    The homecoming')
-            : L('卷一   /   双灯疑云', 'BOOK I    /    The twin lights'),
-          u,
-          y + 128,
-          len,
-          30,
-          18,
-          gold,
-          0,
-          true,
-        );
+      // Keep the entire city side of the screen open. On short landscape
+      // screens the fleet link joins the footer and frees a row for touch.
+      const foot = wide ? Y + H - target - 11 : Y + 9;
+      const primary = Math.max(46, target),
+        second = Math.max(40, target);
+      const gap = compact ? 5 : 6;
+      // Browser toolbars can leave less than 300 CSS px of height. Use
+      // the free sea margin for the secondary links instead of squeezing
+      // the title and the quest clue into the top few pixels.
+      const rail = compact && H < 5 * target + 151;
+      const railWidth = 2 * target + 8;
+      const railX = X + W - 9 - railWidth;
+      const stride = (H - 20 - target) / 4;
+      const row1 = compact
+        ? (rail ? foot + target + gap : foot) - y - primary - second - 2 * Math.max(42, target) - 4 * gap
+        : 155 + (wide ? 74 : 0) + target - 38;
+      const row2 = row1 + primary + gap,
+        row3 = row2 + second + gap;
+      const row4 = row3 + Math.max(42, target) + gap;
+      const type = compact ? Math.ceil(12.5 / (screen.scale || 1)) : 16;
+      const small = Math.max(14, Math.ceil(12 / (screen.scale || 1)));
+      const chapter = c.tales.ending
+        ? L('卷二   /   四海归帆', 'BOOK II    /    The homecoming')
+        : L('卷一   /   双灯疑云', 'BOOK I    /    The twin lights');
+      const title = L('航海世家', 'House of Sails');
+      const lineInfo = w.ports[port] + '  ·  ' + shipName(f) + '  /  ' + c.gold + L(' 银', ' S');
+      if (compact) {
+        const room = y + row1 - Y - 6,
+          unit = Math.min(31, room / 4.8);
+        const top = Y + (room - unit * 4.8) / 2;
+        T(title, u, top, len, unit * 1.8, unit * 1.48, ivory, 0, true);
+        T(chapter, u, top + unit * 1.8, len, unit, type, gold, 0, true);
+        T(storyLine(c, c.lang), u, top + unit * 2.8, len, unit, type, ivory, 0, true);
+        T(lineInfo, u, top + unit * 3.8, len, unit, type, jade, 0, true);
+      } else {
+        const j = wide ? 74 : 0;
+        T(zh ? 'H O U S E   O F   S A I L S' : '航  海  世  家', u, y + 3, len, 24, 14, gold, 0, true);
+        T(title, u - 2, y + 26, len, wide ? 81 : 56, wide ? 62 : 44, ivory, 0, true);
+        if (wide) {
+          B(u, y + 123, 54, 2, gold, 1);
+          T(chapter, u, y + 128, len, 30, 18, gold, 0, true);
+        }
+        line(storyLine(c, c.lang), 85 + j, 16, ivory, 29);
+        T(lineInfo, u, y + 117 + j, len - 100, 27, 15, jade, 0, true);
       }
-      line(storyLine(c, c.lang), 85 + j, 16, ivory, 29);
-      T(
-        w.ports[port] + '  ·  ' + shipName(f) + '  /  ' + c.gold + L(' 银', ' S'),
-        u,
-        y + 117 + j,
-        len - 100,
-        27,
-        15,
-        jade,
-        0,
-        true,
+      const fleetX = rail ? railX : compact ? X + 291 : u + len - 94;
+      K(
+        'fleets',
+        L('海上势力', 'Fleets'),
+        fleetX,
+        rail ? foot - stride : compact ? foot : y + 110 + (wide ? 74 : 0),
+        rail ? railWidth : compact ? 122 : 94,
+        target,
+        to('fleets'),
+        2,
+        '',
+        compact ? type : 14,
       );
-      btn('fleets', L('海上势力', 'Fleets'), 110 + j, to('fleets'), 2, len - 94, 94, 38, 14);
-      btn('roam', L('自由远航', 'Open sea'), 155 + j, a.roam, 1, 0, half, 46, 18);
-      btn('chart', L('展开海图', 'Set course'), 155 + j, to('chart'), 2, half + 10, half, 46, 17);
-      btn('globe', L('环球志', 'World'), 207 + j, to('globe'), 2, 0, half, 40);
+      btn('roam', L('自由远航', 'Open sea'), row1, a.roam, 1, 0, half, primary, Math.max(18, type));
+      btn('chart', L('展开海图', 'Set course'), row1, to('chart'), 2, half + 10, half, primary, Math.max(17, type));
+      btn('globe', L('环球志', 'World'), row2, to('globe'), 2, 0, half, second, type);
       btn(
         'legacy',
         finalOpen(c) ? L('决战黑帆', 'Black Sail') : L('四岛远征', 'Expedition'),
-        207 + j,
+        row2,
         to('legacy'),
         finalOpen(c) ? 3 : 2,
         half + 10,
         half,
-        40,
+        second,
+        type,
       );
-      pair('port', L('贸易行', 'Market'), L('船坞', 'Shipyard'), 253 + j, to('market'), to('yard'));
+      pair('port', L('贸易行', 'Market'), L('船坞', 'Shipyard'), row3, to('market'), to('yard'), 0, type);
       const readyId = c.xp.findIndex((xp, id) => xp >= 0 && nextGoal(c, id)?.ready);
       const rosterLabel =
         readyId < 0 ? L('船员志', 'Crew') : L('船员志 · ', 'Crew · ') + w.names[readyId] + L('可提升', ' ↑');
@@ -195,55 +245,80 @@ export function paint(ui, a, screen) {
         'log',
         rosterLabel,
         L('改装与驻舱', 'Outfit'),
-        301 + j,
+        row4,
         () => {
           if (readyId >= 0) a.person = readyId;
           a.go('crew');
         },
         to('fit'),
+        0,
+        type,
       );
-      const foot = wide ? Y + H - 49 : Y + 9;
       K(
         'captains',
         l.signed ? L('船长 ', 'Capt. ') + w.names[l.captain] : L('选择船长', 'Captain'),
-        X + 123,
-        foot,
-        wide ? 160 : Math.min(W - 270, 148),
-        38,
+        rail ? railX : X + 123,
+        rail ? foot - 2 * stride : foot,
+        rail ? railWidth : wide ? 160 : Math.min(W - 270, 148),
+        target,
         to('captains'),
         l.signed ? 0 : 2,
         '',
-        14,
+        small,
       );
-      K('journal', L('航海志', 'Logbook'), X + 12, foot, 103, 38, to('journal'), 0, '', 14);
+      K(
+        'journal',
+        L('航海志', 'Logbook'),
+        rail ? railX : X + 12,
+        rail ? foot - 3 * stride : foot,
+        rail ? railWidth : 103,
+        target,
+        to('journal'),
+        0,
+        '',
+        small,
+      );
       K(
         'locale',
         zh ? 'EN' : '中文',
-        X + W - 140,
+        X + W - Math.max(66, target) - Math.max(57, target) - 17,
         Y + 9,
-        57,
-        38,
+        Math.max(57, target),
+        target,
         () => {
           c.lang = zh ? 'en' : 'zh';
           a.save();
         },
         0,
         '',
-        14,
+        small,
       );
+
+      const lookoutWidth = rail ? railWidth : Math.max(85, target);
       K(
         'lookout',
         L('观港', 'Harbour'),
-        wide ? X + W - 95 : u + len - 85,
-        wide ? foot : y - 46,
-        85,
-        38,
+        rail ? railX : wide ? X + W - 10 - lookoutWidth : u + len - lookoutWidth,
+        wide ? foot : y - 8 - target,
+        lookoutWidth,
+        target,
         to('lookout'),
         0,
         '',
-        14,
+        small,
       );
-      K('sound', c.sound ? L('有声', 'Sound') : L('静音', 'Muted'), X + W - 75, Y + 9, 66, 38, a.toggleSound, 0, '', 13);
+      K(
+        'sound',
+        c.sound ? L('有声', 'Sound') : L('静音', 'Muted'),
+        X + W - 9 - Math.max(66, target),
+        Y + 9,
+        Math.max(66, target),
+        target,
+        a.toggleSound,
+        0,
+        '',
+        compact ? small : 13,
+      );
       return;
     }
     card(x, y, width, height);

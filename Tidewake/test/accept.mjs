@@ -54,6 +54,12 @@ try {
   await hit('return');
   checks.push([JSON.stringify((await get()).log) === initial, 'Abandonment grants no money or discoveries']);
   await hit('lookout');
+  const heightLabel = async () => (await get()).buttons.find((b) => b.id === 'changeHeight')?.name;
+  checks.push([(await heightLabel())?.includes('码头近景'), 'Lookout opens on the city panorama']);
+  await hit('changeHeight');
+  checks.push([(await heightLabel())?.includes('港城全景'), 'Quayside view keeps access to the panorama']);
+  await page.keyboard.press('ArrowUp');
+  await until(page, () => window.tidewake.state.buttons.some((b) => b.id === 'changeHeight' && b.name.includes('码头近景')));
   await hit('panLeft');
   const left = await get();
   checks.push([left.page === 'lookout' && !left.buttons.some((h) => h.id === 'panLeft'), 'Left waterfront stop']);

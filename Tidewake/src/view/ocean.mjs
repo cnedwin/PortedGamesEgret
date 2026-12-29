@@ -3,6 +3,7 @@ import { berths, berthShift } from './berths.mjs';
 import { createEncounter } from './encounter.mjs';
 import { Mesh3D, Object3D, createUnlitMaterial3D, disposeSubtree3D } from '@egret/engine/world3d';
 import { createShip, loft } from './ship.mjs';
+import { loadCityWalls } from './sea-pigments.mjs';
 import { createSea } from './sea.mjs';
 import { aim } from '../sim/naval.mjs';
 
@@ -36,7 +37,7 @@ function lens() {
     v,
     harbor,
     berth,
-    { wide = camera.aspect >= 1, reduced = false, preview = false, inspect = 0, lookout = null },
+    { wide = camera.aspect >= 1, reduced = false, preview = false, inspect = 0, lookout = null, panorama = false },
   ) => {
     const actor = v.ships[v.active],
       [length, mast] = dims[actor.kind];
@@ -70,7 +71,19 @@ function lens() {
     viewing = watching;
     previous = berth;
     displayed = actor.kind;
-    if (watching) {
+    if (watching && panorama) {
+      // Keep the eye seaward of the buildings. At either end, look diagonally
+      // along the streets rather than off the ends of the harbour.
+      const turn = -0.13 + lookout * 0.46;
+      camera.fov = landscape ? 47 : 62;
+      a = berth.quay + turn + 0.018 * drift;
+      tilt = landscape ? 0.358 : 0.46;
+      d = landscape ? 53 : 63;
+      const side = 4 + lookout * 12;
+      tx = berthShift(aspect) * berth.right + side * cos(berth.quay) - 36 * sin(berth.quay);
+      tz = -berthShift(aspect) * berth.back - side * sin(berth.quay) - 36 * cos(berth.quay);
+      ty = landscape ? 7.72 : 6.8;
+    } else if (watching) {
       // Move the eye beyond the bow. Snap on entry so the path never
       // crosses the hull; easing between stops stays along the waterline.
       camera.fov = landscape ? 65 : 76;
@@ -567,7 +580,7 @@ function flagship(root) {
   };
 }
 
-export function createOcean(scene) {
+export function createOcean(scene, game) {
   const root = scene.addChild(new Object3D());
   root.name = 'Tidewake | ships and signals';
   const sea = createSea(scene),
@@ -584,7 +597,12 @@ export function createOcean(scene) {
   function update(t, dt, v, harbor, portIndex, camera, renderer, options = {}) {
     const { ammo = 'solid', survey = null, reduced = false } = options;
     const tick = reduced ? 0 : t;
-    sea.update(tick, v, harbor, portIndex, camera.aspect);
+    const panorama = harbor && options.lookout != null && options.panorama;
+    sea.update(tick, v, harbor, portIndex, camera.aspect, panorama);
+    if (panorama) {
+      scene.fog.near = 31;
+      scene.fog.far = 352;
+    }
     openSea(harbor ? null : v, portIndex, tick, 65);
     boats(tick, dt, v, harbor, reduced);
     const combat = cameraRig(camera, dt, tick, v, harbor, berths[portIndex], options);
@@ -604,5 +622,6 @@ export function createOcean(scene) {
     encounter(harbor ? null : v, camera, tick, survey);
     if (renderer) sea.reflect(renderer, camera);
   }
+  if (game) void loadCityWalls(game, sea.materials.quay);
   return { update, onEvents: guns.onEvents };
 }

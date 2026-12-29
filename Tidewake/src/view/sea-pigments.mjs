@@ -1,5 +1,6 @@
 // The two scenery batches own two materials. Paint the relief as well as the
 // colour so wet stone, kiln-fired tile and fibres react to the moving camera.
+import { copyImageData2DPixels } from '@egret/engine';
 import { createStandardMaterial3D, createLambertMaterial3D, Texture3D } from '@egret/engine/world3d';
 import { noiseField } from './sea-sky.mjs';
 
@@ -10,17 +11,54 @@ const tau = Math.PI * 2;
 
 // A single atlas with a small gutter for mip filtering. Each facade quad maps
 // to one tile. The cliff material samples a contiguous field in world space.
-function material(quay) {
+export const quayRows = 10;
+const windowPane = [67, 58, 50, 255],
+  stucco = [209, 183, 143, 255];
+const flatNormal = [128, 128, 255, 255],
+  matte = [255, 210, 0, 255];
+
+// The two old swatch rows stay at the top. Fill the lower facade rows with
+// recessed windows until the shared wall art arrives (also used offline).
+export function loadCityWalls(game, material) {
+  // Both loads start without blocking the first frame. Write only the
+  // destination rows, regardless of which texture finishes first.
+  return Promise.all([
+    install(game, material, new URL('../../assets/harbour-walls.webp', import.meta.url), 2),
+    install(game, material, new URL('../../assets/harbour-craft.webp', import.meta.url), 6),
+  ]);
+}
+
+function install(game, material, url, row) {
+  return game
+    .loadTexture(url.href)
+    .then((tex) => {
+      try {
+        const map = material.map;
+        if (!map || map.isDisposed) return;
+        const image = tex.value.imageData;
+        if (image.width !== map.source.width || image.height !== image.width) throw new Error('Port wall atlas size');
+        const pixels = copyImageData2DPixels(image);
+        map.source.data.set(pixels, row * (pixels.length / 4));
+        map.touch();
+      } finally {
+        tex.release();
+      }
+    })
+    .catch((error) => console.warn('Harbour facades', error));
+}
+
+function material(quay, town) {
   const cell = quay ? 96 : 192,
     width = cell * (quay ? 4 : 1),
-    height = cell * (quay ? 2 : 1);
+    base = cell * (quay ? 2 : 1),
+    height = town ? cell * quayRows : base;
   const n = width * height,
     sample = noiseField();
   const albedo = new Uint8Array(n * 4),
     normal = new Uint8Array(n * 4),
     surface = new Uint8Array(n * 4);
   const heights = new Float32Array(n);
-  for (let y = 0, i = 0; y < height; y++)
+  for (let y = 0, i = 0; y < base; y++)
     for (let x = 0; x < width; x++, i++) {
       const u = ((x % cell) + 0.5) / cell,
         v = ((y % cell) + 0.5) / cell;
@@ -48,10 +86,10 @@ function material(quay) {
         }
         case 1: {
           // Interlocking glazed clay tile; ridges face the eaves.
-          const flute = Math.cos(tau * u * 3.1);
-          const course = fract(v * 3.28),
+          const flute = Math.cos(tau * u * 8.5);
+          const course = fract(v * 6.2),
             lip = clamp(course * 14);
-          tint = 0.74 + 0.23 * flute + 0.15 * course - 0.4 * (1 - lip) + 0.42 * mottle;
+          tint = 0.74 + 0.15 * flute + 0.15 * course - 0.4 * (1 - lip) + 0.42 * mottle;
           relief = flute * 0.62 + course * 0.47 + tooth * 0.04;
           gloss = 0.57 + tooth * 0.23;
           break;
@@ -100,7 +138,7 @@ function material(quay) {
       surface[j + 2] = 0;
       albedo[j + 3] = surface[j + 3] = normal[j + 3] = 255;
     }
-  for (let y = 0, i = 0; y < height; y++)
+  for (let y = 0, i = 0; y < base; y++)
     for (let x = 0; x < width; x++, i++) {
       const dx = x % cell === 0 || x % cell === cell - 1 ? 0 : heights[i - 1] - heights[i + 1];
       const dy = y % cell === 0 || y % cell === cell - 1 ? 0 : heights[i - width] - heights[i + width];
@@ -109,6 +147,31 @@ function material(quay) {
       normal[i * 4 + 1] = byte(0.5 + dy * f);
       normal[i * 4 + 2] = byte(0.5 + 0.436 * f);
     }
+  for (let y = base, i = base * width * 4; y < Math.min(height, cell * 6); y++) {
+    for (let x = 0; x < width; x++, i += 4) {
+      const u = x % (cell / 3),
+        v = y % (cell / 2);
+      const glass = u > 8 && u < 24 && v > 10 && v < 36;
+      albedo.set(glass ? windowPane : stucco, i);
+      normal.set(flatNormal, i);
+      surface.set(matte, i);
+    }
+  }
+  // Copy scanlines of the local material before the optional craft sheet
+  // arrives. Keep timber, stone and ceramic relief even if it never arrives.
+  if (town) {
+    const swatches = [3, 3, 2, 1, 2, 2, 2, 7, 1, 1, 4, 2, 3, 3, 2, 2];
+    for (let tile = 0; tile < swatches.length; tile++) {
+      const source = swatches[tile];
+      for (let row = 0; row < cell; row++) {
+        const src = (((source >> 2) * cell + row) * width + (source % 4) * cell) * 4;
+        const dst = (((6 + (tile >> 2)) * cell + row) * width + (tile % 4) * cell) * 4;
+        albedo.copyWithin(dst, src, src + 4 * cell);
+        normal.copyWithin(dst, src, src + 4 * cell);
+        surface.copyWithin(dst, src, src + 4 * cell);
+      }
+    }
+  }
   const tex = (data, colorSpace) => new Texture3D({ width, height, data }, { colorSpace });
   return createStandardMaterial3D({
     name: quay ? 'Quay • timber and kilns' : 'Shore • weathered stone',
@@ -124,8 +187,8 @@ function material(quay) {
   });
 }
 
-export function coastMaterials() {
-  return { quay: material(true), shore: material(false), leaf: foliage() };
+export function coastMaterials(town = false) {
+  return { quay: material(true, town), shore: material(false), leaf: foliage() };
 }
 
 // Painted procedurally at native texel density. Every bough silhouette is

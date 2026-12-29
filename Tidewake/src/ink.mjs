@@ -217,7 +217,10 @@ export function createInk(game, app, fail) {
       .catch(fail);
   }
   function text(value, x, y, w, h, size = 16, color = ivory, align = 0, bold = false) {
-    const display = size >= 24;
+    // On the short harbour layout even a 25-unit caption can be only
+    // 12 CSS pixels tall. Reserve the fine serif face for readable titles.
+    const port = app.page === 'home' || app.page === 'lookout';
+    const display = size >= 24 && (!port || size * game.screen.scale >= 16);
     const px = display ? 60 : size <= 14 ? 26 : 36;
     const key = [px, color, bold].join('-');
     if (!labels.has(key)) labels.set(key, { used: 0, list: [] });

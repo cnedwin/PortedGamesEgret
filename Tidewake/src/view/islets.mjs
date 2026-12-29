@@ -61,7 +61,27 @@ function rookery(b, port, { palette, crag, tern, tree }) {
       for (let j = 0; j < 12; j++) {
         const k = (j + 1) % 12;
         const high = j === 0 || j === 11;
-        b.face([last[j], ring[j], ring[k], last[k]], high ? sand : stone, 0.88 + 0.24 * cos((j * PI) / 6), 0.88);
+        const light = 0.88 + 0.24 * cos((j * PI) / 6);
+        // Exposed strata travel across the crown and the shaded underside.
+        // Follow the actual rock profile so seams read from either side.
+        if (j === 2 || j === 4 || j === 7 || j === 9) {
+          const seam = (edge, t) => edge[j].map((a, n) => a + (edge[k][n] - a) * t);
+          const a = 0.42 + 0.21 * sin(i * 0.73 + j), u = 0.42 + 0.21 * sin((i - 1) * 0.73 + j);
+          const p = seam(last, u), q = seam(ring, a);
+          const r = seam(last, u + 0.102), s = seam(ring, a + 0.102);
+          b.face([last[j], ring[j], q, p], stone, light, 0.8);
+          b.face([p, q, s, r], sand, light * 0.77, 0.85);
+          b.face([r, s, ring[k], last[k]], stone, light * 0.84, 0.77);
+          if ((j === 2 || j === 9) && i > 3 && i < 16 && i % 3) {
+            const t = j === 2 ? 1 : -1;
+            const [x, y, z] = ring[k];
+            const h = 0.65 + 0.38 * cos(3.14 * i + j);
+            b.grass(x, y - 0.12, z, 1.15, 0.69, 5, leaf);
+            for (let n = 0; n < 3; n++) {
+              b.grass(x + 0.18 * (n - 1), y - 0.06, z + t * 0.11, 0.49, -h * (1 - 0.16 * n), 5, n ? leaf : tip);
+            }
+          }
+        } else b.face([last[j], ring[j], ring[k], last[k]], high ? sand : stone, light, 0.88);
       }
     }
     last = ring;
@@ -123,6 +143,22 @@ function lightStation(b, port, { palette, crag, tree }) {
   }
   b.block(0, 2.98, 0.86, 1.16, 2.02, 0.36, oak);
   b.block(0, 4.96, 0.91, 1.49, 0.15, 0.74, vermilion);
+  // Dark iron bands, door fastenings, stone window hoods and a wet landing.
+  for (const y of [3.38, 4.48]) b.block(0, y, 1.047, 1.17, 0.094, 0.061, tar);
+  b.column(0.359, 3.86, 1.102, 0.059, 0.135, brass);
+  for (const s of [-1, 1]) {
+    b.block(0.57 * s, 2.91, 1.067, 0.097, 2.05, 0.121, tar);
+    b.block(0, 8.84, -1 + s * 1.42, 0.69, 0.122, 0.354, sand);
+    b.block(0, 7.91, -1 + s * 1.49, 0.6, 0.122, 0.34, sand);
+    b.block(0, 8.33, -1 + s * 1.51, 0.424, 0.08, 0.114, brass);
+    for (const z of [4.58, 7.4]) {
+      const a = [s * 1.69, 1.72, z], middle = [s * 1.69, 1.496, z + 1.409];
+      spar(b, a, middle, 0.033, rope);
+      spar(b, middle, [s * 1.69, 1.72, z + 2.808], 0.033, rope);
+    }
+  }
+  tower(6.08, 1.691, 0.116, pine, 1.688);
+  tower(7.31, 1.534, 0.114, pine, 1.531);
   for (let i = 0; i < 7; i++) b.block(0, 0, 1.27 + i * 0.44, 1.98, 2.98 - i * 0.22, 0.47, sand);
   // Timber pier and cargo above the swell.
   for (let i = 0; i < 16; i++) b.block(0, 1.3, 4.27 + 0.41 * i, 3.97, 0.15, 0.39, pine, 0.82 + 0.3 * b.rand());
@@ -195,6 +231,28 @@ function wreck(b, port, { palette, crag }) {
   spar(b, ship(3.5, 0, 0), ship(3.79, 3.51, 0), 0.174, oak);
   spar(b, ship(3.79, 3.51, 0), ship(2.01, 1.09, 6.22), 0.158, pine);
   for (const s of [-1, 1]) spar(b, head, frame(s > 0 ? 1 : 12, 5.6, s), 0.034, rope);
+  // Shrouds and ratlines thread the gap below the broken yard.
+  for (const side of [-1, 1]) {
+    const low = ship(-1.26, 1.41, 1.86 * side);
+    const high = ship(-2.69, 6.47, 0.11 * side);
+    const rung = (u, s) => low.map((p, i) => p + (high[i] - p) * u + (i === 0 ? s * (0.66 - u * 0.42) : 0));
+    for (const s of [-1, 1]) {
+      spar(b, rung(0, s), rung(1, s), 0.043, rope);
+      spar(b, rung(1, s), head, 0.043, rope);
+    }
+    for (let k = 1; k < 10; k++) spar(b, rung(0.1 * k, -1), rung(0.1 * k, 1), 0.022, pine);
+  }
+  // Split stern rails and a last run of copper rivets above the waterline.
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 4; i++) spar(b, frame(i, 5.3, s), frame(i, 6.76, s), 0.065, oak);
+    spar(b, frame(0, 6.76, s), frame(3, 6.76, s), 0.077, pine);
+    for (let i = 1; i < 13; i++) {
+      const [x,y,z] = frame(i, 1.7, s);
+      b.column(x, y, z + s * 0.096, 0.08, 0.092, brass, 0.072, 5);
+    }
+  }
+  const [cx, cy, cz] = ship(-5.49, 2.44, 0.67);
+  cask(b, cx, cy, cz);
   // A skewed yard and fragments of weathered canvas, with a rip to the luff.
   const sail = (t, drop) => ship(-2.73 + 2.54 * t + 0.38 * sin(drop), 7.59 - 1.23 * t - drop, 2.74 * t - 0.21);
   spar(b, sail(-1.1, 0), sail(1.1, 0), 0.107, pine);
@@ -240,6 +298,19 @@ function signalCove(b, port, { palette, crag, tree, roof }) {
   for (const x of [-0.52, 0.52]) spar(b, [x, 0.1, -0.42], [x, 5.12, -1.96], 0.07, oak);
   for (let i = 0; i < 10; i++) b.block(0, 0.53 + i * 0.44, -0.55 - i * 0.135, 1.21, 0.1, 0.14, pine);
 
+  // Railed gallery, working halyards and a copper-shod lamp.
+  for (const s of [-1, 1]) {
+    for (let i = 1; i < 6; i++) {
+      b.block(1.65 * s, 4.72, -5.29 + 0.465 * i, 0.066, 0.662, 0.066, pine);
+    }
+    spar(b, [1.58 * s, 7.36, -3.91], [0, 10.41, -3.92], 0.033, rope);
+    spar(b, [1.74 * s, 10.44, -3.92], [0, 12.21, -3.92], 0.032, rope);
+    b.column(0.331 * s, 6.15, -3.2, 0.029, 0.78, tar, 0.029, 4);
+  }
+  b.column(0, 6.12, -3.32, 0.429, 0.096, brass);
+  b.column(0, 6.87, -3.32, 0.399, 0.074, tar);
+  b.block(0, 4.72, -5.26, 0.094, 0.66, 0.094, oak);
+  cask(b, 1.09, 4.73, -4.38);
   // Wind lifts the two tails above the lookout. The lower signal flies
   // across the yard so the colours are legible even when abeam of the flag.
   b.column(0, 7.16, -3.92, 0.154, 6.27, oak, 0.094);

@@ -127,7 +127,7 @@ async function main() {
       void overlay.dispose();
     },
   });
-  const ocean = createOcean(scene),
+  const ocean = createOcean(scene, overlay.game),
     sound = createSound(scope);
   const game = overlay.game;
   let problem = false;
@@ -170,6 +170,7 @@ async function main() {
     a.page = page;
     a.inspect = 0;
     a.look = 0;
+    a.panorama = true;
     a.epoch++;
     a.focus = -1;
     a.dirty = true;
@@ -638,7 +639,10 @@ async function main() {
       else if (just('pilot')) a.pilot();
     } else if (a.page === 'lookout') {
       if (just('confirm')) go('home');
-      else if (just('left') || just('right')) {
+      else if (just('up') || just('down')) {
+        a.panorama = just('up');
+        a.dirty = true;
+      } else if (just('left') || just('right')) {
         a.look = Math.max(-1, Math.min(1, a.look + (just('left') ? -1 : 1)));
         a.dirty = true;
       }
@@ -846,6 +850,7 @@ async function main() {
         wide: camera.aspect >= 1.12,
         preview: a.page === 'home',
         lookout: a.page === 'lookout' ? a.look : null,
+        panorama: a.panorama,
         inspect: a.page === 'yard' ? a.inspect : 0,
       });
     }

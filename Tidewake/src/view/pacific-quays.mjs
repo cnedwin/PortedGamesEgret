@@ -1,3 +1,5 @@
+import { craft, inset } from './quay-craft.mjs';
+
 // South Atlantic (20/21), Humboldt Current and Pacific city approaches.
 // Quay coordinates are in the ship's frame, +Z towards the water. Keep the
 // centre low for the sails and put the skyline breaks either side of them.
@@ -162,6 +164,7 @@ function bales({ b }, x, y, z, n, c) {
       const X = x + 0.94 * (i + 0.5 * k),
         Y = y + 0.59 * k;
       b.block(X, Y, z, 0.924, 0.574, 1.04, c, 0.77 + 0.25 * b.rand());
+      if (b.town && c === ochre) inset(b, X, Y, z + 0.529, 0.919, 0.564, craft.oak);
       for (const s of sides) b.block(X + s * 0.23, Y, z, 0.059, 0.59, 1.067, wood);
     }
 }
@@ -413,6 +416,10 @@ function valparaiso(s) {
       for (const i of [-1, 0, 1]) {
         const a = x + i * w * 0.31,
           u = top - 1.36 - k * 1.56;
+        if (b.town && z > -26 && i === (k ? -1 : 1)) {
+          inset(b, a, u - 0.08, front, 0.92, 1.16, craft.shutter, 1.19);
+          continue;
+        }
         quad(b, a, u - 0.082, front, 0.73, 1.15, white);
         quad(b, a, u, front + 0.064, 0.54, 0.98, ink);
         quad(b, a, u + 0.61, front + 0.118, 0.55, 0.065, white);
@@ -588,6 +595,11 @@ function callao(s) {
     const a = 6.44 + j * 1.12;
     stone(a, -21.88 + 0.72 * sin(1.67 * j), 1.47, 2.27 + b.rand() * 2.36, 1.68, 0xefe3ca, 10);
     b.grass(a, 0, -15.46, 1.54, 0.82, 6, 0x879c63);
+  }
+  if (b.town) {
+    b.block(1.9, 1.22, -15.98, 5.51, 2.9, 0.14, wood);
+    for (const i of [-1, 0, 1]) inset(b, 1.9 + 1.8 * i, 1.24, -15.89, 1.76, 2.84, craft.oak, i ? 0.74 : 0.48);
+    for (const h of [1.66, 3.65]) b.block(1.9, h, -15.84, 5.52, 0.12, 0.1, wood);
   }
   bales(s, 0.22, 1.22, -13.31, 4, 0xe8e1cf);
   casks(s, -3.24, 1.22, -14.8, 3);
@@ -994,7 +1006,10 @@ function sydney(s) {
           [x + 3.35 * k, h, z - 6.27],
           [x, h + 2.24, z - 6.27],
         ],
-        0x534646,
+        b.town ? 0x9eafc1 : 0x534646,
+        1,
+        0.79,
+        b.town ? craft.slate : undefined,
       );
       b.column(x + k * 3.18, h, z + 0.31, 0.14, 2.25, white, 0.116, 5, -k * 3.18);
       b.block(x + 2.88 * k, 1.54, z, 0.39, h - 1.54, 0.26, 0xe4aa6d);
@@ -1016,6 +1031,10 @@ function sydney(s) {
       const y = 1.54 + ((h - 1.54) * i) / 4;
       b.block(x, y, z + 0.09, 5.98, 0.19, 0.34, 0xc38d56);
       b.block(x, y + 0.21, z + 0.04, 1.37, 1.62, 0.17, wood);
+      if (b.town) {
+        inset(b, x, y + 0.21, z + 0.14, 1.32, 1.62, craft.oak, 0.83);
+        for (const r of [0.51, 1.49]) b.block(x, y + r, z + 0.16, 1.29, 0.078, 0.063, ink);
+      }
       for (const k of sides) {
         b.block(x + k * 0.67, y + 0.21, z + 0.14, 0.09, 1.65, 0.19, ink);
         for (const u of [1.32, 2.09]) {
@@ -1119,13 +1138,23 @@ function thatch(s, x, y, z, w) {
     for (const j of [-1, 0, 1]) b.column(x + w * 0.33 * j, y - 1.41, z + w * 0.22 * k, 0.117, 3.66, wood, 0.095);
   b.block(x, y, z, w, 0.19, w * 0.65, wood);
   b.block(x, y + 0.19, z - 0.25, w * 0.69, 2.14, w * 0.41, ochre);
+  if (b.town) {
+    const cell = w > 5 ? craft.fruit : craft.oak;
+    inset(b, x, y + 0.19, z + w * 0.21 - 0.241, w * 0.62, 1.86, cell, w > 5 ? 1.43 : 0.68);
+  }
   for (const j of sides) b.block(x + j * 0.17 * w, y + 0.21, z + w * 0.21 - 0.25, w * 0.16, 1.63, 0.13, wood);
   for (let j = 0; j < 8; j++) {
     const u = j / 8,
       r = Math.sqrt(1 - u);
     const lo = ring(1.91 + u * 2.94, r),
       hi = ring(1.91 + (u + 0.132) * 2.94, Math.sqrt(1 - u - 0.125) * 0.94 + 0.035);
-    b.band(lo, hi, 0xc38a43, 1.12, 0.62);
+    if (b.town) {
+      // Weathered reed bundles hang below the next course of thatch.
+      for (let k = 0; k < lo.length; k++) {
+        const a = (k + 1) % lo.length;
+        b.face([lo[k], hi[k], hi[a], lo[a]], 0xfceaab, 1.27 + 0.14 * sin(k + j), 0.66, craft.oak);
+      }
+    } else b.band(lo, hi, 0xc38a43, 1.12, 0.62);
     b.band(
       lo.map(([a, v, c], i) => [a, v - 0.12 - 0.093 * sin(i * 3), c]),
       lo,

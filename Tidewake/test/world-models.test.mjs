@@ -158,6 +158,16 @@ test('docked cameras frame every starter mast and clear the menu in both orienta
         -8 * Math.sin(quay) - 21 * Math.cos(quay) - shift * back,
       );
       assert.ok(Math.abs(d) < 1 && Math.abs(u) < 0.1, 'lookout centred ' + i);
+      for (const lookout of [-1, 0, 1]) {
+        ocean.update(0, 1 / 60, v, true, i, camera, null, { lookout, panorama: true, reduced: true });
+        const side = 4 + 12 * lookout;
+        const [a, b, depth] = project(
+          side * Math.cos(quay) - 49 * Math.sin(quay) + shift * right,
+          10,
+          -side * Math.sin(quay) - 49 * Math.cos(quay) - shift * back,
+        );
+        assert.ok(Math.abs(a) < 0.88 && Math.abs(b) < 0.84 && Math.abs(depth) < 1, 'inland district visible ' + i);
+      }
     }
   }
   disposeSubtree3D(scene);

@@ -13,6 +13,7 @@ import {
 import { buildQuay, buildCoasts } from './sea-coasts.mjs';
 import { foreignWaters } from './world-harbours.mjs';
 import { coastMaterials } from './sea-pigments.mjs';
+import { createQuayLife } from './quay-life.mjs';
 import { seaLife } from './sea-life.mjs';
 import { createSquall, stormSky } from './squall.mjs';
 import { seaSky } from './sea-sky.mjs';
@@ -105,15 +106,16 @@ export function createSea(scene) {
   scene.addChild(sea);
 
   const animate = seaLife(scene, sea);
+  const quayLife = createQuayLife();
   const squall = createSquall(scene),
     clouds = stormSky(scene);
   const fogColors = waters.map((r) => linearColor3D(r[3]));
   const stormColor = linearColor3D(0x657882);
-  const materials = coastMaterials();
+  const materials = coastMaterials(true);
   let quay, coasts, roaming;
   let lastPort = -1,
     atRest = true;
-  function update(t, v, harbor, port = 0, aspect = 1) {
+  function update(t, v, harbor, port = 0, aspect = 1, panorama = false) {
     const roam = !harbor && !!v?.roam;
     const actor = v?.ships?.[v.active];
     if (roam !== roaming) {
@@ -168,6 +170,17 @@ export function createSea(scene) {
     // Allow the largest town (90 m radius) and the combat camera's
     // pullback to fit beyond the fog before dropping the quay entirely.
     quay.visible = !roam || Math.hypot(actor.x - v.goal.x, actor.z - (v.goal.z - 14)) < 435;
+    quayLife(quay, port, t, atRest);
+    // The berth and the high overlook share the same shadow texture.
+    // Keep the tighter projection while under way for sail and rig detail.
+    key.shadow.extent = atRest ? (panorama ? 49 : 29) : 25;
+    key.shadow.far = atRest ? 149 : 94;
+    if (atRest) {
+      key.intensity = 1.49 * energy;
+      rim.intensity = 0.32 * energy;
+      hemi.intensity = 0.51;
+      scene.environmentIntensity = 0.32;
+    }
     // Stabilise the volume in half-metre increments as
     // the steering camera follows the ship. The harbour holds the quay, too.
     if (atRest) {
@@ -176,9 +189,12 @@ export function createSea(scene) {
       coasts.setRotation(0, angle, 0);
       quay.setPosition(shift * right, 0, -shift * back).setRotation(0, angle, 0);
       // Light from the seaward side, even for a west-facing berth.
-      const sx = -10 * back,
-        sz = -10 * right;
-      key.setPosition(sx + 26 * right + 13 * back, 23, sz - 26 * back + 13 * right).lookAt(sx, 0, sz);
+      const depth = panorama ? 42 : 21;
+      const sx = -depth * back + shift * right,
+        sz = -depth * right - shift * back;
+      const across = 51,
+        fromSea = 26;
+      key.setPosition(sx + across * right + fromSea * back, 38, sz - across * back + fromSea * right).lookAt(sx, 0, sz);
     } else {
       coasts?.setRotation(0, 0, 0);
       const sx = Math.round((actor?.x ?? 0) * 2) / 2,
