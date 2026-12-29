@@ -119,7 +119,7 @@
   globalThis.egretLaunch = { stage, ready: () => pending ??= reveal(), fail, alternate };
 })("航海世家","House of Sails","#081920","#21535a","#ffda94","Tidewake");</script>
 <!-- /egret-launch -->
-<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:,">
 <script type="importmap">{
   "imports": {
     "@egret/contracts": "./vendor/contracts/dist/index.js",
@@ -158,6 +158,25 @@
 }
 </script>
 </head><body>
+<script>
+// Follow the two real startup groups on the published site. The local
+// source build has no module hints and advances on scene creation instead.
+(() => {
+  const entry = document.querySelector('link[href^="src/launch-"]');
+  if (!entry) return;
+  const core = document.querySelector('link[href^="../shared/egret/"]');
+  const stage = globalThis.egretLaunch?.stage;
+  const received = new Set();
+  function arrived(event) {
+    received.add(event.currentTarget);
+    stage?.('assets', received.size / 2);
+  }
+  stage?.('assets');
+  for (const link of [entry, core]) link?.addEventListener('load', arrived, { once: true });
+})();
+</script>
+<!-- Let module recovery begin before waiting on the host stylesheet. -->
+<link rel="stylesheet" href="style.css">
 <main><canvas id="stage" tabindex="0" aria-label="航海世家 · House of Sails"></canvas>
 <div id="loading" role="status"><b>航 海 世 家</b><small> H O U S E   O F   S A I L S </small><progress value="8" max="100"></progress><span>正在展开海图 · Charting the coast</span></div>
 </main><script type="module" src="src/main.mjs"></script></body></html>
