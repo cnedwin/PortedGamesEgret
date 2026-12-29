@@ -1,8 +1,9 @@
+import { heavyRound } from './sim/naval.mjs';
 import { hookRange, hookState } from './sim/boarding.mjs';
 import { brief } from './strait-ui.mjs';
 import { rescueTarget } from './sim/commissions.mjs';
 import { straitReceipt } from './strait-receipt.mjs';
-import { braceControls } from './brace-controls.mjs';
+import { braceControls, yardCaptions } from './brace-controls.mjs';
 import { passageDesk } from './passage-desk.mjs';
 import { paintHelm, radar, chartName } from './helm-ui.mjs';
 import { worldDesk } from './world-ui.mjs';
@@ -43,6 +44,33 @@ import { sailPower } from './sim/damage.mjs';
 import { nearestWreck, RECOVER_RADIUS, spoils } from './sim/wrecks.mjs';
 import { aim, hullStats } from './sim/naval.mjs';
 import { words } from './i18n.mjs';
+const helmKey = (name, keys) => keys ? name : name.replace(/ +[QEFGRMPCNHX]$/, '');
+function fireHint(zh, mouse) {
+  if (!mouse) return zh ? '拖海面瞄准 · 点左右舷速射 · 点弹种切换' : 'Drag to aim · Tap a side to fire or ammo to switch';
+  return zh ? '左键拖炮线 · 松开发炮   1 火炮弹   2 霰弹   R 换弹' : 'Drag to aim · Release to fire   1 Solid   2 Grape   R Cycle';
+}
+
+// Only the bounded first fitting of the helm. Distances, reloads and
+// other live readings always use the ordinary recycling pool.
+export function helmCaptions(a, screen) {
+  const { width, height } = screen.safe ?? screen;
+  const wide = width >= 660 && width >= height * 1.12;
+  const zh = a.c.lang === 'zh', keys = wide && a.mouseAim;
+  const unit = Math.max(1, 1 / (screen.scale || 1));
+  const caption = Math.ceil(12 * unit);
+  const rows = [
+    ['Ⅱ', 19], [zh ? '海图 M' : 'Map M', 14],
+    [zh ? '升帆' : 'Raise', 15], [zh ? '收帆' : 'Reef', 15], ['◀', 15], ['▶', 15],
+    [zh ? '左舷 Q' : 'Port Q', 15], [zh ? '右舷 E' : 'Stbd E', 15],
+    [words(a.c.lang).ammo[0] + (zh ? '破舰 R' : ' · Hull R'), 14],
+    [zh ? '接舷 F' : 'Board F', 14], [zh ? '领航 P' : 'Pilot P', 14],
+  ].map(([name, size]) => [helmKey(name, keys), Math.max(size, caption)]);
+  if (wide) rows.unshift([fireHint(zh, a.mouseAim), Math.max(13, caption), false]);
+  const yardKeys = keys && (width / 2 - 178) / unit >= 178;
+  for (const name of yardCaptions(zh, yardKeys)) rows.push([name, (yardKeys ? 15 : 13) * unit]);
+  return rows;
+}
+
 export function paint(ui, a, screen) {
   ui.begin();
   const { text: T, block: B, button: K, portrait: P } = ui;
@@ -90,12 +118,17 @@ export function paint(ui, a, screen) {
     const result = page === 'result';
     const scale = screen.scale || 1;
     const choice = Math.max(46, Math.ceil(44 / scale));
-    const font = result ? Math.ceil(12 / scale) : 0;
+    const fitting = page === 'fit';
+    const splitFit = fitting && wide && choice > 46;
+    const font = result || fitting ? Math.ceil(12 / scale) : 0;
     const width = result ? Math.min(W - 18, Math.max(424, 415 / scale))
+      : splitFit ? Math.min(W - 24, Math.max(810, 500 / scale))
       : wide ? Math.min(424, W * 0.405) : Math.min(W - 18, 460);
-    const height = result ? Math.min(H - 12, Math.max(490, 338 + 2 * choice)) : 490;
-    const x = wide && !result ? X + 18 : X + (W - width) / 2,
-      y = wide || result ? Y + (H - height) / 2 : Y + H - height - 10;
+    const height = result ? Math.min(H - 12, Math.max(490, 338 + 2 * choice))
+      : splitFit ? Math.min(H - 12, Math.max(440, 216 + 3 * choice))
+      : fitting ? Math.min(H - 12, 260 + 5 * choice) : 490;
+    const x = wide && !result && !splitFit ? X + 18 : X + (W - width) / 2,
+      y = wide || result || (fitting && H - height < 20) ? Y + (H - height) / 2 : Y + H - height - 10;
     const u = x + 18,
       len = width - 36,
       half = (len - 10) / 2;
@@ -107,11 +140,12 @@ export function paint(ui, a, screen) {
       btn(id + 'R', r, dy, fr, style, half + 10, half, h, size);
     };
     const line = (v, dy, size = 15, col = ivory, h = 25, b = false) => T(v, u, y + dy, len, h, Math.max(font, size), col, 0, b);
-    const pick = (key, title, value, count, set, yy) => {
+    const pick = (key, title, value, count, set, yy, left = 0, span = len) => {
       const [l, r] = arrow(key, value, count, set);
-      btn(key + 'Prev', '‹', yy, l, 0, 0, 45, 44, 24);
-      btn(key + 'Next', '›', yy, r, 0, len - 45, 45, 44, 24);
-      center(title, u + 48, y + yy, len - 96, 44, 19, ivory, true);
+      const side = fitting ? choice : 45, h = fitting ? choice : 44;
+      btn(key + 'Prev', '‹', yy, l, 0, left, side, h, 24);
+      btn(key + 'Next', '›', yy, r, 0, left + span - side, side, h, 24);
+      center(title, u + left + side + 3, y + yy, span - 2 * side - 6, h, fitting ? Math.max(19, font) : 19, ivory, true);
     };
     const go = to('home');
     const l = c.legacy,
@@ -176,7 +210,8 @@ export function paint(ui, a, screen) {
       result: L('港口来信', 'Letters ashore'),
     };
     line(headings[page], 13, 26, gold, 38, true);
-    T(w.ports[port] + '   /   ' + c.gold + ' ' + L('银', 'S'), u + len - (result ? len / 2 : 142), y + 17, result ? len / 2 : 142, 29, Math.max(font, 14), mist, 1);
+    const fundsWidth = result || fitting ? len / 2 : 142;
+    T(w.ports[port] + '   /   ' + c.gold + ' ' + L('银', 'S'), u + len - fundsWidth, y + 17, fundsWidth, 29, Math.max(font, 14), mist, 1);
     B(u, y + 57, len, 1, 0x547375, 0);
     if (page === 'captains' && a.signFrom === 'chart') btn('close', L('返回海图', 'Back to chart'), 431, to('chart'));
     else if (page === 'training') btn('backCrew', L('返回船员志', 'Back to crew'), 431, to('crew'));
@@ -187,6 +222,7 @@ export function paint(ui, a, screen) {
       });
     else if (page === 'bulletins') btn('close', L('返回海上势力', 'Fleets'), 431, to('fleets'));
     else if (page === 'records' || page === 'times') btn('close', L('返回航海志', 'Logbook'), 431, to('journal'));
+    else if (fitting) btn('close', L('返回港口', 'Back to port'), height - choice - 14, go, 0, 0, len, choice, Math.max(16, font));
     else if (page !== 'result') btn('close', L('返回港口', 'Back to port'), 431, go);
     function sideMap(from, to, h) {
       const side = wide ? Math.min(H - 36, W - width - 62) : Math.min(W - 20, H - height - 27);
@@ -658,83 +694,68 @@ export function paint(ui, a, screen) {
           buildable(c, i) ? 1 : 0,
         );
     } else if (page === 'fit') {
-      const m = a.mod,
-        active = m === ship.deck || m === ship.room,
-        id = ship.staff[m],
-        tier = ship.tier[m];
-      const pickable = c.xp.map((xp, i) => (xp >= 0 && c.training.away !== i ? i : -1)).filter((i) => i >= 0);
-      pick('mod', w.mods[m] + '  ·  ' + (m < 4 ? L('甲板', 'Deck') : L('舱内', 'Below')), m, 8, (n) => (a.mod = n), 70);
-      line(shipName(f) + '    /    ' + w.mods[ship.deck] + '  +  ' + w.mods[ship.room], 120, 14, mist);
+      // The same two groups sit side by side on short screens, with room
+      // for a full touch target above and below each group of details.
+      const span = splitFit ? half : len, crewX = splitFit ? half + 10 : 0;
+      const titleY = 66, footerH = Math.max(21, font + 8), bottom = height - choice - 22 - footerH;
+      const groupH = splitFit ? bottom - titleY : (bottom - titleY - 8) / 2;
+      const crewY = splitFit ? titleY : titleY + groupH + 8;
+      const lineH = (groupH - choice * 2) / 3, size = Math.max(16, font);
+      const detail = (crew, i, text, color = mist) =>
+        T(text, u + (crew ? crewX : 0), y + (crew ? crewY : titleY) + choice + i * lineH,
+          span, lineH, Math.max(14, font), color);
+      if (splitFit) B(u + half + 5, y + titleY, 1, groupH, 0x547375, 0);
+      const m = a.mod, old = m < 4 ? ship.deck : ship.room;
+      const active = m === old, id = ship.staff[m], tier = ship.tier[m];
+      const learned = c.learned[m], max = active && tier === 2;
       const bonus = (k) => [3.5, 2, 1.5, 7, 2, 2.29, 0.16, 7][m] * k;
       const info = (k) => w.bonuses[m] + ' +' + Number(bonus(k).toFixed(2)) + ['%', '', '', '', '', '°', '', ''][m];
-      line(
-        w.effects[m] +
-          '    ·    ' +
-          (active ? L('生效 ', 'Extra ') + info(power(c, f, m) - 1) : L('替换当前同区配置', 'Replaces this section')),
-        150,
-        15,
-        jade,
-      );
-      const learned = c.learned[m],
-        max = active && tier === 2;
+      pick('mod', w.mods[m] + ' · ' + (m < 4 ? L('甲板', 'Deck') : L('舱内', 'Below')), m, 8,
+        (n) => (a.mod = n), titleY, 0, span);
+      detail(false, 0, shipName(f) + ' / ' + w.mods[ship.deck] + ' + ' + w.mods[ship.room]);
+      const gain = power(c, f, m) - 1;
+      const effect = m === 1 ? L('重弹伤害', 'Heavy hit') + ' ×' + heavyRound.damage : w.effects[m];
+      const change = !active ? L('替换', 'Replaces ') + w.mods[old]
+        : gain ? info(gain) : m === 1 ? L('基础射程 ', 'Base range ') + heavyRound.range + ' m'
+          : L('已生效', 'Fitted');
+      detail(false, 1, effect + ' · ' + change, jade);
+      const removed = ship.staff[old];
+      if (!learned) detail(false, 2, m === 1 ? L('击沉或夺船，返港领图纸', 'Sink or capture a ship for this plan')
+        : L('出航探索，返港领图纸', 'Explore and return for plans'));
+      else if (active) detail(false, 2, m === 1
+        ? a.mouseAim ? L('海战换弹选重炮 · 快捷键 4', 'Cycle to Heavy at sea · Key 4')
+          : L('从火炮弹起，连点弹种 3 次切到重炮', 'From Solid, tap ammo 3 times for Heavy')
+        : L('当前配置已生效', 'Fitted on this ship'), gold);
+      else if (removed >= 0) detail(false, 2, w.names[removed] + L('将撤下，需重新派驻', ' will leave this post'), red);
+      else if (m === 1) detail(false, 2, L('基础射程 ', 'Base range ') + heavyRound.range +
+        L(' 米 · 装填时间 +', ' m · Reload +') + Math.round(100 * (heavyRound.reload - 1)) + '%');
+      else detail(false, 2, L('只改旗舰，原图纸保留', 'Flagship only · Plans kept'));
       btn(
         'install',
-        !learned
-          ? L('图纸未得  ·  出航寻访', 'Plan missing · Sail to find it')
-          : max
-            ? L('已满级', 'Fully upgraded')
-            : active
-              ? L('扩容 ', 'Expand ') + info(1) + '    /    ' + 60 * (tier + 1)
-              : L('换装   25 银', 'Refit   25 S'),
-        184,
+        !learned ? L('图纸未得', 'Plan missing') : max ? L('已满级', 'Fully upgraded')
+          : active ? L('扩容 ', 'Expand ') + info(1) + '    /    ' + 60 * (tier + 1) : L('换装   25 银', 'Refit   25 S'),
+        titleY + groupH - choice,
         () => mut(refit(c, f, m)),
-        learned && !max ? 1 : 0,
+        learned && !max ? 1 : 0, 0, span, choice, size,
       );
-      line(
-        L('驻守   ', 'Station   ') +
-          (id < 0 ? L('空缺', 'Vacant') : w.names[id]) +
-          '    ·    ' +
-          L('扩容 ', 'Tier ') +
-          tier +
-          '/2',
-        239,
-        15,
-        gold,
-      );
+      const pickable = c.xp.map((xp, i) => (xp >= 0 && c.training.away !== i ? i : -1)).filter((i) => i >= 0);
       const who = pickable.includes(a.person) ? a.person : pickable[0];
       const extra = (station[who] === m ? 2 : 1) + Math.min(2, Math.floor(c.xp[who] / 3));
-      pick(
-        'posting',
-        w.names[who] + '   ' + info(extra),
-        pickable.indexOf(who),
-        pickable.length,
-        (n) => (a.person = pickable[n]),
-        272,
-      );
-      line(
-        w.jobs[who] +
-          (station[who] === m ? L('   ·   专精', '   ·   Master') : '') +
-          (active ? '' : L('  /  请先换装', '  /  Fit first')),
-        324,
-        14,
-        mist,
-      );
-      line(
-        L('同职业的被动每船计一次，驻舱加成各自生效', 'One passive per role per hull · stations add up'),
-        347,
-        12,
-        mist,
-        16,
-      );
-      pair(
-        'assign',
-        L('撤下', 'Withdraw'),
-        L('派驻', 'Assign'),
-        370,
-        () => mut(assign(c, f, m, -1)),
-        () => mut(assign(c, f, m, who)),
-        active ? 2 : 0,
-      );
+      pick('posting', w.names[who] + '   ' + info(extra), pickable.indexOf(who), pickable.length,
+        (n) => (a.person = pickable[n]), crewY, crewX, span);
+      detail(true, 0, L('驻守 ', 'Station ') + (id < 0 ? L('空缺', 'Vacant') : w.names[id]) +
+        ' · ' + L('扩容 ', 'Tier ') + tier + '/2', gold);
+      detail(true, 1, w.jobs[who] + (station[who] === m ? L(' · 专精', ' · Master') : ''));
+      detail(true, 2, !active ? L('请先换装', 'Fit first') : id === who ? L('已在此驻守', 'Already stationed here')
+        : id >= 0 ? L('派驻将替换', 'Will replace ') + w.names[id]
+        : c.fleet.some(v => v.staff.includes(who)) ? L('派驻后调离原岗位', 'Will leave the previous post')
+        : L('待命 · 可派驻', 'Ready to assign'));
+      const bw = (span - 10) / 2, actionsY = crewY + groupH - choice;
+      btn('assignL', L('撤下', 'Withdraw'), actionsY, () => mut(assign(c, f, m, -1)), 0, crewX, bw, choice, size);
+      btn('assignR', L('派驻', 'Assign'), actionsY, () => mut(assign(c, f, m, who)), active ? 2 : 0,
+        crewX + bw + 10, bw, choice, size);
+      line(L('同职业的被动每船计一次，驻舱加成各自生效', 'One passive per role per hull · stations add up'),
+        bottom + 4, 12, mist, footerH);
     } else if (page === 'journal') {
       T(storyLine(c, c.lang), u, y + 70, len - 108, 26, 16, gold);
       btn(
@@ -918,7 +939,7 @@ export function paint(ui, a, screen) {
       split = wide && hit > 48,
       rail = split ? Math.min(152, Math.floor((W / 2 - 185) / 2)) : 139;
     const b = (id, t, x, y, w, h, fn, style = 0, hold = '', size = 15) =>
-      K(id, wide && a.mouseAim ? t : t.replace(/ +[QEFGRMPCNHX]$/, ''), x, y, w, h, fn, style, hold, Math.max(size, caption));
+      K(id, helmKey(t, wide && a.mouseAim), x, y, w, h, fn, style, hold, Math.max(size, caption));
     const target = battle ? null : a.nextTarget(),
       inReach = !battle && nearestWreck(v, RECOVER_RADIUS),
       wreck = inReach || (!battle && (a.recovery ?? nearestWreck(v))),
@@ -1284,7 +1305,7 @@ export function paint(ui, a, screen) {
             : target
               ? a.sight
                 ? L('松手开炮 · 滑到按钮上取消', 'Release to fire · Slide over a button to cancel')
-                : L('拖海面瞄准 · 点左右舷速射 · 点弹种切换', 'Drag to aim · Tap a side to fire or ammo to switch')
+                : fireHint(zh, false)
               : r ? L('点瞭望看四周 · 靠近港口后点入港', 'Tap Lookout to scout · Dock near port')
                 : L('左手掌舵升降帆 · 点领航自动驶向目标', 'Steer and trim on the left · Tap Pilot for help')
           : battle
@@ -1292,7 +1313,7 @@ export function paint(ui, a, screen) {
           : target && a.mouseAim
             ? a.sight
               ? L('1 破舰  2 破帆  3 链弹  4 重炮   右键取消', '1–4 Ammo · Right click to cancel')
-              : L('左键拖炮线 · 松开发炮   1 火炮弹   2 霰弹   R 换弹', 'Drag to aim · Release to fire   1 Solid   2 Grape   R Cycle')
+              : fireHint(zh, true)
           : r && !target
             ? L('A D 转向   W S 帆量   N 瞭望   G 互动', 'A D steer   W S sails   N lookout   G interact')
             : m === 0

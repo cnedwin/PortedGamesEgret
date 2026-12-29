@@ -657,6 +657,23 @@ function fabric(enemy, reinforced = false, sailId = 0) {
   return complete(weaveCanvas(key, enemy, reinforced, sailId));
 }
 
+// The two creases and three stains are sums of a warp and a weft phase.
+// Tabulate the warp once for every dye. Keeping double precision here
+// preserves even the last byte of the original painted highlights.
+let warp;
+function warpPhases(n) {
+  // Adjacent entries store sine then cosine for one horizontal phase.
+  const phases = new Float64Array(n * 10);
+  for (let i = 0, k = 0; i < n; i++) {
+    const u = (i + 0.5) / n;
+    for (const x of [pi * u, pi * 17 * u, 22 * u, 17 * u, 127 * u]) {
+      phases[k++] = sin(x);
+      phases[k++] = cos(x);
+    }
+  }
+  return phases;
+}
+
 function* weaveCanvas(key, enemy, reinforced, sailId) {
   const N = 384,
     data = new Uint8Array(2 * N * N * 4);
@@ -666,24 +683,33 @@ function* weaveCanvas(key, enemy, reinforced, sailId) {
   const linen = dyes?.[0] ?? (enemy ? [147, 57, 43] : [224, 208, 174]);
   const ropeEdge = enemy ? [88, 41, 37] : [144, 121, 90],
     doubleCloth = dyes?.[1] ?? (enemy ? [122, 57, 45] : [201, 182, 151]);
+  const phases = (warp ??= warpPhases(N));
   let seed = 169;
   for (let j = 0; j < N; j++) {
     if (j && j % 8 === 0) yield;
-    for (let i = 0; i < N; i++) {
-      const u = (i + 0.5) / N,
-        v = (j + 0.5) / N;
-      const x = (u - 0.5) * 1.944,
-        y = (v - 0.48) * 1.944,
-        r = Math.hypot(x, y);
+    row(j);
+  }
+  function row(j) {
+    const v = (j + 0.5) / N,
+      y = (v - 0.48) * 1.944;
+    // A and B are the two creases. C and E are sine stains, D a cosine
+    // stain running diagonally in the opposite direction.
+    const a = pi * 5 * v, b = pi * v, c = sin(v * 15), d = v * 49, e = v * 96;
+    const sa = sin(a), ca = cos(a), sb = sin(b), cb = cos(b), sc = sin(c), cc = cos(c),
+      sd = sin(d), cd = cos(d), se = sin(e), ce = cos(e);
+    for (let i = 0, p = 0; i < N; i++, p += 10) {
+      const u = (i + 0.5) / N;
       const edge = Math.min(u, v, 1 - u, 1 - v),
         seam = Math.abs(u * 12 - Math.round(u * 12));
       const corner = Math.min(u, 1 - u) + Math.min(v, 1 - v);
       const patch = Math.max(Math.abs(u - 0.183), Math.abs(v - 0.668) * 1.45);
-      const a = Math.atan2(y, x);
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const crease = sin(pi * (5 * v + u)) * 0.007 + sin(pi * (17 * u + v)) * 0.003;
-      const stain = 0.038 * sin(u * 22 + sin(v * 15)) + 0.02 * cos(49 * v - u * 17) + 0.016 * sin(u * 127 + v * 96);
-      const salt = (1 - clamp(edge * 11)) * (0.121 + 0.076 * cos(u * 83 + v * 77));
+      const crease = 0.007 * (phases[p] * ca + phases[p + 1] * sa) +
+        0.003 * (phases[p + 2] * cb + phases[p + 3] * sb);
+      const stain = 0.038 * (phases[p + 4] * cc + phases[p + 5] * sc) +
+        0.02 * (phases[p + 6] * sd + phases[p + 7] * cd) +
+        0.016 * (phases[p + 8] * ce + phases[p + 9] * se);
+      const salt = edge * 11 >= 1 ? 0 : (1 - edge * 11) * (0.121 + 0.076 * cos(u * 83 + v * 77));
       let light =
         0.968 +
         0.112 * (seed / 4294967296 - 0.5) +
@@ -725,22 +751,28 @@ function* weaveCanvas(key, enemy, reinforced, sailId) {
       let ink = field;
       // The graduated ring surrounds a crescent, leaving the pilot star offset
       // towards the opening. Long cardinal points and short rhumb marks alternate.
-      if ((r > 0.323 && r < 0.331) || (r > 0.282 && r < 0.289)) ink = ochre;
-      if (r > 0.293 && r < 0.315 && cos(48 * a) > 0.78) ink = blue;
-      if (r > 0.28 && r < 0.375 && Math.min(Math.abs(x), Math.abs(y)) < (0.376 - r) * 0.3) ink = blue;
-      if (Math.hypot(x + 0.014, y) < 0.244 && Math.hypot(x - 0.07, y + 0.037) > 0.219) ink = blue;
-      const X = x - 0.066,
-        Y = y + 0.03;
-      const A = Math.abs(X),
-        D = Math.abs(Y);
-      if (Math.max(A, D) + Math.min(A, D) * 4.15 < 0.18 || Math.abs(A - D) * 2.9 + A + D < 0.184)
-        ink = X * Y > 0 ? ochre : blue;
-      if (A * A + D * D < 0.00082) ink = ochre;
+      const x = (u - 0.5) * 1.944;
+      const radius2 = x * x + y * y;
+      if (radius2 < 0.375 ** 2) {
+        const r = Math.sqrt(radius2);
+        if ((r > 0.323 && r < 0.331) || (r > 0.282 && r < 0.289)) ink = ochre;
+        if (r > 0.293 && r < 0.315 && cos(48 * Math.atan2(y, x)) > 0.78) ink = blue;
+        if (r > 0.28 && r < 0.375 && Math.min(Math.abs(x), Math.abs(y)) < (0.376 - r) * 0.3) ink = blue;
+        if ((x + 0.014) ** 2 + y * y < 0.244 ** 2 && (x - 0.07) ** 2 + (y + 0.037) ** 2 > 0.219 ** 2) ink = blue;
+        const X = x - 0.066,
+          Y = y + 0.03;
+        const A = Math.abs(X),
+          D = Math.abs(Y);
+        if (Math.max(A, D) + Math.min(A, D) * 4.15 < 0.18 || Math.abs(A - D) * 2.9 + A + D < 0.184)
+          ink = X * Y > 0 ? ochre : blue;
+        if (A * A + D * D < 0.00082) ink = ochre;
+      }
       const at = (j * 2 * N + i) * 4;
+      const faded = 0.13 + 0.18 * (seed / 4294967296);
       for (let k = 0; k < 3; k++) {
-        const faded = ink === field ? 0 : 0.13 + 0.18 * (seed / 4294967296);
-        data[at + k] = Math.min(255, light * mix(ink[k], field[k], faded));
-        data[at + 4 * N + k] = Math.min(255, light * field[k]);
+        const plain = Math.min(255, light * field[k]);
+        data[at + k] = ink === field ? plain : Math.min(255, light * mix(ink[k], field[k], faded));
+        data[at + 4 * N + k] = plain;
       }
       data[at + 3] = data[at + 4 * N + 3] = 255;
     }

@@ -31,6 +31,10 @@ const ROUNDS = {
   heavy: { range: 27, speed: 29, lobSpeed: 19, damage: 1.8, rig: 0, reload: 1.24 },
   grape: { range: 28, speed: 34, lobSpeed: 28, damage: 0, rig: 0.16, reload: 1, spread: 0.18, pellets: 5 },
 };
+// Read-only figures for the fitting card, before ship and crew bonuses.
+export const heavyRound = Object.freeze({
+  damage: ROUNDS.heavy.damage, range: ROUNDS.heavy.range, reload: ROUNDS.heavy.reload,
+});
 const PI = Math.PI;
 const clamp = (value, low = -1, high = 1) => Math.max(low, Math.min(high, value));
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));

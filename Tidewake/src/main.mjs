@@ -34,7 +34,7 @@ import { boardingTarget, hookRange, hookState, inContact } from './sim/boarding.
 import { clearChannel } from './sim/seamanship.mjs';
 import { muster, reefs } from './sim/strait.mjs';
 import { bindGunnery } from './gunnery.mjs';
-import { paint } from './screens.mjs';
+import { helmCaptions, paint } from './screens.mjs';
 import { words } from './i18n.mjs';
 import { openSave } from './saves.mjs';
 import { challenge, assistSail, createVoyage, stepVoyage } from './sim/naval.mjs';
@@ -237,6 +237,7 @@ async function main() {
       if (c.legacy.captain) ui.prepareCompanions(true);
     }
     if (page === 'captains') a.signFrom = a.page;
+    if (page === 'fit' || page === 'sea') a.portPlan = null;
     a.page = page;
     a.inspect = 0;
     a.surveyHull = null;
@@ -291,6 +292,7 @@ async function main() {
     notice: '',
     focus: -1,
     mod: 0,
+    portPlan: null,
     person: 0,
     keel: 0,
     dest: c.port >= 4 ? c.port ^ 1 : (c.port + 1) % 4,
@@ -530,6 +532,7 @@ async function main() {
         );
     },
     abort() {
+      a.portPlan = null;
       if (a.shore) a.leaveShore();
       a.visitor = a.foe = null;
       a.duel = a.v = a.survey = a.offer = null;
@@ -636,7 +639,9 @@ async function main() {
     },
     round(index) {
       const count = a.v.ships[a.v.active].mods.includes('heavy') ? 4 : 3;
-      if (index >= count) return notice(L('在船厂装配重炮后可用', 'Fit heavy guns at the shipyard'));
+      if (index >= count) return notice(c.learned[1]
+        ? L('返港改装 · 给这艘船装上重炮位', 'Refit this ship in Port → Outfit')
+        : L('击沉或夺船，返港领重炮图纸', 'Sink or capture a ship for the gun plan'));
       a.ammoIndex = index ?? (a.ammoIndex + 1) % count;
       a.dirty = true;
     },
@@ -679,6 +684,8 @@ async function main() {
       ].slice(-8);
       a.dest = c.port >= 4 ? c.port ^ 1 : (c.port + 1) % 4;
       a.abort();
+      // A newly earned plan points to a refit, never an automatic purchase.
+      if (o.strait) a.portPlan = r.finds.blueprints.includes(1) ? 1 : r.learned ?? r.finds.blueprints[0];
       if (o.finale) {
         go('epilogue');
         a.save();
@@ -1019,6 +1026,7 @@ async function main() {
   let study,
     poseStudy,
     studying = -1;
+  let fleetReady = false, lastSea, firstHelm;
   function frame(seconds) {
     const dt = Math.max(0, Math.min(seconds, 0.1));
     frames++;
@@ -1032,12 +1040,29 @@ async function main() {
     actions.endFrame();
     // Prioritise assets in order of first use. If the player sails at once,
     // the same builders finish inline and the deck can continue at sea.
-    let canStageDeck = a.page === 'sea' && (a.route === 2 || a.v.roam);
+    // A new passage is already submitting water, shadows and the helm.
+    // Let that frame through before touching the boarding scene.
+    const sailing = a.page === 'sea' ? a.v : null;
+    let canStageDeck = sailing && sailing === lastSea && (a.route === 2 || sailing.roam);
+    lastSea = sailing;
+    // Start only after the live harbour is playable. Reuse these invisible
+    // hulls on ordinary patrols too. Never hold the chart or the helm open.
+    // Each small batch shares a texture page. Let two raster lanes drain
+    // before issuing more. Sailing never waits for this preparation.
+    if (ready && !a.dirty && (a.page === 'home' || a.page === 'briefing') && !ui.pending) {
+      firstHelm ??= helmCaptions(a, game.screen);
+      if (firstHelm.length) for (const row of firstHelm.splice(0, 3)) ui.reserveCaption(...row);
+    }
+    if (ready && !fleetReady && a.page === 'home' && !a.dirty) {
+      fleetReady = ocean.prepareStraitFleet(1.6);
+    }
     if (a.page === 'briefing') {
       // The enemy canvas can consume dozens of short slices on a phone.
       // Advance the coast independently so it never waits for the last sail.
       const scenery = ocean.preparePassage(straitPort(), reefs);
-      const ships = ocean.prepareDusk() && ocean.prepareStraitFleet();
+      const skyReady = ocean.prepareDusk();
+      fleetReady = ocean.prepareStraitFleet();
+      const ships = skyReady && fleetReady;
       canStageDeck = scenery && sound.prepareSea() && ships;
     }
     if (canStageDeck && a.facesStaged && (!c.legacy.captain || a.companionsStaged)) prepareDeck(false);
@@ -1112,6 +1137,7 @@ async function main() {
     }
     if (!ready && frames > 2 && !ui.pending && !failure) {
       ready = true;
+      if (c.sound && !navigator.connection?.saveData) void sound.warmPhrase();
       progress(100);
       loading.style.display = 'none';
       globalThis.egretLaunch?.ready();

@@ -75,6 +75,10 @@ Choose one of eight founding captains. Amani improves steering, while Inés shor
 
 触屏使用画面上的舵、帆、武器与互动按钮。要夺船，先用近距离扇形霰弹或链弹把敌船帆面打到 65% 以下，或把船体耐久打到 55% 以下。按 F 逼近，距离不超过 11 米时再按 F。夺船与击沉的奖励分开计算。
 
+黄昏海峡返港拿到重炮图纸后，点「改装·重炮」查看费用和会撤下的驻舱人选。确认换装才花 25 银，图纸不会消耗。出航后按 4，或从火炮弹起连点弹种三次。重弹伤害倍率为 1.8，基础射程 27 米，装填时间增加 24%。
+
+After earning the gun plan in Dusk Strait, open the highlighted refit to check the price and any crew leaving their post. Confirm to spend 25 silver. You keep the plan. Press 4 or tap the ammo button three times from Solid. Heavy shot deals 1.8× damage at 27 m base range, with a 24% longer reload.
+
 During combat, drag ahead of a moving vessel and use the time of flight to judge lead. Red means outside the firing arc. Grey means reloading. Distant shots land at maximum range. Use 1 for solid shot against hulls, 2 for five grapeshot pellets against sails, 3 for chain shot and 4 for fitted heavy guns. Touch and R still cycle from solid to chain first.
 
 A sunk enemy leaves a chest after four seconds. Each chest lasts ten minutes of sailing time. Approach and pick it up for 76 silver on docking. The pilot can steer to a wreck but leaves the pickup to the captain. Captures and charted wrecks have separate rewards.

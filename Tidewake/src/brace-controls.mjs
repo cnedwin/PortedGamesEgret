@@ -18,6 +18,13 @@ function vane(g, w, h) {
   g.lineStyle(1,0x573826).beginFill(paper)
     .moveTo(0,0).lineTo(w,0).lineTo(w/2,h).lineTo(0,0).endFill();
 }
+// The other rail already uses Port and Stbd for the guns.
+export function yardCaptions(zh, keys, hand = false) {
+  const left = zh ? '左旋' : '‹Trim', right = zh ? '右旋' : 'Trim›';
+  const mode = hand ? (zh ? '自动' : 'Auto') : (zh ? '锁角' : 'Lock');
+  return keys ? [left + ' J', mode + ' K', right + ' L'] : [left, mode, right];
+}
+
 export function braceControls(ui, a, box) {
   const { left, bot, wide, k, rx, scale, xCenter } = box;
   const zh = a.c.lang === 'zh', v = a.v, ship = v.ships[v.active];
@@ -50,9 +57,9 @@ export function braceControls(ui, a, box) {
   const font = (keys ? 15 : 13)*unit;
   const button = (id,caption,bx,bw,press,style,hold) =>
     ui.button(id,caption,bx,y,bw,key,press,style,hold,font);
-  button('braceLeft', (zh?'左旋':'Port') + (keys?' J':''), x,side,null,0,'braceLeft');
-  const mode = hand ? (zh?'自动':'Auto') : (zh?'锁角':'Lock');
-  button('braceMode',mode+(keys?' K':''),x+side+gap,mid,a.toggleBrace,hand?1:2,'');
-  button('braceRight', (zh?'右旋':'Stbd') + (keys?' L':''),x+width-side,side,null,0,'braceRight');
+  const [toPort, mode, toStarboard] = yardCaptions(zh, keys, hand);
+  button('braceLeft',toPort,x,side,null,0,'braceLeft');
+  button('braceMode',mode,x+side+gap,mid,a.toggleBrace,hand?1:2,'');
+  button('braceRight',toStarboard,x+width-side,side,null,0,'braceRight');
   return dial;
 }
