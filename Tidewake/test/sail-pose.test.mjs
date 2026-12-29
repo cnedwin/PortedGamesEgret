@@ -118,3 +118,36 @@ test('a pooled vessel follows the simulation at sea and returns to its original 
     disposeSubtree3D(scene, { keep: ship.children.map((m) => m.material) });
   }
 });
+
+test('portrait combat keeps both waterlines between the heading banner and the trim scale', () => {
+  const scene = new Scene3D(), ocean = createOcean(scene);
+  const camera = createPerspectiveCamera3D(), v = createVoyage([{ kind: 'sloop' }]);
+  const [own, enemy] = v.ships;
+  const project = (s, station, y = 0) => {
+    const x = s.x - station * Math.sin(s.yaw);
+    const z = s.z + station * Math.cos(s.yaw);
+    return (1 - camera.worldToScreenPoint(new Float32Array(3), [x, y, z])[1]) / 2;
+  };
+  try {
+    for (const [width, height] of [[411, 757], [393, 852]]) {
+      const gunneryFrame = { top: 172 / height, bottom: 1 - 227 / height };
+      camera.aspect = width / height;
+      for (const [x, z] of [[22, -17], [22, -9], [20, 1], [6, -3]]) {
+        Object.assign(enemy, { x, z });
+        ocean.update(0, 1 / 60, v, false, 2, camera, null, { reduced: true, gunneryFrame });
+        for (const end of [-1, 1]) {
+          assert.ok(project(own, end * own.length / 2) < gunneryFrame.bottom, 'keel clears dial');
+          assert.ok(project(enemy, end * enemy.length / 2) > gunneryFrame.top, 'foe clears banner');
+        }
+      }
+    }
+    camera.aspect = 16 / 9;
+    ocean.update(0, 1 / 60, v, false, 2, camera, null, { reduced: true });
+    const y = project(own, 0);
+    ocean.update(0, 1 / 60, v, false, 2, camera, null,
+      { reduced: true, gunneryFrame: { top: 0.2, bottom: 0.5 } });
+    assert.equal(project(own, 0), y);
+  } finally {
+    disposeSubtree3D(scene);
+  }
+});

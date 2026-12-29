@@ -1016,7 +1016,9 @@ export function paint(ui, a, screen) {
       ctrl('attack', L('斩击  E', 'Cut E'), right - rw, low, 1, rw);
       ctrl('dodge', L('闪避  F', 'Dodge F'), right - rw, low - k - pad, 0, rw);
     } else {
-      braceControls(ui, a, { left, bot, wide, k, rx, xCenter: X + W / 2, scale: screen.scale || 1 });
+      const dial = braceControls(ui, a, { left, bot, wide, k, rx, xCenter: X + W / 2, scale: screen.scale || 1 });
+      // The actual clear strip between the bearing pennant and the brass dial.
+      a.gunneryFrame = wide ? null : { top: (hy + 80) / screen.height, bottom: dial / screen.height };
       const gun = (side, key, x, id) => {
         const timer = side < 0 ? q.left : q.right,
           locked = aim(v, side, a.ammo).target;

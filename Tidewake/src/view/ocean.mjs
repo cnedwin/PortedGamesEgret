@@ -38,7 +38,10 @@ function lens() {
     v,
     harbor,
     berth,
-    { wide = camera.aspect >= 1, reduced = false, preview = false, inspect = 0, lookout = null, panorama = false, surveyHull = null },
+    {
+      wide = camera.aspect >= 1, reduced = false, preview = false, inspect = 0, lookout = null,
+      panorama = false, surveyHull = null, gunneryFrame = null,
+    },
   ) => {
     const actor = v.ships[surveyHull?.index ?? v.active],
       [length, mast] = dims[actor.kind];
@@ -168,6 +171,16 @@ function lens() {
       const spread = (right - left + 16) / (aspect * 0.8),
         height = (back - front) * sin(tilt) + max(mast, 9) + 5;
       d = max(29, max(spread, height / 0.72) * 1.13 + (back - front) * cos(tilt) * 0.34);
+      if (!landscape && gunneryFrame) {
+        // Keep both waterlines inside the clear strip. Shift parallel to the
+        // picture plane, preserving bearings and all helm and gun positions.
+        const { top, bottom } = gunneryFrame;
+        d *= 1 + clamp((0.56 - (bottom - top)) * 1.25, 0, 0.18);
+        const shift = (1 - top - bottom) * d * Math.tan((camera.fov * PI) / 360);
+        tx += shift * sin(tilt) * sin(a);
+        tz += shift * sin(tilt) * cos(a);
+        ty -= shift * cos(tilt);
+      }
     } else {
       camera.fov = 48;
       a = (v.roam ? (landscape ? 0.12 : -0.036) : landscape ? 0.407 : 0.31) - actor.yaw;
@@ -634,7 +647,7 @@ export function createOcean(scene, game, sky) {
     const combat = cameraRig(camera, dt, tick, v, harbor, berths[portIndex], options);
     // Fog describes horizontal visibility. The overhead battle camera can
     // rise by a mast length or more, especially on narrow screens.
-    if (v.roam && combat) {
+    if (combat && (v.roam || (camera.aspect < 1 && options.gunneryFrame))) {
       const height = max(0, camera.position[1] - 12);
       scene.fog.near += height;
       scene.fog.far += height;
