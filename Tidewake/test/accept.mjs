@@ -1,4 +1,5 @@
 // Exercise the public keys and hit targets, without mutating the game or writing a fixture save.
+import { statSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, launch, identifyGpu, matchBaseline, openPage, report, serve, until } from '../../tools/lib/browser.mjs';
@@ -227,15 +228,20 @@ try {
     'Resume the damaged ship with her scars intact']);
   await hit('pause');
   await hit('return');
+  // Observe only encoded lengths. No changes to unlock, decoding or output.
+  await page.addInitScript(() => {
+    window.decoding = [];
+    const decode = BaseAudioContext.prototype.decodeAudioData;
+    BaseAudioContext.prototype.decodeAudioData = function (bytes, ...rest) {
+      window.decoding.push(bytes.byteLength);
+      return decode.call(this, bytes, ...rest);
+    };
+  });
   const started = [];
   page.on('request', req => started.push(new URL(req.url()).pathname.split('/').pop()));
   await page.reload();
   await until(page, () => window.egretGame?.ready);
   const fresh = await get();
-  if (fresh.log.sound) {
-    const calls = started.filter(name => name.endsWith('-post.m4a'));
-    checks.push([calls.length === 1 && calls[0] === fresh.log.lang + '-post.m4a', 'First call prefetched only for the selected language']);
-  }
   checks.push([
     fresh.page === 'home' &&
       fresh.log.cargo[0] === 1 &&
@@ -252,6 +258,12 @@ try {
   await hit('strait');
   if (score) {
     await score;
+    const size = key => statSync(resolve(game, 'assets', key + '.m4a')).size;
+    const lengths = await page.evaluate(() => window.decoding);
+    checks.push([lengths.includes(size(fresh.log.lang + '-post')) && lengths.includes(size('battery')) &&
+      !lengths.includes(size((fresh.log.lang === 'zh' ? 'en' : 'zh') + '-post')) &&
+      !started.some(name => name.endsWith('-post.m4a') || name === 'battery.m4a'),
+      'First gun and selected crew order decoded locally without competing requests']);
     checks.push([quietHarbour && started.includes('strait.m4a'), 'Battle music opens in the briefing, not at the port']);
   }
   await hit('contract1');
@@ -262,9 +274,6 @@ try {
   await hit('contract0');
   await hit('station1');
   await hit('engage');
-  const assets = started;
-  checks.push([assets.includes('crew.jpg') && assets.filter(name => name === 'battery.m4a').length <= 1,
-    'Receipt atlas in transit before docking, no duplicated first salvo']);
   await until(page, () => window.tidewake.state.sea?.t > 0.1);
   const passage = (await get()).sea;
   checks.push([passage.ships.filter(s => s.enemy).length === 3 && passage.strait.station === 1 &&
@@ -284,6 +293,9 @@ try {
   await hit('pause');
   await hit('resume');
   checks.push([(await get()).ammo === 'heavy', 'Pause keeps the selected heavy ammunition']);
+  await until(page, () => window.tidewake.state.sea?.t >= 3.1);
+  checks.push([started.includes('crew.jpg') && started.includes('complexion.jpg') &&
+    !started.includes('battery.m4a'), 'Full face and receipt atlases load at sea, no duplicate first gun']);
   report('House of Sails', checks, page.problems);
 } finally {
   try {

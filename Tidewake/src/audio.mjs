@@ -1,4 +1,5 @@
 import { createBrowserAudio } from '@egret/engine/web/audio';
+import { opening } from './opening-cues.mjs';
 import { createSeaSound } from './view/seasound.mjs';
 
 // Distances are in metres. Delayed transients run on voyage time so a
@@ -9,28 +10,24 @@ export function createSound(scope) {
   let onAttack = false;
   let contact = -Infinity, nextCall = 0, intensity = 0, announced = false;
   const report = cause => console.warn('Tidewake audio', cause);
-  // Only fetch bytes after the harbour is interactive. The first user
-  // gesture still unlocks audio, and a muted session skips these requests.
-  const primed = new Map();
   const trackUrl = key => new URL('../assets/' + key + '.m4a', import.meta.url).href;
-  async function fetchTrack(key, priority = 'auto') {
-    const response = await fetch(trackUrl(key), { priority });
+  async function fetchTrack(key) {
+    // One order in the selected language and the first gun are already
+    // available even if every media request is still waiting for bytes.
+    if (Object.hasOwn(opening, key))
+      return Uint8Array.from(atob(opening[key]), c => c.charCodeAt(0)).buffer;
+    const response = await fetch(trackUrl(key));
     if (!response.ok) throw Error('Missing track ' + key);
     return response.arrayBuffer();
   }
-  function prime(lang) {
-    for (const key of [lang + '-post', 'battery', lang + '-sunk', lang + '-hold']) {
-      if (primed.has(key) || decoded.has(key)) continue;
-      // A missed speculative request must not silence the rest of the voyage.
-      primed.set(key, fetchTrack(key, 'low').catch(() => null));
-    }
+  function loadingScore(v) {
+    return enabled && mixer && v?.strait && v.t < 3 &&
+      (track !== 'strait' || music?.position < 0.1);
   }
   function need(key) {
     if (decoded.has(key)) return decoded.get(key);
     decoded.set(key, null);
-    const pending = primed.get(key);
-    primed.delete(key);
-    const decode = async () => mixer.decode((await pending) ?? await fetchTrack(key));
+    const decode = async () => mixer.decode(await fetchTrack(key));
     // The first broadside can arrive within a second of leaving the harbour.
     // Open the fast-start score in the briefing. Keep short cues sample-triggered.
     const ready = key === 'strait' ? mixer.stream(trackUrl(key)).catch(decode) : decode();
@@ -79,10 +76,10 @@ export function createSound(scope) {
     sea?.stop();
   }
   return {
-    prime,
+    loadingScore,
     brief(lang) {
       if (!enabled || !mixer) return;
-      for (const key of [lang + '-post', 'battery', lang + '-sunk', lang + '-hold', 'strait']) need(key);
+      for (const key of ['strait', lang + '-post', 'battery']) need(key);
     },
     set(on) {
       enabled = on;
@@ -97,12 +94,12 @@ export function createSound(scope) {
       }
       try {
         mixer = scope.use(createBrowserAudio({ onError: report, buses: ['music', 'effects', 'ordnance', 'crew'] })).mixer;
-        for (const key of ['sail', 'steel', 'fire']) need(key);
+        need('battery');
       } catch (error) {
         report(error);
       }
     },
-    update(v, live, lang) {
+    update(v, live, lang, briefing) {
       if (!enabled || !mixer) return;
       if (call?.state === 'ended') {
         call = null;
@@ -119,6 +116,10 @@ export function createSound(scope) {
         announced = false;
         nextCall = 0;
       }
+      // Do not queue the 585 KB port score ahead of a direct battle start.
+      // A track already playing keeps its normal crossfade.
+      if (briefing) return;
+      if (!loadingScore(v) || !live) need('steel');
       if (v && live) {
         sea ??= createSeaSound(mixer);
         sea.update(v, true);
@@ -127,10 +128,8 @@ export function createSound(scope) {
           Math.hypot(s.x - actor.x, s.z - actor.z) < 52)) contact = v.t + 7;
         if (v.t < contact) {
           language = lang === 'en' ? 'en' : 'zh';
-          for (const key of ['battery', 'oak', 'linen', 'plume']) need(key);
           need(language + '-post');
-          need(language + '-sunk');
-          need(language + '-hold');
+          for (const key of ['oak', 'linen', 'plume', language + '-sunk', language + '-hold']) need(key);
           if (!announced && v.t + 2 < contact && hail(v, 'post')) announced = true;
         }
         for (let i = queue.length - 1; i >= 0; i--) {

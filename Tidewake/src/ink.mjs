@@ -1,4 +1,5 @@
 import { markFor, plate, lettering, mount } from './brass.mjs';
+import * as levels from './view/atlas-levels.mjs';
 import { createAtlas } from './atlas.mjs';
 import { setPortrait, setCompanions } from './view/sculpt.mjs';
 import { copyImageData2DPixels, DisplayObjectContainer, Sprite, Bitmap } from '@egret/engine';
@@ -115,44 +116,37 @@ export function createInk(game, app, fail) {
         loading = false;
       });
   }
-  let loadingSkin;
-  function prepareFaces() {
-    return (loadingSkin ??= game
-      .loadTexture(new URL('../assets/complexion.jpg', import.meta.url).href)
-      .then((tex) => {
+  // The deck can link using the resident mip. Studio views wait for the
+  // full atlas. Arrival order never downgrades a texture already in use.
+  function portraitLevel(name, apply, ready, staged) {
+    let full, preview;
+    async function load(url, small) {
+      const tex = await game.loadTexture(url);
+      try {
         const image = tex.value.imageData;
-        try {
-          setPortrait(copyImageData2DPixels(image), image.width, image.height);
-        } finally {
-          tex.release();
-        }
-        app.facesReady = true;
+        apply(copyImageData2DPixels(image), image.width, image.height, small);
+        app[staged] = true;
+        if (!small) app[ready] = true;
         app.dirty = true;
-      })
-      .catch((e) => {
-        loadingSkin = null;
-        console.warn('Complexion', e);
-      }));
+      } finally {
+        tex.release();
+      }
+    }
+    return (previewOnly = false) => {
+      preview ??= load(levels[name], true).catch(e => {
+        app[staged] = true;
+        console.warn('Boarding texture', e);
+      });
+      if (previewOnly) return preview;
+      return full ??= load(new URL('../assets/' + name + '.jpg', import.meta.url).href, false)
+        .catch(e => {
+          full = null;
+          console.warn(name, e);
+        });
+    };
   }
-  let loadingCrewSkin;
-  function prepareCompanions() {
-    return (loadingCrewSkin ??= game
-      .loadTexture(new URL('../assets/companions.jpg', import.meta.url).href)
-      .then((tex) => {
-        const image = tex.value.imageData;
-        try {
-          setCompanions(copyImageData2DPixels(image), image.width, image.height);
-        } finally {
-          tex.release();
-        }
-        app.companionsReady = true;
-        app.dirty = true;
-      })
-      .catch((e) => {
-        loadingCrewSkin = null;
-        console.warn('Companions', e);
-      }));
-  }
+  const prepareFaces = portraitLevel('complexion', setPortrait, 'facesReady', 'facesStaged');
+  const prepareCompanions = portraitLevel('companions', setCompanions, 'companionsReady', 'companionsStaged');
   let localTex,
     localLoading,
     nv = 0;
