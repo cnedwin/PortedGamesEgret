@@ -28,7 +28,7 @@ const zh = {
   effects: ['航速 +12%', '解锁重炮', '射程 +6', '耐久 +34', '货位 +2', '炮角 +8°', '每秒修复 0.42', '耐久 +16'],
   bonuses: ['航速', '齐射', '射程', '耐久', '货位', '炮角', '秒修', '耐久'],
   paths: ['通商', '探险', '护航'],
-  ammo: ['实心弹', '链弹', '重炮'],
+  ammo: ['火炮弹', '链弹', '霰弹', '重炮'],
   events: [
     '苏醒的木匠说，岩壁下还困着一条小艇。',
     '潮水退去，滩地上露出一只挂着红布的药箱。',
@@ -78,7 +78,7 @@ const en = {
   effects: ['Speed +12%', 'Heavy round', 'Range +6', 'Hull +34', 'Cargo +2', 'Arc +8°', 'Repair 0.42/s', 'Hull +16'],
   bonuses: ['Speed', 'Volley', 'Range', 'Hull', 'Cargo', 'Arc', 'Repair/s', 'Hull'],
   paths: ['Trade', 'Explore', 'Escort'],
-  ammo: ['Solid', 'Chain', 'Heavy'],
+  ammo: ['Solid', 'Chain', 'Grape', 'Heavy'],
   events: [
     'A carpenter spots a boat trapped under the cliff.',
     'The tide exposes the doctor’s missing medicine chest.',

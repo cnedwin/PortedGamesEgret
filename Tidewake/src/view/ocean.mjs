@@ -1,12 +1,18 @@
+import { createRescue } from './rescue.mjs';
+import { createShoreGun } from './shore-gun.mjs';
+import { createSalvoFx } from './salvo-fx.mjs';
+import { createStraitReefs } from './strait-reefs.mjs';
 import { createOpenSea } from './open-sea.mjs';
 import { berths, berthShift } from './berths.mjs';
 import { createEncounter } from './encounter.mjs';
-import { Mesh3D, Object3D, createUnlitMaterial3D, disposeSubtree3D } from '@egret/engine/world3d';
+import { createPointLight3D, Mesh3D, Object3D, createUnlitMaterial3D, disposeSubtree3D } from '@egret/engine/world3d';
 import { createShip, loft } from './ship.mjs';
 import { loadCityWalls } from './sea-pigments.mjs';
 import { createHullDamage } from './hull-damage.mjs';
 import { createSea } from './sea.mjs';
-import { aim } from '../sim/naval.mjs';
+import { aim, flightHeight } from '../sim/naval.mjs';
+import { SINK_SECONDS, sinking } from '../sim/wrecks.mjs';
+import { createWreckage } from './wreckage.mjs';
 
 const { sin, cos, PI, hypot, atan2, min, max } = Math,
   tau = PI * 2;
@@ -40,14 +46,14 @@ function lens() {
     berth,
     {
       wide = camera.aspect >= 1, reduced = false, preview = false, inspect = 0, lookout = null,
-      panorama = false, surveyHull = null, gunneryFrame = null,
+      panorama = false, surveyHull = null, gunneryFrame = null, gunZoom = 1, shake = true, fixedView = false,
     },
   ) => {
     const actor = v.ships[surveyHull?.index ?? v.active],
       [length, mast] = dims[actor.kind];
     const aspect = camera.aspect,
       landscape = wide && aspect >= 1;
-    const drift = reduced ? 0 : sin(t * 0.159);
+    const drift = reduced || fixedView ? 0 : sin(t * 0.159);
     let a,
       tilt,
       d,
@@ -56,7 +62,7 @@ function lens() {
       tz = actor.z;
     let opponent = null,
       nearest = 55;
-    if (!harbor)
+    if (!harbor && !fixedView)
       for (const s of v.ships) {
         if (!s.enemy || s.hp <= 0) continue;
         const gap = distance(s, actor);
@@ -65,6 +71,19 @@ function lens() {
           nearest = gap;
         }
       }
+    // Hold the last engagement in frame until the spars go under and
+    // the cargo surfaces. A sinking vessel is never a gunnery target.
+    if (!harbor && !fixedView && !opponent) {
+      for (const s of v.ships) {
+        if (s === actor || s.hp > 0 || !Number.isFinite(s.sunkAt) ||
+            v.t < s.sunkAt || v.t >= s.sunkAt + SINK_SECONDS + 1.2) continue;
+        const gap = distance(s, actor);
+        if (gap < nearest) {
+          opponent = s;
+          nearest = gap;
+        }
+      }
+    }
     const watching = harbor && lookout !== null;
     const view = surveyHull ?? watching;
     const snap =
@@ -137,6 +156,13 @@ function lens() {
             ? max(landscape ? 4.64 : 6.43, mast * 0.48)
             : mast * (landscape ? 0.407 : 0.456)) -
         down * cos(tilt);
+    } else if (fixedView && v.ships.some(s => s.enemy && s.hp > 0 && distance(s, actor) < 74)) {
+      // North-up tactical view. Never follow a new target across a broadside.
+      camera.fov = 48;
+      a = 0;
+      tilt = 1.16;
+      ty = 2.5;
+      d = max(62, 59 / aspect) * gunZoom;
     } else if (opponent) {
       // In portrait, sight obliquely along the line between the two ships.
       // This uses the long dimension for the engagement and leaves the guns visible.
@@ -151,7 +177,7 @@ function lens() {
         front = 0,
         back = 0;
       for (const s of v.ships) {
-        if (s === actor || s.hp <= 0) continue;
+        if (s === actor || (s.hp <= 0 && s !== opponent && !sinking(v, s))) continue;
         if (!landscape && s !== opponent) continue;
         if (distance(actor, s) > (s.enemy ? 44 : 18) && s !== opponent) continue;
         const dx = s.x - actor.x,
@@ -171,6 +197,13 @@ function lens() {
       const spread = (right - left + 16) / (aspect * 0.8),
         height = (back - front) * sin(tilt) + max(mast, 9) + 5;
       d = max(29, max(spread, height / 0.72) * 1.13 + (back - front) * cos(tilt) * 0.34);
+      if (landscape) {
+        // Reserve the trim gauge beside the near hull when the captain zooms in.
+        const bias = clamp((right - left) / 26) * 0.062 * d;
+        tx -= bias * rightX;
+        tz -= bias * rightZ;
+        d *= Math.max(0.88, gunZoom);
+      }
       if (!landscape && gunneryFrame) {
         // Keep both waterlines inside the clear strip. Shift parallel to the
         // picture plane, preserving bearings and all helm and gun positions.
@@ -225,21 +258,26 @@ function lens() {
     mode = harbor;
     camera.near = 0.18;
     camera.far = 455;
-    camera.setPosition(x + sin(azimuth) * range * cos(pitch), y + range * sin(pitch), z + cos(azimuth) * range * cos(pitch));
+    // A short kick to the eye, never integrated into the helm or the tracking spring.
+    const recoil = actor.broadside;
+    const age = recoil ? v.t - recoil.t : Infinity;
+    const bump = shake && !fixedView && !harbor && !reduced && age >= 0 && age < 0.32 ?
+      recoil.weight * recoil.side * 0.25 * Math.exp(-12 * age) * sin(40 * age) : 0;
+    camera.setPosition(x + sin(azimuth) * range * cos(pitch) - bump * cos(azimuth),
+      y + range * sin(pitch) + Math.abs(bump), z + cos(azimuth) * range * cos(pitch) + bump * sin(azimuth));
     camera.lookAt(x, y, z);
     camera.updateViewMatrices();
-    return !surveyHull && !!opponent;
+    return surveyHull ? null : opponent;
   };
 }
 
 function flotilla(root, water) {
   const pool = new Map();
-  let last;
   function make(s, livery) {
     const ship = createShip(s.kind, s.enemy, livery);
     root.addChild(ship.node);
     const damage = createHullDamage(ship.node, s.kind, s.enemy);
-    return { ...ship, livery, damage, state: {}, pitch: 0, roll: 0, bob: 0, sunk: 0 };
+    return { ...ship, livery, damage, state: {}, pitch: 0, roll: 0, bob: 0 };
   }
   return (t, dt, v, harbor, reduced, surveyHull) => {
     for (const list of pool.values()) for (const ship of list) ship.used = false;
@@ -250,6 +288,7 @@ function flotilla(root, water) {
       const npc = i >= v.ships.length;
       const s = npc ? contacts[i - v.ships.length] : v.ships[i];
       if (npc && (s.taken || distance(s, v.ships[v.active]) > 65)) continue;
+      if (s.hp <= 0 && !sinking(v, s)) continue;
       const key = s.kind + (s.enemy ? ' pirate' : ' fleet');
       let list = pool.get(key);
       if (!list) pool.set(key, (list = []));
@@ -267,11 +306,9 @@ function flotilla(root, water) {
         list[previous < 0 ? list.length : previous] = boat;
       }
       boat.used = true;
-      if (last !== v || s.hp > 0) boat.sunk = 0;
-      if (s.hp <= 0) boat.sunk += dt * 0.39;
-      const sink = boat.sunk;
+      const sink = s.hp <= 0 ? (v.t - s.sunkAt) / SINK_SECONDS : 0;
       const node = boat.node;
-      node.visible = sink < 1 && (!surveyHull || i === surveyHull.index);
+      node.visible = !surveyHull || i === surveyHull.index;
       if (!node.visible) continue;
       const { x, z, yaw } = s,
         fx = sin(yaw),
@@ -287,6 +324,9 @@ function flotilla(root, water) {
       boat.pitch = mix(boat.pitch, (motion * (bow - stern)) / (2 * r), k);
       const heel = harbor ? 0 : s.turnRate * s.speed * 0.027 - sin(v.wind - yaw) * s.sail * 0.034;
       const loss = harbor || npc ? 0 : clamp(1 - s.hp / s.maxHp);
+      const boom = s.broadside;
+      const kick = !reduced && !harbor && !surveyHull && boom && v.t-boom.t<0.74 ?
+        Math.sin((v.t-boom.t)*11) * Math.exp(-5*(v.t-boom.t)) * boom.side * boom.weight * 0.096 : 0;
       const lastHit = s.impacts?.at(-1);
       let listMoment = 0, recoil = 0;
       if (lastHit && loss > 0) {
@@ -298,11 +338,17 @@ function flotilla(root, water) {
       }
       const listAngle = clamp(listMoment / s.maxHp, -loss, loss) * 0.165;
       boat.roll = mix(boat.roll, motion * ((starboard - port) * 0.41 + heel) - listAngle, k);
+      // Flood the struck end first, then roll onto the more damaged
+      // beam. The final plunge scales with the actual mast height.
+      const flood = sink * sink * (3 - 2 * sink);
+      const roll = -Math.sign(listMoment || lastHit?.x || 1) * 1.19 * flood;
+      const pitch = (lastHit?.axial > 0 ? 1 : -1) * 0.41 * sin(PI * sink);
+      const drop = 0.62 * flood + dims[s.kind][1] * sink ** 3;
       node
-        .setPosition(x, boat.bob - (s.draft ?? 0) - 0.055 - 0.24 * loss * loss - sink * sink * 13, z)
+        .setPosition(x, boat.bob - (s.draft ?? 0) - 0.055 - 0.24 * loss * loss - drop, z)
         .setRotation(0, -yaw, 0)
-        .rotateOnAxis(xAxis, boat.pitch - sink * 0.32 - recoil * (lastHit?.z ?? 0))
-        .rotateOnAxis(zAxis, boat.roll + sink * 1.26 + recoil * (lastHit?.x ?? 0));
+        .rotateOnAxis(xAxis, boat.pitch + pitch - recoil * (lastHit?.z ?? 0))
+        .rotateOnAxis(zAxis, boat.roll + kick + roll + recoil * (lastHit?.x ?? 0));
       const state = boat.state;
       state.sail = harbor ? 1 : s.sail;
       state.sailAngle = harbor ? undefined : s.sailAngle;
@@ -312,12 +358,12 @@ function flotilla(root, water) {
       state.windAngle = v.wind - yaw;
       state.mods = s.mods;
       state.sailId = s.sailId ?? 0;
+      state.systems = harbor || npc ? undefined : s.systems;
       boat.update(reduced ? 0 : t, state);
-      boat.damage(s, t, state.windAngle, !harbor && !npc && sink < 0.7 &&
-        (!!surveyHull || distance(s, v.ships[v.active]) < 65));
+      const near = !harbor && !npc && (!!surveyHull || distance(s, v.ships[v.active]) < 65);
+      boat.damage(s, t, state.windAngle, near, 1 - clamp((sink - 0.17) / 0.3));
     }
     for (const list of pool.values()) for (const boat of list) if (!boat.used) boat.node.visible = false;
-    last = v;
   };
 }
 
@@ -428,12 +474,12 @@ function bearings(root, side) {
   const line = lightMesh(root, 'Broadside aim', trace, 0.74);
   const rings = new Map();
   let current;
-  return (v, ammo, visible) => {
+  return (v, ammo, visible, sight) => {
     if (current) current.visible = false;
     line.visible = visible;
     if (!visible) return;
     const s = v.ships[v.active];
-    const result = aim(v, side, ammo);
+    const result = sight ?? aim(v, side, ammo);
     const { range, target, yaw } = result;
     const ready = (side === 1 ? s.right : s.left) <= 0;
     if (!rings.has(s.assist)) {
@@ -457,12 +503,74 @@ function bearings(root, side) {
       .setScale(range)
       .setPosition(s.x, 0.23, s.z)
       .setRotation(0, -s.yaw - (side * PI) / 2, 0);
+    if (sight) {
+      line.visible = false;
+      return;
+    }
     line
       .setScale(target ? min(range, distance(s, target)) : range)
       .setPosition(s.x, 0.314, s.z)
       .setRotation(0, -yaw, 0);
-    line.material.setColor(!ready ? 0x8fa5b7 : target ? (ammo === 'chain' ? cyan : 0xff9a49) : 0xe0ede9);
+    line.material.setColor(!ready ? 0x8fa5b7 : target ? (ammo === 'chain' || ammo === 'grape' ? cyan : 0xff9a49) : 0xe0ede9);
     line.material.opacity = !ready ? 0.41 : target ? 0.99 : 0.55;
+  };
+}
+
+// The preview uses the same parabolas as the projectiles. Stretch only the
+// horizontal axis, never the height. No mesh work while moving the mouse.
+function gunDirector(root) {
+  const patterns = new Map();
+  let previous, cross;
+  function reticle() {
+    const b = loft();
+    for (let i = 0; i < 4; i++) {
+      const a = i * PI / 2;
+      arc(b, 0.93, 0.12, a + 0.17, a + 1.4, 0xffffff, 12);
+      b.line([sin(a) * 0.66, 0, cos(a) * 0.66], [sin(a) * 1.45, 0, cos(a) * 1.45], 0.063, 0xffffff);
+    }
+    arc(b, 0.09, 0.13, 0, 2 * PI, 0xffffff);
+    // A hull can cover the water under the cursor. Keep the landing ring
+    // over the deck without drawing the whole trajectory through the ship.
+    const marker = lightMesh(root, 'Shot landing', b, 0.96);
+    marker.material.depthTest = false;
+    marker.renderOrder = 35;
+    return marker;
+  }
+  function curve(ammo, edge) {
+    const b = loft(), width = edge ? 0.056 : 0.104;
+    for (let i = 0; i < 20; i++) {
+      const p = i / 20, q = p + (edge ? 0.026 : 0.037);
+      const y = flightHeight(ammo, p), z = flightHeight(ammo, q);
+      b.panel([-width,y,-p],[width,y,-p],[width,z,-q],[-width,z,-q],0xffffff);
+    }
+    return lightMesh(root, 'Manual shot arc', b, edge ? 0.65 : 0.99);
+  }
+  return (ship, sight) => {
+    if (cross) cross.visible = false;
+    if (previous) for (const line of previous) line.visible = false;
+    if (!sight) return;
+    const { spread, yaw, distance: d, valid, ready, ammo, inRange } = sight;
+    const tint = !valid || sight.blocked ? 0xff5440 : !ready ? 0x9ab4c5 : !inRange ? 0xff9c36 :
+      ammo === 'grape' || ammo === 'chain' ? cyan : gold;
+    if (!patterns.has(spread)) {
+      const lines = [curve(ammo, false)];
+      if (spread) lines.push(curve(ammo, true), curve(ammo, true));
+      patterns.set(spread, lines);
+    }
+    previous = patterns.get(spread);
+    for (let i = 0; i < previous.length; i++) {
+      const line = previous[i], angle = yaw + (i === 0 ? 0 : i === 1 ? -spread : spread);
+      const from = ship.beam / (2 * Math.abs(sin(angle - ship.yaw)));
+      line.visible = true;
+      line.material.setColor(tint);
+      line.setPosition(ship.x + sin(angle) * from, 0, ship.z - cos(angle) * from)
+        .setScale(1, 1, Math.max(0.01, d - from)).setRotation(0, -angle, 0);
+    }
+    cross ??= reticle();
+    cross.visible = true;
+    cross.material.setColor(tint);
+    cross.setPosition(ship.x + sin(yaw) * d, 0, ship.z - cos(yaw) * d)
+      .setRotation(0, -yaw, 0).setScale(spread ? max(1.16, d * sin(spread)) : 1.16, 1, 1.16);
   };
 }
 
@@ -534,18 +642,17 @@ function artillery(root) {
   }
   function onEvents(v) {
     for (const e of v.events) {
-      const strength = e.ammo === 'heavy' ? 1.33 : 1;
+      const strength = e.ammo === 'heavy' ? 1.33 : e.ammo === 'grape' && e.type !== 'fire' ? 0.55 : 1;
       if (e.type === 'fire') {
         spawn(e, 'fire', strength, 0.215, 1.14);
         spawn(e, 'smoke', strength * 0.88, 1.12, 0.73);
       } else if (e.type === 'hit') {
-        const y = e.ammo === 'chain' && e.sailDamage ? 3.73 : 1.48;
+        const y = e.ammo === 'grape' || (e.ammo === 'chain' && e.sailDamage) ? 3.73 : 1.48;
         spawn(e, 'hit', strength * 1.29, 0.33, y);
         spawn(e, 'smoke', strength * 1.3, 1.45, y - 0.59);
-      } else if (e.type === 'splash' || e.type === 'sink') {
-        const sink = e.type === 'sink';
-        spawn(e, 'splash', sink ? 2.18 : 0.98, sink ? 1.26 : 0.69, 0.07);
-        spawn(e, 'wake', sink ? 8 : 3.11, sink ? 2.73 : 1.23, 0.245);
+      } else if (e.type === 'splash') {
+        spawn(e, 'splash', 0.98 * strength, 0.69, 0.07);
+        spawn(e, 'wake', 3.11 * strength, 1.23, 0.245);
       }
     }
   }
@@ -594,9 +701,9 @@ function artillery(root) {
       const m = shots[i];
       m.visible = true;
       m.setPosition(s.x, s.y, s.z)
-        .setScale(s.ammo === 'heavy' ? 1.59 : 1.15)
+        .setScale(s.ammo === 'heavy' ? 1.59 : s.ammo === 'grape' ? 0.72 : 1.15)
         .setRotation(0, -s.yaw, 0);
-      m.material.setColor(s.enemy ? 0xff6848 : s.ammo === 'chain' ? cyan : ivory);
+      m.material.setColor(s.enemy ? 0xff6848 : s.ammo === 'chain' || s.ammo === 'grape' ? cyan : ivory);
     }
     for (let i = harbor ? 0 : v.shots.length; i < shots.length; i++) shots[i].visible = false;
   }
@@ -622,8 +729,14 @@ export function createOcean(scene, game, sky) {
   const root = scene.addChild(new Object3D());
   root.name = 'Tidewake | ships and signals';
   const sea = createSea(scene, sky),
+    reefs = createStraitReefs(root,sea),
+    salvo = createSalvoFx(root,sea),
+    flare = root.addChild(createPointLight3D({ color: 0xffa248, range: 11, intensity: 0 })),
+    shoreGun = createShoreGun(root, sea),
+    rescue = createRescue(root, sea),
     openSea = createOpenSea(root, sea),
     boats = flotilla(root, sea),
+    wreckage = createWreckage(root, sea),
     encounter = createEncounter(root, sea),
     cameraRig = lens();
   const anchor = beacon(root, false),
@@ -631,10 +744,24 @@ export function createOcean(scene, game, sky) {
     guns = artillery(root);
   const port = bearings(root, -1),
     starboard = bearings(root, 1),
+    direct = gunDirector(root),
     lead = flagship(root);
+  let lastVoyage, lastTime, loss, burstFleet, burstTime, burstPower;
   function update(t, dt, v, harbor, portIndex, camera, renderer, options = {}) {
     const { ammo = 'solid', survey = null, reduced = false } = options;
-    const tick = reduced ? 0 : t;
+    // The last friendly sinking ends simulation immediately. Finish that
+    // animation on a separate presentation clock, without advancing loot.
+    if (!harbor && v.status === 'lost') {
+      if (loss?.source !== v) loss = { source: v, start: t, view: { ...v, wrecks: [] } };
+      loss.view.t = v.t + clamp(t - loss.start, 0, SINK_SECONDS);
+      v = loss.view;
+    } else loss = null;
+    // The render loop keeps running over the pause menu. Keep water,
+    // hull motion and particles on the same clock as the wrecks.
+    const tick = reduced ? 0 : harbor ? t : v.t;
+    if (!harbor && lastVoyage === v) dt = clamp(v.t - lastTime, 0, 0.1);
+    lastVoyage = harbor ? null : v;
+    lastTime = v.t;
     const panorama = harbor && options.lookout != null && options.panorama;
     sea.update(tick, v, harbor, portIndex, camera.aspect, panorama);
     if (panorama) {
@@ -643,24 +770,45 @@ export function createOcean(scene, game, sky) {
     }
     openSea(harbor ? null : v, portIndex, tick, 65);
     const quiet = harbor || !!options.surveyHull;
+    reefs(quiet ? null : v, tick);
+    shoreGun(quiet ? null : v, tick);
     boats(tick, dt, v, harbor, reduced, options.surveyHull);
-    const combat = cameraRig(camera, dt, tick, v, harbor, berths[portIndex], options);
+    const focus = cameraRig(camera, dt, tick, v, harbor, berths[portIndex], options);
+    rescue(quiet ? null : v, tick, camera);
+    const combat = focus?.hp > 0 && v.status === 'sailing';
     // Fog describes horizontal visibility. The overhead battle camera can
     // rise by a mast length or more, especially on narrow screens.
-    if (combat && (v.roam || (camera.aspect < 1 && options.gunneryFrame))) {
+    if (focus && (v.roam || (camera.aspect < 1 && options.gunneryFrame))) {
       const height = max(0, camera.position[1] - 12);
       scene.fog.near += height;
       scene.fog.far += height;
     }
-    lead(v.ships[v.active], !quiet && (combat || v.ships.length > 1));
+    lead(v.ships[v.active], !quiet && v.ships[v.active].hp > 0 && (combat || v.ships.length > 1));
     anchor(quiet || (v.roam && distance(v.ships[v.active], v.goal) > 145) ? null : v.goal, camera, tick);
     compass(quiet || (v.roam && survey && distance(v.ships[v.active], survey) > 125) ? null : survey, camera, tick);
-    port(v, ammo, combat);
-    starboard(v, ammo, combat);
-    guns.update(v, dt, quiet, reduced);
+    const sight = options.refreshSight?.();
+    port(v, ammo, sight ? sight.side === -1 : combat, sight);
+    starboard(v, ammo, sight ? sight.side === 1 : combat, sight);
+    direct(v.ships[v.active], sight);
+    guns.update(v, dt, quiet, reduced || options.lowFlash);
+    salvo.update(v, dt, quiet, reduced || options.lowFlash);
+    flare.intensity = !quiet && !reduced && !options.lowFlash && burstFleet === v.ships ?
+      burstPower * clamp(1 - (v.t - burstTime) / 0.18) ** 2 : 0;
+    wreckage(quiet ? null : v, camera, reduced);
     encounter(quiet ? null : v, camera, tick, survey);
     if (renderer) sea.reflect(renderer, camera);
   }
   if (game) void loadCityWalls(game, sea.materials.quay);
-  return { update, onEvents: guns.onEvents };
+  function onEvents(v) {
+    guns.onEvents(v);
+    salvo.onEvents(v);
+    for (const e of v.events) if (e.type === 'fire') {
+      burstFleet = v.ships;
+      burstTime = v.t;
+      burstPower = e.ammo === 'heavy' ? 60 : 33;
+      flare.setPosition(e.x, 2.2, e.z);
+      if (e.shipIndex === v.active) break;
+    }
+  }
+  return { update, onEvents };
 }

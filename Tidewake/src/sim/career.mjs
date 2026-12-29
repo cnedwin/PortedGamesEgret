@@ -1,4 +1,6 @@
+import { commissionSilver } from './commissions.mjs';
 import { freshTimes, validTimes, awardTime } from './regatta.mjs';
+import { spoils } from './wrecks.mjs';
 import { freshDiscoveries, validDiscoveries, settleFinds } from './discoveries.mjs';
 import { freshWorld, validWorld } from './world.mjs';
 import { freshRig, validRig } from './sailing.mjs';
@@ -290,11 +292,19 @@ export function offer(c, dest, route) {
   key = (key ^ (key >>> 16)) >>> 0;
   let event = key % 8;
   if (event === c.last) event = (event + 3) % 8;
-  return { dest, route, event, seed: (key % 997) + 7, discovery: false, prizes: 0, kills: 0 };
+  return { dest, route, event, seed: (key % 997) + 7, discovery: false, prizes: 0, kills: 0, salvaged: 0 };
 }
 export function settle(c, o, choice) {
   if (!o || !canSettleFinal(c, o) || o.dest === c.port || o.paid || (choice !== 0 && choice !== 1)) return false;
   const { route, dest: p, event } = o;
+  // A hull is either sunk or captured. Only sunken hulls leave salvage.
+  // The strait can end before all three opponents go down.
+  const { kills, prizes, salvaged = 0, escortDefeats = 0 } = o;
+  if (![kills, prizes, salvaged, escortDefeats].every((n) => Number.isSafeInteger(n) && n >= 0)) return false;
+  if (salvaged > kills || escortDefeats > kills + prizes) return false;
+  if (o.strait && (route !== 2 || o.roam || o.finale || o.raid?.defeated)) return false;
+  const limit = route !== 2 ? 0 : o.strait ? 3 : 2;
+  if (!o.roam && kills + prizes > limit) return false;
   if (
     !Number.isInteger(p) ||
     p < 0 ||
@@ -325,11 +335,7 @@ export function settle(c, o, choice) {
           l.finds.mode !== route ||
           (l.finds.landed && !l.island),
       ) ||
-      !Number.isInteger(o.kills) ||
-      o.kills < 0 ||
-      !Number.isInteger(o.prizes) ||
-      o.prizes < 0 ||
-      o.kills + o.prizes > o.roam.contacts.length + 2 ||
+      kills + prizes > o.roam.contacts.length + 2 ||
       o.roam.silver > o.roam.sites.length * 45 + o.roam.contacts.length * 12 ||
       o.roam.infamy > o.roam.contacts.length ||
       o.roam.day !== c.day ||
@@ -348,8 +354,8 @@ export function settle(c, o, choice) {
   // A verdict at this port affects only the next voyage.
   const passage =
     [48, 55, 55][route] +
-    (route === 2 || o.roam ? o.kills * 76 : 0) +
-    o.prizes * 90 +
+    spoils(o) +
+    commissionSilver(o) +
     (o.discovery ? 50 : 0) +
     (first ? 48 : 0) +
     (choice || (o.finale && !c.legacy.ending) ? 0 : 32) +

@@ -1,5 +1,88 @@
 # 航海世家 · Quality
 
+## 黄昏海峡 · Dusk Strait (2026-12-29)
+
+### 操作与结算 · Input and settlement
+
+主干 `6b3a28fc`，接入 `66b48f0a` 的手瞄、霰弹与打捞。以下都是隔离存档。PC 和手机通过浏览器输入操作角色，仅读取游戏状态。固定种子推演单独列出。
+
+From main `6b3a28fc`, including manual aim, grapeshot and salvage from `66b48f0a`. Isolated browser sessions used controls without writing game state. Seeded rule simulations are listed separately.
+
+| 实测 · Run | 结果 · Result |
+| --- | --- |
+| PC · Windows / Edge 159 / ANGLE D3D11 / RTX 5090 Laptop · 1360 × 800 | 截击首发手瞄 26.23 米，飞行预览 1.04 秒，随后使用两舷。8 轮击沉三舰，剩余 9/92，打捞一箱，96.23 秒入港，165 → 364 银。刷新验证会安、第 1 天与整份存档。First shot manually aimed at 26.23 m, then both batteries. Three ships sunk in eight salvos, one chest, 9 HP left. Arrived in Hội An in 96.23 s. Reload matched the full save. |
+| PC · Rescue / Breakout | 救援 46.85 秒，314 银。雨中突围 49.63 秒，306 银。两次均选择第一项结算并核对刷新。Rescue finished in 46.85 s with 314 silver, the storm run in 49.63 s with 306. Both first-choice settlements survived reload. |
+| PC · Edge touch emulation | 873 × 269 中文、852 × 393 英文两次突围，结算按钮高 44.34 / 44.39 CSS px。另看 411 × 757 竖屏任务提示。Desktop touch emulation measured both outcome choices after two full storm runs and checked the portrait banner. |
+| Fold7 · SM-F966U1 / Android 17 / Chrome 159 | USB 连接 Mac，通过 Chrome 派发触摸。横屏原装截击 8 发全中，击沉三舰，成功打捞 76 银，选择结算后 165 → 328 银，刷新存档完全一致。一次转舵追击清敌 23.88 秒，另一次领航 55.22 秒。横竖屏均手瞄命中，换链弹后帆况 88% → 36%。Real device via Mac USB and browser touch events. Eight salvos hit, three enemies sunk, 76 silver recovered. Reload matched at 328 silver. The steering pursuit took 23.88 s to clear the channel versus 55.22 s with the pilot in a separate run. Manual shots landed in both orientations. Chain shot reduced rig condition from 88% to 36%. |
+| Fold7 · UI | 横屏结算从 22.94 提高到 44.39 CSS px。触屏提示随输入切换，实测在 10.90 米内打捞时也不再显示 G。竖屏任务进入顶栏，敌舰无遮挡。Landscape choices grew from 22.94 to 44.39 CSS px. Touch hints include the timed salvage button. Portrait orders no longer obscure the enemy. |
+
+### 性能 · Performance
+
+- PC 以相同设置在泉州护航起航后 1–11.9 秒不干预。迁移前后浏览器帧时间戳间隔 P95 均为 4.3 ms，最大值 4.9 / 6.8 ms。另一次有录像的完整截击采到 22,855 个间隔，P95 4.3 ms，最大 8.4 ms。帧回调不代表显示器实呈帧率。
+- Matched PC escort runs, 1–11.9 s without input, had rAF timestamp P95 of 4.3 ms both before and after, maximum 4.9 / 6.8 ms. The recorded intercept sampled 22,855 intervals with 4.3 ms P95 and 8.4 ms maximum. Browser cadence does not measure display presentation.
+- PC 独立诊断轮，海峡前 24 秒，保留全部演出。按实测调用分别统计，子项包含在父项内，不能相加。另一次并发验收 GPU P95 3.49 ms，故不把不同轮次差异当成提速比例。
+- Separate 24 s PC diagnostic with effects enabled. These scopes overlap. Another run with concurrent checks measured GPU P95 of 3.49 ms. Do not interpret between-run variance as a speedup.
+
+| PC · Scope | 样本 · n | 均值 · Mean ms | P95 ms |
+| --- | ---: | ---: | ---: |
+| 固定步进 · Simulation | 1,434 | 0.080 | 0.2 |
+| 舵帆移动 · Motion | 1,434 | 0.016 | 0.1 |
+| 船体与礁 · Separation | 1,434 | 0.003 | <0.1 |
+| 弹丸运动与命中 · Projectiles | 1,434 | 0.003 | <0.1 |
+| 炮火特效更新 · Battery FX | 5,738 | 0.004 | <0.1 |
+| 界面排版 · HUD paint | 289 | 0.179 | 0.3 |
+| World3D 更新 · Update | 5,739 | 0.449 | 0.8 |
+| World3D 提交 · Submit | 5,739 | 0.167 | 0.3 |
+| 主场景 GPU · WebGL2 elapsed queries | 358 | 0.708 | 1.03 |
+
+平均每回调 91.33 次绘制、0.062 次 WebGL 纹理上传调用。末次 JS 堆读数 104.6 MiB，单次读数不足以排除长时间泄漏。GPU 用 EXT_disjoint_timer_query_webgl2 每约 15 帧异步取样，剔除 disjoint，未包含浏览器合成。短函数低于浏览器计时精度时参考累计均值。
+
+There were 91.33 draws and 0.062 GL texture upload calls per frame on average. One 104.6 MiB JS heap reading cannot establish long-term stability. Asynchronous GPU queries sampled the main 3D render about every 15 frames and excluded disjoint results and browser compositing. Short samples can round to zero.
+
+### 固定种子 · Seeded balance
+
+运行 `node tools/strait-drill.mjs`，加 `--json` 输出逐局数据。两种船型、两套配置下共 504 次推演。下表为新档单桅快艇，种子 1–12。每组同一位船长，战利品按首项结算，收益是含失败局的平均值。未模拟接舷决斗。近距离低速横移下，瞄原位也可能命中。另用 `test/salvo.test.mjs` 的高速横移案例检验提前量。
+
+Run `node tools/strait-drill.mjs` with optional `--json` for individual runs. 504 simulations across two hulls and two suites. Fresh-career sloop results below use seeds 1–12, the same captain, first-choice settlement and mean proceeds across all runs. Boarding duels are excluded. Short-range targets may be hit without leading. The crossing-target test covers a faster pass.
+
+| 策略 · Plan | 胜 · Wins | 命中 · Hits | 平均受损 · Damage taken | 胜局秒 · Win seconds | 银 · Silver |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 实心弹 · Solid | 11/12 | 95/95 | 52.08 | 52.80 | 82.75 |
+| 开局链弹 · Chain opener | 9/12 | 105/105 | 53.17 | 45.38 | 71.25 |
+| 手瞄提前量 · Manual lead | 10/12 | 94/94 | 57.08 | 53.00 | 102.50 |
+| 装好就打 · Blind fire | 10/12 | 93/422 | 67.08 | 57.44 | 90.50 |
+| 转向打捞 · Salvage | 11/12 | 95/95 | 52.08 | 90.44 | 146.08 |
+| 不开炮 · Passive | 0/12 | — | 92.00 | — | 0 |
+
+### Fold7 横屏 2D 叠加层 · Fold7 landscape overlay
+
+Chrome 159，外屏 873 × 269，DPR 2.625，同一路线前 20 秒。用 `aef3345a` 在临时服务仅切换 UI 倍率，保持 1440 × 443 的 3D 画布。计时从进入海面开始，截图另跑。首次独立定位记录了 12 次完整性检查。下表另取一组有、无探针的对照，不混用两组数据。
+
+Chrome 159, cover display, DPR 2.625. In an isolated build of `aef3345a` only the overlay ratio varied. The 3D canvas remained 1440 × 443. Each run starts at sea and spans 20 seconds with no screenshots. The initial diagnostic found 12 checks. The table compares a separate series.
+
+| 2D 倍率 · Ratio | 画布 · Pixels | FPS | 回调间隔 P95 / 最长 · Callback ms | >50 ms | 帧缓冲检查 · Checks |
+| --- | --- | ---: | --- | ---: | ---: |
+| 2.0 | 3500 × 1080 | 59.34 | 29.8 / 69.5 | 5 | 9 |
+| 1.5 | 2625 × 810 | 60.22 | 27.1 / 44.3 | 0 | 0 |
+| 1.5 无探针 · Uninstrumented | 2625 × 810 | 60.22 | 27.3 / 37.7 | 0 | — |
+
+横屏实拍中汉字和帆角刻度仍可辨。此处回调用实际开始时间间隔。详见 [引擎记录 3](ENGINE-NOTES.md)。这组短测未覆盖手机一整天的功耗、发热或所有屏幕。未做手机扬声器收音、Safari、Firefox 和微信内核验收。PC 通过浏览器数字输出检查中英文混音，无削波。录像为独立无声画面。
+
+The landscape HUD labels and trim scale were legible. Callback intervals use actual start times. See [engine note 3](ENGINE-NOTES.md). These samples do not establish sustained thermal behaviour or results on other displays. No phone-speaker capture, Safari, Firefox or WeChat test. PC digital mix checks covered both languages without clipping. Video was captured separately without audio.
+
+### 复跑 · Reproduction
+
+- `node --test test/*.test.mjs` 302/302。 `node test/accept.mjs --gpu` 41/41，包含原港口存档、海峡临时配置、取消手瞄和暂停后弹药。Tests cover saved progress, temporary fittings, cancelling aim and ammo after resume.
+- `node vendor/egret.mjs verify` 8/8，无引擎警告。 `node vendor/egret.mjs check` 无错误，仓库共用浏览器辅助脚本位于游戏扫描范围外，已通过 accept 实跑。Eight checks and no engine warnings. The shared browser helper is outside the local scanner and was exercised by the browser run.
+- 从新档进入黄昏海峡，选截击及原装。打开领航，以右舷打第一艘，交替两舷，入射界再开炮。清敌后等沉船四秒，驶近至 11 米内，捞一箱，入港选第一项后刷新。用浏览器计时代码只读采集时间戳及实际回调。Start fresh, choose Intercept and standard gear, engage the pilot, fire starboard at the first ship and alternate loaded guns in arc. Wait four seconds after a sinking, close to 11 m, salvage a chest, dock and take the first choice. Reload and compare the log.
+
+## 鼠标炮线与海上打捞 · Manual gunnery and salvage (2026-12-29)
+
+- 基于 `6b3a28fc`。本地 macOS、Edge、WebGL2 ANGLE Metal Apple M4 Pro，以独立浏览器上下文操作。默认无头 Chromium 只提供 SwiftShader，因此硬件验收用本机 Edge。未改线上存档。
+- 1280×720 长崎护航，鼠标拖动后按 Esc 取消未发炮。换霰弹后预览 25.7 m、0.87 s，松开射出五颗，敌帆 100% → 52%，船体仍为 66。切火炮弹瞄向前方，敌船体 66 → 43。另用横移速度 4.25 m/s 的模拟目标验证 32 m 外瞄原位落空、提前 5 m 命中。
+- 另一航次右舷连射至 9.38 s 击沉。暂停冻结、恢复后出箱，点击驶近，逆风领航从约 25 m 进入 11 m 范围，手动打捞 76 银并移除箱子。未修改游戏状态。36,000 步过期边界、抵港差额、重复领取、夺船、换船和战败动画由 Node 验证。
+- 全部 248 项 Node 测试通过，Edge `node test/accept.mjs --gpu` 37 项通过，港口与既有基线差异 1.20%。引擎 verify 8 项通过，无 engineWarnings。check 仅提示未扫描项目外的浏览器辅助脚本，已通过 accept 实跑。未在 Windows、手机真机或公开站测试本次新增玩法。
+
 ## 竖屏交战视野 · Portrait combat framing (2026-12-29)
 
 - 公开版 `10bb2f0b`，Fold7 外屏、Android 17、Chrome 159。873×269 横屏实测马六甲护航四次受击，暂停、换舷、切船和恢复通过。411×757 竖屏实测长崎两发链弹，敌帆降至 0%。两段帧间隔 P95 均为 16.7 ms，横屏有 3 次回调间隔超过 50 ms，竖屏为 0 次。仅为短测。

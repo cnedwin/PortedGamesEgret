@@ -1,3 +1,5 @@
+import { brief } from './strait-ui.mjs';
+import { commissionSilver, rescueTarget } from './sim/commissions.mjs';
 import { braceControls } from './brace-controls.mjs';
 import { passageDesk } from './passage-desk.mjs';
 import { paintHelm, radar, chartName } from './helm-ui.mjs';
@@ -34,7 +36,9 @@ import {
   power,
   hulls,
 } from './sim/career.mjs';
+import { dominantSystem, systemDamage } from './sim/ship-systems.mjs';
 import { sailPower } from './sim/damage.mjs';
+import { nearestWreck, RECOVER_RADIUS, spoils } from './sim/wrecks.mjs';
 import { aim, hullStats } from './sim/naval.mjs';
 import { words } from './i18n.mjs';
 export function paint(ui, a, screen) {
@@ -72,31 +76,24 @@ export function paint(ui, a, screen) {
   const center = (v, x, y, width, height, size = 16, col = ivory, b = false) => T(v, x, y, width, height, size, col, 0.5, b);
   const notice = () => {
     if (a.notice) {
+      if (page === 'sea') return; // Voyage messages share the compass, clear of the gun deck.
       const m = Math.min(W - 12, 420);
-      const base =
-        Y +
-        (page === 'sea' && a.v.roam
-          ? wide
-            ? 217
-            : 310
-          : page === 'sea' && a.spotted >= 0
-            ? wide
-              ? 175
-              : 274
-            : page === 'sea' || page === 'duel'
-              ? wide
-                ? 121
-                : 213
-              : 5);
+      const base = Y + (page === 'duel' ? wide ? 121 : 213 : 5);
       B(X + (W - m) / 2, base, m, 38);
       center(a.notice, X + (W - m) / 2 + 6, base + 1, m - 12, 36, 14, jade, true);
     }
   };
   function harbor() {
-    const width = wide ? Math.min(424, W * 0.405) : Math.min(W - 18, 460);
-    const height = 490;
-    const x = wide ? X + 18 : X + (W - width) / 2,
-      y = wide ? Y + (H - height) / 2 : Y + H - height - 10;
+    // A short landscape viewport can have a 540-unit stage but far fewer CSS pixels.
+    const result = page === 'result';
+    const scale = screen.scale || 1;
+    const choice = Math.max(46, Math.ceil(44 / scale));
+    const font = result ? Math.ceil(12 / scale) : 0;
+    const width = result ? Math.min(W - 18, Math.max(424, 415 / scale))
+      : wide ? Math.min(424, W * 0.405) : Math.min(W - 18, 460);
+    const height = result ? Math.min(H - 12, Math.max(490, 338 + 2 * choice)) : 490;
+    const x = wide && !result ? X + 18 : X + (W - width) / 2,
+      y = wide || result ? Y + (H - height) / 2 : Y + H - height - 10;
     const u = x + 18,
       len = width - 36,
       half = (len - 10) / 2;
@@ -107,7 +104,7 @@ export function paint(ui, a, screen) {
       btn(id + 'L', l, dy, fl, 0, 0, half, h, size);
       btn(id + 'R', r, dy, fr, style, half + 10, half, h, size);
     };
-    const line = (v, dy, size = 15, col = ivory, h = 25, b = false) => T(v, u, y + dy, len, h, size, col, 0, b);
+    const line = (v, dy, size = 15, col = ivory, h = 25, b = false) => T(v, u, y + dy, len, h, Math.max(font, size), col, 0, b);
     const pick = (key, title, value, count, set, yy) => {
       const [l, r] = arrow(key, value, count, set);
       btn(key + 'Prev', '‹', yy, l, 0, 0, 45, 44, 24);
@@ -177,7 +174,7 @@ export function paint(ui, a, screen) {
       result: L('港口来信', 'Letters ashore'),
     };
     line(headings[page], 13, 26, gold, 38, true);
-    T(w.ports[port] + '   /   ' + c.gold + ' ' + L('银', 'S'), u + len - 142, y + 17, 142, 29, 14, mist, 1);
+    T(w.ports[port] + '   /   ' + c.gold + ' ' + L('银', 'S'), u + len - (result ? len / 2 : 142), y + 17, result ? len / 2 : 142, 29, Math.max(font, 14), mist, 1);
     B(u, y + 57, len, 1, 0x547375, 0);
     if (page === 'captains' && a.signFrom === 'chart') btn('close', L('返回海图', 'Back to chart'), 431, to('chart'));
     else if (page === 'training') btn('backCrew', L('返回船员志', 'Back to crew'), 431, to('crew'));
@@ -793,25 +790,25 @@ export function paint(ui, a, screen) {
         id = msg.id;
       line(w.ports[dest] + '   ·   ' + w.paths[o.route] + (o.discovery ? '   /   ' + w.wonders[dest] : ''), 69, 16, jade);
       P(id, u, y + 110, 114);
-      T(w.names[id], u + 126, y + 114, len - 127, 31, 21, gold, 0, true);
+      T(w.names[id], u + 126, y + 114, len - 127, 31, Math.max(font, 21), gold, 0, true);
       T(
-        o.roam
+        o.strait ? L('击沉 ', 'Sunk ') + o.kills + L('   夺船 ', '   Prize ') + o.prizes + L('   打捞 ', '   Loot ') + o.salvaged : o.roam
           ? L('海获 +', 'Loot +') +
-              (o.roam.silver + 76 * o.kills + 90 * o.prizes) +
+              (o.roam.silver + spoils(o)) +
               L(' 银 · 劫掠 ', ' S · Raids ') +
               o.roam.infamy
           : msg.job && !o.raid
             ? msg.job
-            : L('击沉 ', 'Sunk ') + o.kills + L('    夺船 ', '  Captured ') + o.prizes,
+            : L('击沉 ', 'Sunk ') + o.kills + L('  打捞 ', '  Loot ') + o.salvaged + L('  夺船 ', '  Prize ') + o.prizes,
         u + 126,
         y + 152,
         len - 127,
         25,
-        14,
+        Math.max(font, 14),
         ivory,
       );
       T(
-        o.raid?.defeated
+        o.strait ? L('海峡 ', 'Strait ') + Math.ceil(o.action.seconds) + 's  ·  ' + L('委托 +', 'Bonus +') + commissionSilver(o) : o.raid?.defeated
           ? L('击退海盗 · 悬赏 +', 'Bounty +') + o.raid.strength * 2
           : o.island
             ? (dest >= 4 ? w.wonders[dest] : seals[dest][language]) +
@@ -825,7 +822,7 @@ export function paint(ui, a, screen) {
         y + 187,
         len - 127,
         23,
-        14,
+        Math.max(font, 14),
         mist,
       );
       line(msg.headline, 232, 17, ivory, 26, true);
@@ -852,8 +849,11 @@ export function paint(ui, a, screen) {
         mist,
         20,
       );
-      btn('profit', msg.left, 315, () => a.finish(0), 0, 0, len, 46);
-      btn('accord', msg.right, 376, () => a.finish(1), 1, 0, len, 46);
+      const row = choice * 2 + 324 > height;
+      const bw = row ? half : len, step = row ? 0 : choice + 10;
+      const top = Math.max(315, height - choice - step - 17);
+      btn('profit', msg.left, top, () => a.finish(0), 0, 0, bw, choice, Math.max(font, 16));
+      btn('accord', msg.right, top + step, () => a.finish(1), 1, row ? half + 10 : 0, bw, choice, Math.max(font, 16));
     }
   }
   function voyage() {
@@ -878,14 +878,17 @@ export function paint(ui, a, screen) {
       split = wide && hit > 48,
       rail = split ? Math.min(152, Math.floor((W / 2 - 185) / 2)) : 139;
     const b = (id, t, x, y, w, h, fn, style = 0, hold = '', size = 15) =>
-      K(id, wide ? t : t.replace(/ [FCERPM]$/, ''), x, y, w, h, fn, style, hold, Math.max(size, caption));
+      K(id, wide && a.mouseAim ? t : t.replace(/ +[QEFGRMPCNHX]$/, ''), x, y, w, h, fn, style, hold, Math.max(size, caption));
     const target = battle ? null : a.nextTarget(),
+      inReach = !battle && nearestWreck(v, RECOVER_RADIUS),
+      wreck = inReach || (!battle && (a.recovery ?? nearestWreck(v))),
       distance = (p) => Math.ceil(Math.hypot(q.x - p.x, q.z - p.z));
     const hint = wide ? X + W / 2 - 156 : left,
       hy = wide ? top : top + 80,
       hw = wide ? 312 : W - 24;
     const panel = wide ? Math.min(296, hint - left - 6) : W - 24 - cap - gap - (battle ? 0 : chart + gap);
-    const tgt = battle ? null : r ? a.heading() : a.survey && q.z > a.survey.z - 15 ? a.survey : v.goal;
+    const rescue = rescueTarget(v);
+    const tgt = battle ? null : a.recovery ?? rescue ?? (r ? a.heading() : a.survey && q.z > a.survey.z - 15 ? a.survey : v.goal);
     const t = a.offer.talent;
     const tag = t ? (t.used ? '✓ ' : '◇ ') + w.names[t.id] + ' · ' + talentText(t.id, c.lang, t.rank).name : '';
     const k = Math.max(wide ? 58 : 48, hit),
@@ -937,7 +940,11 @@ export function paint(ui, a, screen) {
       const angle = Math.atan2(Math.sin(heading), Math.cos(heading));
       const turn = Math.round((Math.abs(angle) * 180) / Math.PI);
       const head = turn < 5 ? '↑' : angle > 0 ? L('右 ', 'R ') : L('左 ', 'L ');
-      const mark = r ? chartName(a, tgt) : tgt === v.goal ? w.ports[dest] : w.wonders[dest];
+      const leftToBeat = v.strait && v.ships.filter(s=>s.enemy && s.hp>0).length;
+      const mark = a.recovery ? L('战利品', 'Salvage') :
+        rescue ? L('救援','Rescue') :
+        v.strait?.style === 2 && v.t <= 68 ? L('突围 ', 'Run ') + Math.ceil(68-v.t) + 's' :
+        v.strait?.style === 0 && leftToBeat > 0 ? L('海峡 ', 'Foes ') + leftToBeat + '/3' : r ? chartName(a, tgt) : tgt === v.goal ? w.ports[dest] : w.wonders[dest];
       T(head + turn + '°', hint + 18, hy + 6, 61, 25, 15, jade, 0, true);
       center(mark, hint + 80, hy + 5, hw - 160, 26, 18, gold, true);
       T(distance(tgt) + ' m', hint + hw - 79, hy + 6, 61, 25, 16, ivory, 1, true);
@@ -946,13 +953,13 @@ export function paint(ui, a, screen) {
           ? L('黑帆装甲 · 亲自开炮或按追击接舷', 'Citadel · Fire a broadside or close to board')
           : a.canBoard()
             ? wide
-              ? L('可抛钩！按 F 接舷', 'Grapple now! Press F')
+              ? a.mouseAim ? L('可抛钩！按 F 接舷', 'Grapple now! Press F') : L('已到钩距 · 点接舷', 'In range · Tap Board')
               : L('点「接舷」抛钩！', 'Tap Board!')
             : (target.boss
                 ? target.phase2
                   ? L('黑帆 · 重炮 ', 'Heavy ')
                   : L('黑帆号 ', 'Black Sail ')
-                : target.raider
+                : target.raider || target.role
                   ? target.name + ' '
                   : L('敌舰 ', 'Foe ')) +
               distance(target) +
@@ -962,6 +969,8 @@ export function paint(ui, a, screen) {
               '%  ·  ' +
               L('船体 ', 'Hull ') +
               Math.ceil(target.hp)
+        : a.recovery
+          ? L('驶近至 11 米后打捞', 'Salvage inside 11 m')
         : near
           ? L('收帆至 ' + reef + ' 后勘察', 'Reef to ' + reef + ' and survey')
           : r
@@ -984,7 +993,8 @@ export function paint(ui, a, screen) {
             : tgt === v.goal
               ? L('驶入金色航标  ·  可用领航', 'Reach gold beacon · Pilot available')
               : L('靠近青色航标后收帆', 'Approach teal beacon, reduce sail');
-      center(info, hint + 22, hy + 30, hw - 44, 21, 14, near || (target && a.canBoard()) ? jade : ivory);
+      const update = !a.sight && a.notice;
+      center(update || info, hint + 12, hy + 30, hw - 24, 21, Math.max(14, caption), update || near || (target && a.canBoard()) ? jade : ivory);
     }
     if (!battle) {
       b('course', L('海图 M', 'Map M'), right - cap - gap - chart, top, chart, Math.max(45, hit), a.course, 2, '', 14);
@@ -1001,7 +1011,26 @@ export function paint(ui, a, screen) {
           L('流 ', 'Drift ') +
           arrow(Math.atan2(f.currentX, -f.currentZ) - q.yaw) +
           ' ' + Math.hypot(f.currentX, f.currentZ).toFixed(2) + ' m/s';
-      center(msg, hint + 17, hy + (wide ? 53 : 50), hw - 34, 22, 14, warn ? red : mist, warn);
+      const line = a.sight;
+      const side = line?.side < 0 ? L('左舷', 'Port') : L('右舷', 'Stbd');
+      const part = dominantSystem(q);
+      const issue = part && {
+        rudder: L('舵损 · 转向变慢','Rudder · Slower turn'), leak: L('进水 · 舵效下降','Flooding · Sluggish helm'),
+        left: L('左炮位 · 装填变慢','Port · Slow reload'), right: L('右炮位 · 装填变慢','Stbd · Slow reload'),
+        rig: L('断索 · 调帆变慢','Rigging · Slow trim')
+      }[part];
+      const seconds = v.strait?.gun?.warning;
+      const alert = seconds > 0 ? L('岸炮锁定 · 转舵 ', 'Shore gun · Turn ') + seconds.toFixed(1)+' s' :
+        rescue?.near ? (q.sail>0.51 ? L('收帆至 50% 救人','Reef to half to rescue') :
+          L('救援中 ', 'Rescuing ') + Math.ceil(rescue.progress/1.25*100)+'%') : '';
+      const readout = alert || (!line ? issue ? issue + '  ' + Math.ceil(systemDamage(q)[part]*100) + '%' : msg
+        : !line.valid ? L('瞄向两舷射界内 · 松开取消', 'Outside gun arc · Release to cancel')
+        : line.blocked ? L('礁石挡住炮线 · 转舵绕行', 'Rock in the way · Turn clear')
+        : !line.ready ? side + L('装填中 ', ' reload ') + line.reload.toFixed(1) + ' s'
+        : side + ' · ' + (line.inRange ? '' : L('极限 ', 'Max ')) + line.distance.toFixed(1) + ' m  /  ' +
+          line.flightTime.toFixed(2) + ' s  ·  ' + L('松开发炮', 'Release'));
+      center(readout, hint + 12, hy + (wide ? 53 : 50), hw - 24, 22, Math.max(14, caption),
+        alert ? red : line ? !line.valid || line.blocked ? red : line.ready ? gold : mist : part || warn ? red : mist, !!line || !!part || warn);
     }
     const ctrl = (id, name, x, y, s = 0, width = k) =>
       b(id, wide ? name : name.replace(/ [QEF]$/, ''), x, y, width, k, null, s, id, wide ? 17 : 15);
@@ -1034,10 +1063,11 @@ export function paint(ui, a, screen) {
       if (m === 2) {
         gun(-1, 'Q', rx, 'port');
         gun(1, 'E', right - rw, 'starboard');
-        b('ammo', w.ammo[a.ammoIndex] + ' R', rx, low - k - pad, rw, k, a.round, 0, '', 14);
-        b(
+        b('ammo', w.ammo[a.ammoIndex] + (a.ammo === 'grape' ? L('破帆', ' · Rig') :
+          a.ammo === 'solid' ? L('破舰', ' · Hull') : '') + ' R', rx, low - k - pad, rw, k, a.round, 0, '', 14);
+        if (target) b(
           'grapple',
-          target && !a.canBoard() && (target.sailHp < 0.65 || target.hp < target.maxHp * 0.55)
+          !a.canBoard() && (target.sailHp < 0.65 || target.hp < target.maxHp * 0.55)
             ? L('追击 F', 'Close F')
             : L('接舷 F', 'Board F'),
           right - rw,
@@ -1111,7 +1141,7 @@ export function paint(ui, a, screen) {
     }
     // Stack transient actions beside the radar, even when loot and a berth coincide.
     const actionH = Math.max(hit, 44);
-    let nextY = hy + (wide ? 109 : 123);
+    let nextY = hy + (wide ? 109 : wreck ? 96 : 123);
     const actionY = () => {
       const y = nextY;
       nextY += actionH + gap;
@@ -1119,6 +1149,21 @@ export function paint(ui, a, screen) {
     };
     const pw = wide ? hw - 32 : Math.min(222, hw - 105);
     const px = wide ? hint + 16 : right - pw;
+    if (wreck) {
+      const seconds = Math.ceil(wreck.expiresAt - v.t);
+      const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      const bearing = Math.atan2(wreck.x - q.x, q.z - wreck.z) - q.yaw;
+      const dir = ['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(4 * bearing / Math.PI) % 8 + 8) % 8];
+      const task = inReach
+        ? L('打捞 +' + wreck.silver + ' 银', 'Loot +' + wreck.silver + ' S') + (wide && a.mouseAim ? ' G' : '')
+        : (a.recovery ? L('取消驶近', 'Cancel') : L('驶向战利品', 'To loot')) + ' ' + dir + distance(wreck) + 'm';
+      b('salvage' + wreck.id, task + '  ·  ' + time, px, actionY(), pw, actionH,
+        () => a.salvagePrize(wreck), inReach ? 1 : 2);
+    }
+    if (!battle && !r && !rescue && v.wrecks.length && distance(v.goal) <= v.goal.radius &&
+        (!v.requireClear || !target)) {
+      b('dock', L('放弃余箱 · 入港', 'Leave loot · Dock') + (wide ? ' H' : ''), px, actionY(), pw, actionH, a.dock);
+    }
     if (r) {
       const ax = wide ? right - rail : rx,
         ay = wide
@@ -1160,7 +1205,7 @@ export function paint(ui, a, screen) {
               ? L('打捞 · ', 'Salvage · ')
               : L('探索 · ', 'Visit · ')) +
             chartName(a, place) +
-            (wide && a.spotted < 0 ? '  G' : ''),
+            (wide && !inReach && a.spotted < 0 ? '  G' : ''),
           px,
           actionY(),
           pw,
@@ -1174,7 +1219,7 @@ export function paint(ui, a, screen) {
       const d = describeFind(a.spotted, c.lang);
       b(
         'collect',
-        (d.type === 'wreck' ? L('打捞', 'Salvage') : L('调查', 'Inspect')) + '  ·  ' + d.name + (wide ? '  G' : ''),
+        (d.type === 'wreck' ? L('打捞', 'Salvage') : L('调查', 'Inspect')) + '  ·  ' + d.name + (wide && !inReach ? '  G' : ''),
         r ? px : hint + 16,
         actionY(),
         r ? pw : hw - 32,
@@ -1187,8 +1232,21 @@ export function paint(ui, a, screen) {
     }
     if (wide)
       center(
-        battle
+        !a.mouseAim
+          ? battle
+            ? L('左手移动 · 右手格挡、斩击或闪避', 'Move on the left · Guard, cut or evade on the right')
+            : target
+              ? a.sight
+                ? L('松手开炮 · 滑到按钮上取消', 'Release to fire · Slide over a button to cancel')
+                : L('拖海面瞄准 · 点左右舷速射 · 点弹种切换', 'Drag to aim · Tap a side to fire or ammo to switch')
+              : r ? L('点瞭望看四周 · 靠近港口后点入港', 'Tap Lookout to scout · Dock near port')
+                : L('左手掌舵升降帆 · 点领航自动驶向目标', 'Steer and trim on the left · Tap Pilot for help')
+          : battle
           ? L('WASD 移动     Q 格挡     E 攻击     F 闪避', 'WASD move     Q guard     E attack     F evade')
+          : target && a.mouseAim
+            ? a.sight
+              ? L('1 破舰  2 破帆  3 链弹  4 重炮   右键取消', '1–4 Ammo · Right click to cancel')
+              : L('左键拖炮线 · 松开发炮   1 火炮弹   2 霰弹   R 换弹', 'Drag to aim · Release to fire   1 Solid   2 Grape   R Cycle')
           : r && !target
             ? L('A D 转向   W S 帆量   N 瞭望   G 互动', 'A D steer   W S sails   N lookout   G interact')
             : m === 0
@@ -1198,7 +1256,7 @@ export function paint(ui, a, screen) {
         bot - 29,
         360,
         27,
-        13,
+        Math.max(13, caption),
         ivory,
       );
   }
@@ -1310,7 +1368,7 @@ export function paint(ui, a, screen) {
     const hit = Math.max(46, Math.ceil(44 / (screen.scale || 1))),
       font = Math.max(16, Math.ceil(12 / (screen.scale || 1))),
       width = Math.min(W - 22, Math.max(390, font * 25)),
-      height = 142 + hit * 2,
+      height = 142 + hit * 2 + (page === 'pause' && !a.duel && a.abandonAt !== a.epoch ? hit + 16 : 0),
       x = X + (W - width) / 2,
       y = Y + (H - height) / 2,
       lose = page === 'lost';
@@ -1348,6 +1406,14 @@ export function paint(ui, a, screen) {
       font,
     );
     const inspect = !lose && !confirm && !a.duel;
+    if (inspect) {
+      const span = (width - 44 - 12) / 3;
+      const opt = (id, i, label) => K(id, label + (a[id] ? L(' 关',' Off') : L(' 开',' On')),
+        x + 22 + (span + 6) * i, y + 137 + hit * 2, span, hit, () => { a[id] = !a[id]; }, a[id] ? 0 : 2, '', font);
+      opt('calm', 0, L('震动','Kick'));
+      opt('lowFlash', 1, L('闪光','Flash'));
+      opt('fixedView', 2, L('追镜','Pan'));
+    }
     K(
       'resume',
       lose ? L('重新启航', 'Retry') : L('继续', 'Resume'),
@@ -1355,7 +1421,7 @@ export function paint(ui, a, screen) {
       y + 106,
       inspect ? width / 2 - 26 : width - 44,
       hit,
-      lose ? () => a.depart(!!a.offer?.finale, !!a.v?.roam) : a.pause,
+      lose ? () => a.depart(!!a.offer?.finale, !!a.v?.roam, a.v?.strait?.style) : a.pause,
       1,
       '',
       font,
@@ -1386,6 +1452,7 @@ export function paint(ui, a, screen) {
   else if (page === 'shore') paintShore(ui, a, screen);
   else if (page === 'sea' || page === 'duel') voyage();
   else if (page === 'pause' || page === 'lost') modal();
+  else if (page === 'briefing') brief(ui,a,screen);
   else if (page === 'home') harbourDesk(ui, a, screen);
   else if (page === 'market') exchangeDesk(ui, a, screen);
   else if (page === 'chart') passageDesk(ui, a, screen);

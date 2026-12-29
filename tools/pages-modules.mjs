@@ -184,7 +184,7 @@ function tidewakeProfiles(page, files, aliases) {
   const reviewed = {
     '@egret/engine/world3d': 'Attribute3D CubeTexture3D Geometry3D Mesh3D Object3D Scene3D Texture3D Water3D ' +
       'createAmbientLight3D createCustomShader3D createDirectionalLight3D createGeometry3D createHemisphereLight3D ' +
-      'createLambertMaterial3D createPerspectiveCamera3D createSphereGeometry3D createStandardMaterial3D ' +
+      'createLambertMaterial3D createPerspectiveCamera3D createPointLight3D createSphereGeometry3D createStandardMaterial3D ' +
       'createUnlitMaterial3D createWater3D disposeSubtree3D linearColor3D setColor3D',
     '@egret/engine/web/kit': 'bindBrowserInputActions browserSaveStorage',
     '@egret/engine/webgl2/world3d': 'createWebGL2Renderer3D createWorld3DHost createWorld3DOverlay createWorld3DView startWorld3DLoop',

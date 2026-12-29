@@ -1,3 +1,4 @@
+import { patchSystems } from './ship-systems.mjs';
 import { mendHull } from './damage.mjs';
 import { makeShip } from './naval.mjs';
 import { near } from './roaming.mjs';
@@ -116,6 +117,7 @@ export function hail(v, npc, action) {
     npc.traded = true;
     r.silver -= 10;
     mendHull(s, 30);
+    patchSystems(s);
     s.sailHp = Math.min(1, s.sailHp + 0.35);
   } else if (action === 'raid') {
     r.infamy++;

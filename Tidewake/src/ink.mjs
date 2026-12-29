@@ -16,6 +16,10 @@ export function createInk(game, app, fail) {
   const scope = game.scope,
     root = game.stage.addChild(scope.use(new DisplayObjectContainer()));
   const layer = () => root.addChild(scope.use(new DisplayObjectContainer()));
+  // Empty overlay space normally passes straight through to the world canvas.
+  // Own mouse drags below every button so the engine routes one complete gesture.
+  const gunPlane = root.addChild(scope.use(new Sprite()));
+  gunPlane.touchEnabled = true;
   const bg = layer(),
     photos = layer(),
     panels = layer(),
@@ -325,6 +329,9 @@ export function createInk(game, app, fail) {
     if (name) text(name, x + shift, y, w - shift - end, h, size, hot ? 0x342212 : style === 5 ? 0x96b3bc : ivory, 0.5, true);
   }
   function begin() {
+    gunPlane.visible = app.page === 'sea' && !!app.nextTarget();
+    if (gunPlane.visible && (gunPlane.hitArea?.width !== game.screen.width || gunPlane.hitArea?.height !== game.screen.height))
+      gunPlane.hitArea = { x: 0, y: 0, width: game.screen.width, height: game.screen.height };
     atlasView.hide();
     if (signature) signature.visible = false;
     nv = nf = nh = ni = 0;
@@ -348,6 +355,7 @@ export function createInk(game, app, fail) {
     invalidate();
   }
   return {
+    gunPlane,
     prepareFaces,
     prepareCompanions,
     atlasView,

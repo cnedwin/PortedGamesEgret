@@ -72,6 +72,9 @@ test('quay, viewpoint and sailing controls keep 44 CSS px and stay apart in both
         if (page === 'chart' || page === 'market')
           Object.assign(a, { stock: [...c.cargo.keys()], stockPage: 0, route: 0, companion: 0, forecast: () => 'fair' });
         if (!afloat) a.page = page;
+        if (page === 'engaged') {
+          a.v.wrecks.push({ id: 7, x: a.v.goal.x + 5, z: a.v.goal.z, readyAt: 0, expiresAt: 600, silver: 76 });
+        }
         paint(ui, a, { width, height, scale, safe });
         const primary = { home: 'roam', market: 'buy0', chart: 'depart', lookout: 'changeHeight', course: 'resumeCourse', redirect: 'closeHelm',
           parley: 'farewell', scope: 'closeHelm', pause: 'resume', lost: 'resume' };
@@ -79,7 +82,7 @@ test('quay, viewpoint and sailing controls keep 44 CSS px and stay apart in both
         if (afloat) {
           const ids = new Set(buttons.map((b) => b.id));
           for (const id of ['dock', 'inspectSea', 'collect', 'course', 'pause', 'pilot', 'braceLeft', 'braceRight', 'braceMode']) assert.ok(ids.has(id), id);
-          if (page === 'engaged') assert.ok(ids.has('switch') && ids.has('starboard'));
+          if (page === 'engaged') assert.ok(ids.has('switch') && ids.has('starboard') && ids.has('salvage7'));
         }
         for (const b of buttons) {
           const note = [width, height, lang, page, b.id].join(' ');

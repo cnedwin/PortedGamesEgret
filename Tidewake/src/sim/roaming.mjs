@@ -1,3 +1,4 @@
+import { patchSystems } from './ship-systems.mjs';
 import { mendHull } from './damage.mjs';
 
 // A local, open sailing space along the selected historical passage.
@@ -49,11 +50,11 @@ export function startRoam(v, dest) {
 
 export function keepClear(r, s) {
   const bow = s.length / 2;
-  for (const b of r.blocks) {
+  for (const b of r.reefs ?? r.blocks) {
     const dx = s.x - b.x,
       dz = s.z - b.z;
-    if (b.radius) {
-      const limit = b.radius + bow;
+    if (b.radius || b.r) {
+      const limit = (b.radius ?? b.r) + bow;
       if (Math.abs(dx) >= limit || Math.abs(dz) >= limit) continue;
       const d = Math.hypot(dx, dz);
       if (d < limit) {
@@ -86,6 +87,7 @@ export function salvage(v, t) {
     if (!s.enemy && s.hp > 0) {
       if (t.kind === 1) s.sailHp = 1;
       if (t.kind === 3) mendHull(s, 35);
+      if (t.kind === 3) patchSystems(s);
     }
   return true;
 }
@@ -131,6 +133,7 @@ export function changePort(v, plan, dest) {
         Math.abs((s.taken ? s.x : (s.patrol?.x ?? s.x)) - x) < 90 + (s.patrol?.radius ?? 0) &&
         Math.abs((s.taken ? s.z : (s.patrol?.z ?? s.z)) - z + 57) < 75 + (s.patrol?.radius ?? 0),
     ) ||
+    v.wrecks.some((w) => Math.abs(w.x - x) < 84 && Math.abs(w.z - z + 57) < 56) ||
     r.blocks.some((b) => b.radius && Math.abs(b.x - x) < 84 && Math.abs(b.z - z + 57) < 56)
   )
     z -= 150;
