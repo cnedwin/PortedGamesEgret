@@ -18,6 +18,7 @@ import { seaSky, noiseField } from './sea-sky.mjs';
 import { coastMaterials } from './sea-pigments.mjs';
 import { buildHarbourIcon } from './sea-coasts.mjs';
 import { foreignRegions, foreignWaters, harbours } from './world-harbours.mjs';
+import { celadonTray, coralRelic, landing, tideChest } from './shore-relics.mjs';
 import { loft } from './ship.mjs';
 import { tideSurface } from './tide.mjs';
 const { sin, cos, PI, hypot } = Math,
@@ -50,7 +51,7 @@ function draw(parent, b, mat, shadow = true) {
 
 // Investigation props fit the 0.75 m collision disc. All local axes point
 // towards +Z (the approach camera). Batch into the strand's painted mesh.
-function artefact(b, glow, port, second, x, y, z, stone, sand) {
+function artefact(b, land, glow, port, second, x, y, z, stone, sand) {
   const pt = (u, v, w) => [x + u, y + v, z + w];
   const box = (u, v, w, a, h, d, c) => b.block(pt(u, v, w), a, h, d, c);
   const post = (u, v, w, r, h, c, end = r) => b.beam(pt(u, v, w), pt(u, v + h, w), r, c, end, 10, true);
@@ -63,7 +64,11 @@ function artefact(b, glow, port, second, x, y, z, stone, sand) {
     );
   const base = () => {
     box(0, 0.14, 0, 0.91, 0.42, 0.75, wood);
-    for (const u of [-0.34, 0.34]) box(u, 0.14, 0, 0.068, 0.44, 0.77, brass);
+    for (const v of [0.065, 0.207]) box(0, v, 0, 0.915, 0.022, 0.756, tar);
+    for (const u of [-0.34, 0.34]) {
+      box(u, 0.14, 0, 0.068, 0.44, 0.77, brass);
+      for (const v of [0.08, 0.28]) b.oval(pt(u, v, 0.392), 0.023, 0.023, 0.014, iron, 5, 2);
+    }
     box(0, 0.39, 0, 0.99, 0.08, 0.79, bark);
   };
   const marker = (c) => {
@@ -154,24 +159,20 @@ function artefact(b, glow, port, second, x, y, z, stone, sand) {
         box(0, 0.33, 0, 1.1, 0.7, 0.62, stone);
         for (const w of [-0.29, 0.29]) box(0, 0.73, w, 1.09, 0.22, 0.13, sand);
         b.oval(pt(-0.15, 0.71, 0), 0.31, 0.25, 0.19, bark);
-      } else
-        for (let k = 0; k < 4; k++)
-          box(0, k * 0.11 - 0.03, -0.315 + 0.21 * (3 - k), 0.93, 0.22 * (k + 1), 0.215, k % 2 ? sand : stone);
+        box(-0.15, 0.847, 0, 0.07, 0.202, 0.38, brass);
+        for (const u of [-0.31, 0.015]) box(u, 0.738, 0, 0.034, 0.36, 0.35, copper);
+      } else {
+        for (let k = 0; k < 4; k++) {
+          const w = 0.315 - 0.21 * k;
+          box(0, k * 0.11 - 0.03, w, 0.93, 0.22 * (k + 1), 0.215, k % 2 ? sand : stone);
+          box(0, k * 0.22 + 0.08, w, 0.97, 0.042, 0.234, sand);
+          for (let i = 0; i < 3; i++)
+            b.oval(pt(0.308 * cos(k * 1.91 + i), k * 0.22 + 0.135, w + 0.062 * sin(i)), 0.059, 0.034, 0.038, tar, 5, 3);
+        }
+      }
       break;
     case 10: // Kilwa · lime kiln and key stone
-      if (second) {
-        for (const u of [-0.43, 0.43]) box(u, 0.27, 0, 0.18, 0.73, 0.33, sand);
-        for (let k = 0; k < 9; k++) {
-          const a = (k * PI) / 8;
-          box(0.43 * cos(a), 0.67 + 0.38 * sin(a), 0, 0.19, 0.22, 0.35, k === 4 ? stone : sand);
-        }
-        b.oval(pt(0, 1.05, 0.18), 0.052, 0.052, 0.03, 0x2363ce);
-      } else {
-        post(0, -0.09, 0, 0.53, 1, stone, 0.35);
-        post(0, 0.91, 0, 0.38, 0.097, sand);
-        post(0, 1.01, 0, 0.27, 0.02, tar);
-        box(0, 0.24, 0.45, 0.34, 0.46, 0.08, tar);
-      }
+      coralRelic(land, b, second, x, y, z, stone, sand);
       break;
     case 11: // Mozambique · chart and reef beacon
       if (second) {
@@ -244,8 +245,15 @@ function artefact(b, glow, port, second, x, y, z, stone, sand) {
               0.038,
               port === 27 ? chalk : iron,
             );
-        if (port === 14)
+        if (port === 14) {
+          for (let k = 0; k < 8; k++) {
+            const a = (PI * k) / 4;
+            b.panel(pt(0, 0.708, 0), pt(0.076 * sin(a - 0.67), 0.708, 0.076 * cos(a - 0.67)),
+              pt(0.304 * sin(a), 0.708, 0.304 * cos(a)), pt(0.076 * sin(a + 0.67), 0.708, 0.076 * cos(a + 0.67)),
+              k % 2 ? brass : seaGreen);
+          }
           b.beam(pt(0, 0.72, 0), pt(0.14, second ? 0.73 : 1.23, -0.29), 0.065, second ? carmine : brass, 0.01, 6, true);
+        }
       }
       break;
     case 15: // Amsterdam · bridge gauge and pile
@@ -282,6 +290,8 @@ function artefact(b, glow, port, second, x, y, z, stone, sand) {
       } else {
         post(0, -0.06, 0, 0.493, 0.93, stone, 0.26);
         b.oval(pt(0, 0.67, 0.31), 0.095, 0.107, 0.034, tar);
+        for (let i = -1; i < 2; i++)
+          b.beam(pt(i * 0.042, 0.69, 0.346), pt(i * 0.103, 0.57, 0.461), 0.019, chalk, 0.006, 4);
         b.path([pt(0, 0.67, 0.31), pt(0, 0.38, 0.45), pt(0.36, 0.086, 0.49)], 0.039, brass);
       }
       break;
@@ -306,10 +316,16 @@ function artefact(b, glow, port, second, x, y, z, stone, sand) {
       if (second) {
         post(0, -0.07, 0, 0.36, 0.74, stone);
         box(0, 0.74, 0, 0.59, 0.37, 0.41, sand);
+        post(0, 0.915, 0, 0.21, 0.054, copper);
+        b.path([pt(-0.111, 0.976, -0.167), pt(0.05, 0.976, 0), pt(-0.044, 0.976, 0.179)], 0.022, tar);
       } else
         for (let k = 0; k < 4; k++)
           for (const u of [-0.27, 0.27]) box(u, 0.086 + k * 0.25, 0, 0.522, 0.236, 0.49, k % 2 ? stone : sand);
-      b.path([pt(-0.22, 0.71, 0.26), pt(-0.05, 0.81, 0.26), pt(0.09, 0.68, 0.26), pt(0.23, 0.77, 0.26)], 0.027, seaGreen);
+      {
+        const face = second ? 0.219 : 0.26;
+        b.path([pt(-0.22, 0.71, face), pt(-0.05, 0.81, face), pt(0.09, 0.68, face),
+          pt(0.23, 0.77, face)], 0.027, seaGreen);
+      }
       break;
     case 20: // Salvador · laced drum and beaters
       if (second) {
@@ -347,6 +363,9 @@ function artefact(b, glow, port, second, x, y, z, stone, sand) {
         cross(1.41, 0.082, wood);
         post(0, 0.74, 0, 0.32, 0.63, brass, 0.116);
         b.oval(pt(0, 0.685, 0), 0.091, 0.099, 0.089, iron);
+        post(0, 0.742, 0, 0.384, 0.082, copper, 0.302);
+        post(0, 1.129, 0, 0.206, 0.044, copper);
+        for (let i = 0; i < 3; i++) cross(1.34 + i * 0.064, 0.032, chalk, 0.073);
       } else {
         post(0, -0.08, 0, 0.51, 0.23, bark);
         for (let k = 0; k < 7; k++) coil(0.19 + k * 0.074, k % 2 ? iron : stone);
@@ -362,6 +381,7 @@ function artefact(b, glow, port, second, x, y, z, stone, sand) {
         post(0, -0.08, 0, 0.38, 0.83, bark, 0.51);
         post(0, 0.75, 0, 0.45, 0.019, 0xa51237);
         b.beam(pt(-0.3, 0.76, 0), pt(0.32, 1.29, -0.16), 0.045, wood);
+        for (let i = 0; i < 4; i++) coil(0.612 + 0.042 * i, i % 2 ? 0x9f213e : carmine, 0.485);
       }
       break;
     case 25: // Honolulu · tuff and driftwood
@@ -549,7 +569,9 @@ function buildIsland(scene, s, paint, glow) {
           r = 0.37 + rand();
         const tip = [x + dx * 2 + r * sin(a), y + h * (0.7 + rand() * 0.26), z + r * cos(a)];
         props.beam(fork, tip, 0.08, bark, 0.022, 5);
-        props.oval(tip, 1.12, 0.46, 0.81, i % 3 ? leaf : spring, 7, 4);
+        props.oval(tip, 0.91, 0.34, 0.68, leaf, 6, 3);
+        for (let k = 0; k < 3; k++)
+          spray(tip[0], tip[1] - 0.42, tip[2], 2.65, 0.87, a + k, 0, i % 3 ? leaf : spring);
       }
       return;
     }
@@ -660,7 +682,19 @@ function buildIsland(scene, s, paint, glow) {
     const y = height(x, z);
     if (y < 0.04) continue;
     const size = 0.016 + rand() * 0.054;
-    props.oval([x, y + 0.012, z], size, size * 0.49, size * 0.81, rand() < 0.5 ? chalk : stone, 4, 2);
+    // The pebbles are under 7 cm across. Share their four rim vertices
+    // instead of repeating the two poles on every meridian.
+    const c = rand() < 0.5 ? chalk : stone;
+    const top = props.point([x, y + 0.012 + 0.49 * size, z], c, 1.17);
+    const base = props.point([x, y + 0.012 - 0.49 * size, z], c, 0.61);
+    for (let k = 0; k < 4; k++) {
+      const theta = k * PI * 0.5 + i;
+      props.point([x + size * sin(theta), y + 0.012, z + 0.81 * size * cos(theta)], c);
+      const a = base + k + 1,
+        b = base + (k + 1) % 4 + 1;
+      props.triangle(top, a, b);
+      props.triangle(base, b, a);
+    }
   }
   // Waves leave ridges of shell and dark pebbles close to the high water mark.
   for (let i = 0; i < 185; i++) {
@@ -673,7 +707,7 @@ function buildIsland(scene, s, paint, glow) {
     const size = 0.07 + rand() * 0.19;
     bluff(x, y - size * 0.88, z, size, size * (0.86 + rand()), i % 4 ? stone : sand, 5);
   }
-  // Landmark geometry uses glazed tiles, bronze, timber, or cold basalt.
+  // Landmark geometry uses glazed tiles, copper, timber, or cold basalt.
   function lantern(x, y, z, h) {
     props.beam([x, y, z], [x, y + h, z], 0.18, wood, 0.1, 8, true);
     props.block([x, y + h, z], 0.5, 0.12, 0.5, tar);
@@ -682,7 +716,23 @@ function buildIsland(scene, s, paint, glow) {
   }
   function beacon(x, z, h) {
     bluff(x, -2, z, 2.2, 2.3);
-    props.beam([x, 0.26, z], [x, h, z], 1.63, 0xe3c8a4, 1.17, 8, true);
+    // Masonry octagon and framed vents. The pillars rise from the
+    // wave-cut outcrop, even when the tide drops below its flat crest.
+    land.sheet(8, 4, (u, v) => {
+      const a = tau * u,
+        r = 1.67 - 0.5 * v;
+      return [x + r * sin(a), -0.28 + (h + 0.28) * v, z + r * cos(a), 0.68 + 0.56 * v, 0xe3c8a4, [u * 5, v * 2]];
+    }, sand);
+    for (let k = 0; k < 8; k++) {
+      const a = tau * (k + 0.5) / 8;
+      const face = (u, v, depth) => {
+        const r = (1.67 - 0.5 * v) * cos(PI / 8) + depth;
+        return [x + r * sin(a) + u * cos(a), -0.28 + (h + 0.28) * v, z + r * cos(a) - u * sin(a)];
+      };
+      for (const [w, lo, hi, tone, depth] of [[0.245, 0.48, 0.8, wood, 0.011], [0.18, 0.514, 0.765, tar, 0.023]])
+        props.panel(face(-w, lo, depth), face(w, lo, depth), face(w, hi, depth), face(-w, hi, depth), tone);
+      props.beam(face(0, 0.514, 0.039), face(0, 0.765, 0.039), 0.024, brass);
+    }
     for (const t of [0.17, 0.28, 0.89])
       props.beam([x, h * t, z], [x, h * t + 0.16, z], 1.66 - 0.44 * t, wood, 1.66 - 0.44 * t, 8, true);
     props.beam([x, h, z], [x, h + 0.3, z], 1.63, tar, 1.64, 8, true);
@@ -694,6 +744,11 @@ function buildIsland(scene, s, paint, glow) {
         0.088,
         carmine,
       );
+    }
+    for (const y of [h + 0.49, h + 1.69]) {
+      const trim = Array.from({ length: 9 }, (_, i) =>
+        [x + 1.24 * sin(i * PI / 4), y, z + 1.24 * cos(i * PI / 4)]);
+      props.path(trim, 0.07, brass);
     }
     lamps.oval([x, h + 1.08, z], 0.72, 0.94, 0.72, 0xffc957);
     for (let i = 0; i < 8; i++) {
@@ -743,8 +798,7 @@ function buildIsland(scene, s, paint, glow) {
     // rest of the town. The quay is well beyond the northern walking limit.
     const icon = scene.addChild(buildHarbourIcon(port, mats.quay));
     icon.setPosition(0, 0.86, -18);
-    props.block([0, -0.34, -18], 12.5, 2.36, 6.6, stone);
-    props.block([0, 0.76, -18], 12.72, 0.2, 6.82, sand);
+    landing(land, props, port, sites[2], stone, sand, spray, leaf);
     for (let i = -6; i <= 6; i++) {
       bluff(i, -1.2, -14.7 + rand() * 0.31, 0.63 + rand() * 0.34, 1.37 + rand() * 0.48);
     }
@@ -757,36 +811,51 @@ function buildIsland(scene, s, paint, glow) {
     const { x, z } = sites[j],
       y = height(x, z);
     if (j === 2) {
-      props.block([x, y + 0.22, z], 1.14, 0.45, 0.76, wood);
-      props.beam([x - 0.57, y + 0.43, z], [x + 0.57, y + 0.43, z], 0.374, 0xad592a, 0.374, 12, true);
-      for (const t of [-0.49, 0.49]) {
-        props.beam([x + t - 0.04, y + 0.43, z], [x + t + 0.04, y + 0.43, z], 0.386, brass, 0.386, 12, true);
-        props.block([x + t, y + 0.22, z], 0.085, 0.44, 0.79, brass);
-      }
-      props.block([x, y + 0.45, z + 0.393], 0.21, 0.21, 0.056, brass);
-      props.oval([x, y + 0.46, z + 0.428], 0.04, 0.056, 0.02, tar);
+      tideChest(props, x, y, z, port);
     } else if (profile) {
-      artefact(props, lamps, port, j === 1, x, y, z, stone, sand);
+      artefact(props, land, lamps, port, j === 1, x, y, z, stone, sand);
     } else if (port === 0 && j === 0) {
       lantern(x, y, z, 1.28);
+      for (const [h, r, tone] of [[-0.09, 0.44, stone], [0.09, 0.371, sand], [0.27, 0.29, stone]])
+        props.beam([x, y + h, z], [x, y + h + 0.18, z], r, tone, r * 0.89, 8, true);
+      props.block([x, y + 0.68, z + 0.152], 0.262, 0.38, 0.09, brass);
+      props.block([x, y + 0.68, z + 0.206], 0.214, 0.33, 0.021, tar);
+      for (let i = 0; i < 3; i++)
+        props.block([x, y + 0.58 + 0.082 * i, z + 0.219], 0.11 + 0.026 * i, 0.025, 0.02, brass);
+      for (const u of [-0.19, 0.19])
+        for (const v of [-0.19, 0.19]) props.block([x + u, y + 1.52, z + v], 0.045, 0.41, 0.045, carmine);
+      props.beam([x, y + 1.87, z], [x, y + 2.039, z], 0.092, brass, 0.012, 7, true);
+    } else if (port === 0) {
+      celadonTray(props, x, y, z);
     } else if (port === 1 && j === 0) {
-      props.oval([x, y + 0.16, z], 0.44, 0.26, 0.55, 0x6c773b, 12, 5);
-      for (let a = 0; a < 6; a++)
-        props.oval(
-          [x + 0.263 * sin((a * PI) / 3), y + 0.33, z + 0.29 * cos((a * PI) / 3)],
-          0.128,
-          0.059,
-          0.14,
-          0x433b1e,
-          6,
-          3,
-        );
-      props.oval([x, y + 0.17, z - 0.55], 0.14, 0.12, 0.16, 0x91a264);
-      for (const t of [-1, 1])
-        for (const k of [-1, 1]) props.oval([x + t * 0.4, y + 0.08, z + k * 0.25], 0.23, 0.051, 0.11, 0x81824a);
+      props.oval([x, y + 0.152, z], 0.442, 0.118, 0.49, 0xb99e49, 12, 5);
+      props.oval([x, y + 0.166, z], 0.43, 0.263, 0.47, 0x6c773b, 12, 6);
+      // Six plates follow the shell's curvature. The hatchling faces
+      // the surveyor coming up the path, just short of the collision rim.
+      for (let i = 0; i < 6; i++) {
+        const a = i * PI / 3;
+        const plate = (angle, r) =>
+          [x + 0.434 * sin(angle) * r, y + 0.167 + 0.27 * Math.sqrt(1 - r * r), z + 0.478 * cos(angle) * r];
+        props.sheet(4, 3, (u, v) => plate(a + (u - 0.5) * 0.94, 0.38 + v * 0.518), i % 2 ? 0x62492b : 0x75532a);
+      }
+      props.oval([x, y + 0.429, z], 0.14, 0.03, 0.15, 0x73512e, 6, 3);
+      props.oval([x, y + 0.237, z + 0.525], 0.152, 0.143, 0.176, 0x91a264, 10, 5);
+      for (const t of [-1, 1]) {
+        props.oval([x + t * 0.101, y + 0.284, z + 0.625], 0.04, 0.043, 0.043, tar, 6, 3);
+        for (const k of [-1, 1])
+          props.oval([x + t * 0.403, y + 0.088, z + k * 0.25], 0.221, 0.055, 0.112, 0x81824a);
+      }
     } else if (port === 2 && j === 0) {
       for (let i = -1; i < 2; i++) bluff(x + 0.31 * i, y - 0.2, z, 0.25, 1.65 - 0.34 * Math.abs(i), stone, 6);
     } else if (port === 2) {
+      for (let k = 0; k < 5; k++) {
+        const h = y + 1.41 - 0.317 * k,
+          u = x + 0.077 * k,
+          v = z - 0.086 * k;
+        props.path(Array.from({ length: 11 }, (_, i) =>
+          [u + (k % 2 ? 0 : 0.137 * sin(i * PI / 5)), h + 0.168 * cos(i * PI / 5),
+            v + (k % 2 ? 0.137 * sin(i * PI / 5) : 0)]), 0.028, k === 0 ? brass : iron);
+      }
       props.beam([x, y + 0.1, z], [x, y + 1.36, z], 0.078, iron);
       props.beam([x - 0.46, y + 1.1, z], [x + 0.46, y + 1.1, z], 0.066, iron);
       props.path(
@@ -803,21 +872,36 @@ function buildIsland(scene, s, paint, glow) {
       );
     } else if (port === 1) {
       props.oval([x, y + 0.3, z], 0.33, 0.32, 0.33, carmine);
+      props.beam([x, y + 0.224, z], [x, y + 0.357, z], 0.337, chalk, 0.337, 14);
+      for (let k = 0; k < 4; k++) {
+        const u = x + 0.327 * sin(k * PI / 2),
+          v = z + 0.327 * cos(k * PI / 2);
+        props.path([[x, y, z], [u, y + 0.23, v], [u, y + 0.37, v], [x, y + 0.65, z]], 0.028, brass);
+      }
       props.beam([x, y, z], [x, y + 1.38, z], 0.043, tar);
       props.block([x + 0.21, y + 1.22, z], 0.42, 0.28, 0.036, chalk);
     } else if (port === 3 && j === 0) {
       props.beam([x, y, z], [x, y + 1.5, z], 0.066, bark);
       props.block([x, y + 1.22, z], 0.95, 0.56, 0.09, wood);
-      for (let i = 0; i < 7; i++)
-        lamps.oval([x + 0.3 * sin(i), y + 1.25 + 0.18 * cos(i), z + 0.055], 0.029, 0.029, 0.023, 0xffde78);
+      const stars = [[-0.31, 0.09], [-0.19, -0.04], [-0.055, 0.014], [0.22, -0.153], [0.14, 0.044], [0.34, 0.14]];
+      props.block([x, y + 1.22, z + 0.045], 0.873, 0.482, 0.024, 0x243351);
+      const line = stars.map(([u, v]) => [x + u, y + v + 1.22, z + 0.062]);
+      props.path(line, 0.011, brass);
+      for (const star of line) lamps.oval(star, 0.032, 0.033, 0.025, 0xffd567);
     } else {
-      props.block([x, y + 0.21, z], 0.94, 0.42, 0.68, port === 3 ? carmine : bark);
-      for (let k = 0; k < 4; k++)
-        props.oval([x + 0.26 * sin(k * 1.57), y + 0.42, z + 0.16 * cos(k * 1.57)], 0.143, 0.09, 0.14, chalk);
-      if (port === 3) {
-        props.block([x, y + 0.21, z + 0.35], 0.25, 0.06, 0.02, chalk);
-        props.block([x, y + 0.21, z + 0.35], 0.06, 0.25, 0.02, chalk);
+      props.block([x, y + 0.21, z], 0.94, 0.42, 0.68, carmine);
+      for (const u of [-0.381, 0.381]) props.block([x + u, y + 0.2, z], 0.078, 0.46, 0.708, brass);
+      props.block([x, y + 0.436, z], 0.96, 0.04, 0.72, tar);
+      props.block([x, y + 0.46, z], 0.83, 0.02, 0.63, chalk);
+      props.path([[x - 0.35, y + 0.48, z], [x, y + 0.48, z - 0.12], [x + 0.38, y + 0.48, z + 0.19]], 0.017, carmine);
+      for (let k = 0; k < 4; k++) {
+        const u = x + 0.275 * sin(k * 1.57),
+          v = z + 0.155 * cos(k * 1.57);
+        props.oval([u, y + 0.606, v], 0.105, 0.18, 0.104, k % 2 ? seaGreen : chalk);
+        props.beam([u, y + 0.74, v], [u, y + 0.83, v], 0.074, brass, 0.068, 8, true);
       }
+      props.block([x, y + 0.21, z + 0.35], 0.25, 0.06, 0.02, chalk);
+      props.block([x, y + 0.21, z + 0.35], 0.06, 0.25, 0.02, chalk);
     }
   }
   draw(scene, land, mats.shore);
