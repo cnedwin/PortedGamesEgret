@@ -1186,9 +1186,19 @@ export function paint(ui, a, screen) {
       right = X + W - 12,
       top = Y + 12,
       bot = Y + H - 14;
+    // Keep a thumb-sized target after the stage has been scaled to the viewport.
+    // Leave the bottom corners free for simultaneous steering and broadsides.
+    const hit = Math.max(41, Math.ceil(44 / (screen.scale || 1))),
+      caption = Math.ceil(12 / (screen.scale || 1)),
+      cap = Math.max(48, hit),
+      chart = wide ? 102 : Math.max(hit, 60),
+      gap = 6,
+      step = hit + gap,
+      split = wide && hit > 48,
+      rail = split ? Math.min(152, Math.floor((W / 2 - 185) / 2)) : 139;
     const b = (id, t, x, y, w, h, fn, style = 0, hold = '', size = 15) =>
-      K(id, wide ? t : t.replace(/ [FCERP]$/, ''), x, y, w, h, fn, style, hold, size);
-    const panel = wide ? 248 : W - 94;
+      K(id, wide ? t : t.replace(/ [FCERPM]$/, ''), x, y, w, h, fn, style, hold, Math.max(size, caption));
+    const panel = wide ? 248 : W - 24 - cap - gap - (battle ? 0 : chart + gap);
     card(left, top, panel, 76);
     const first = battle ? w.names[c.legacy.captain] : shipName(c.line[v.active]);
     T(
@@ -1220,7 +1230,7 @@ export function paint(ui, a, screen) {
         Math.round(100 * q.windFactor) +
         '%';
     T(detail, left + 11, top + 43, panel - 21, 25, 14, mist);
-    b('pause', 'Ⅱ', right - 48, top, 48, 45, a.pause, 0, '', 19);
+    b('pause', 'Ⅱ', right - cap, top, cap, Math.max(45, hit), a.pause, 0, '', 19);
     const target = battle ? null : a.nextTarget(),
       distance = (p) => Math.ceil(Math.hypot(q.x - p.x, q.z - p.z));
     const hint = wide ? X + W / 2 - 156 : left,
@@ -1320,9 +1330,7 @@ export function paint(ui, a, screen) {
       center(info, hint + 4, hy + (wide ? 31 : 23), hw - 8, 27, 14, near ? jade : ivory);
     }
     if (!battle) {
-      const mapX = wide ? right - 161 : right - 55,
-        mapY = wide ? top : top + 49;
-      b('course', L('海图 M', 'Map M'), mapX, mapY, wide ? 102 : 55, wide ? 44 : 28, a.course, 2, '', 14);
+      b('course', L('海图 M', 'Map M'), right - cap - gap - chart, top, chart, Math.max(45, hit), a.course, 2, '', 14);
       const f = v.weather,
         arrow = (v) => ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][((Math.round((v * 4) / Math.PI) % 8) + 8) % 8];
       const warn = f.warning && q.sail > 0.51;
@@ -1348,7 +1356,7 @@ export function paint(ui, a, screen) {
       B(left, ty, wide ? 202 : 178, 26);
       center(tag, left + 4, ty, wide ? 194 : 170, 26, 13, t.used ? jade : mist);
     }
-    const k = wide ? 58 : 48,
+    const k = Math.max(wide ? 58 : 48, hit),
       pad = 6,
       mid = left + k + pad,
       low = bot - k;
@@ -1427,15 +1435,15 @@ export function paint(ui, a, screen) {
               : L('金区按借风 F', 'Trim in gold F');
         b('trim', trim + '   ' + r.hits + '/3', rx, low, ww, k, a.interact, wind.green ? 1 : surge ? 2 : 0, '', 15);
       }
-      const extra = wide ? right - 139 : r && c.line.length === 1 ? right - rw : rx;
-      const ey = wide ? top + 60 : low - 2 * k - 55;
+      const extra = wide ? right - rail : r && c.line.length === 1 ? right - rw : rx;
+      const ey = wide ? top + Math.max(48, hit) + gap : low - k - pad - step;
       b(
         'pilot',
         a.auto ? L('领航中', 'Pilot on') : L('领航 P', 'Pilot P'),
         extra,
         ey,
-        wide ? 139 : rw,
-        41,
+        wide ? rail : rw,
+        hit,
         a.pilot,
         a.auto ? 2 : 0,
         '',
@@ -1445,28 +1453,40 @@ export function paint(ui, a, screen) {
         b(
           'switch',
           L('切舰 C', 'Swap C'),
-          wide ? extra : right - rw,
-          wide ? ey + 49 : ey,
-          wide ? 139 : rw,
-          41,
+          wide ? extra - (split ? rail + gap : 0) : right - rw,
+          wide && !split ? ey + step : ey,
+          wide ? rail : rw,
+          hit,
           a.transfer,
           0,
           '',
           14,
         );
     }
+    // Stack transient actions beside the radar, even when loot and a berth coincide.
+    const actionH = Math.max(hit, 44);
+    let nextY = hy + (wide ? 109 : 123);
+    const actionY = () => {
+      const y = nextY;
+      nextY += actionH + gap;
+      return y;
+    };
+    const pw = wide ? hw - 32 : Math.min(222, hw - 105);
+    const px = wide ? hint + 16 : right - pw;
     if (r) {
       const by = wide ? top + 113 : top + 198;
       radar(B, a, left, by, wide ? 114 : 94);
-      const ax = wide ? right - 139 : rx,
-        ay = wide ? top + 60 + (c.line.length > 1 ? 96 : 48) : low - 2 * k - 103;
+      const ax = wide ? right - rail : rx,
+        ay = wide
+          ? top + Math.max(48, hit) + gap + step * (split || c.line.length === 1 ? 1 : 2)
+          : low - k - pad - 2 * step;
       b(
         'signals',
         wide ? L('瞭望  N', 'Lookout N') : L('瞭望', 'Lookout'),
         ax,
         ay,
-        wide ? 139 : rw,
-        41,
+        wide ? rail : rw,
+        hit,
         a.orders,
         2,
         '',
@@ -1475,10 +1495,10 @@ export function paint(ui, a, screen) {
       b(
         'anchor',
         (r.anchored ? L('起锚', 'Weigh') : L('抛锚', 'Anchor')) + (wide ? '  X' : ''),
-        wide ? ax : right - rw,
-        wide ? ay + 48 : ay,
-        wide ? 139 : rw,
-        41,
+        wide ? ax - (split ? rail + gap : 0) : right - rw,
+        wide && !split ? ay + step : ay,
+        wide ? rail : rw,
+        hit,
         a.anchor,
         r.anchored ? 1 : 0,
         '',
@@ -1489,10 +1509,7 @@ export function paint(ui, a, screen) {
       center(loot, left, by + (wide ? 118 : 98), wide ? 114 : 94, 24, 13, gold);
       const place = a.nearby(),
         canDock = distance(v.goal) <= v.goal.radius;
-      const px = wide ? hint + 16 : right - Math.min(222, hw - 105),
-        pw = wide ? hw - 32 : Math.min(222, hw - 105);
-      const py = hy + (wide ? 109 : 123);
-      if (canDock) b('dock', L('入港 · ', 'Dock · ') + w.ports[dest] + (wide ? '  H' : ''), px, py, pw, 44, a.dock, 1);
+      if (canDock) b('dock', L('入港 · ', 'Dock · ') + w.ports[dest] + (wide ? '  H' : ''), px, actionY(), pw, actionH, a.dock, 1);
       if (place)
         b(
           'inspectSea',
@@ -1504,9 +1521,9 @@ export function paint(ui, a, screen) {
             chartName(a, place) +
             (wide && a.spotted < 0 ? '  G' : ''),
           px,
-          py + (canDock ? 48 : 0),
+          actionY(),
           pw,
-          44,
+          actionH,
           () => a.inspectSea(place),
           1,
         );
@@ -1517,10 +1534,10 @@ export function paint(ui, a, screen) {
       b(
         'collect',
         (d.type === 'wreck' ? L('打捞', 'Salvage') : L('调查', 'Inspect')) + '  ·  ' + d.name + (wide ? '  G' : ''),
-        hint + 16,
-        hy + (wide ? 111 : 126) + (r ? 50 : 0),
-        hw - 32,
-        44,
+        r ? px : hint + 16,
+        actionY(),
+        r ? pw : hw - 32,
+        actionH,
         a.collect,
         1,
         '',
