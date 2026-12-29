@@ -36,7 +36,7 @@ export function createSound(scope) {
   }
   function hail(v, key) {
     if (v.t < nextCall || !language) return;
-    const cue = play(language + '-' + key, 0.74, 1, 0, 1);
+    const cue = play(language + '-' + key, language === 'en' ? 0.96 : 0.77, 1, 0, 1);
     if (!cue) return;
     call = cue;
     nextCall = v.t + 4.8;
@@ -135,7 +135,7 @@ export function createSound(scope) {
       if (v.t < strikes.get(id)) return;
       strikes.set(id, v.t + (fire ? 0.12 : 0.25));
       const gain = fire ? (heavy ? 0.86 : 0.71) : hit ? 0.63 : 0.39;
-      const volume = gain / (1 + distance / 28);
+      const volume = gain / (1 + distance / 28) * (nextCall > v.t + 2.7 ? 0.64 : 1);
       const rate = heavy ? 0.79 : e.ammo === 'grape' ? 1.23 : e.ammo === 'chain' ? 1.1 : 1;
       if (me) play(key, volume, rate, pan);
       else if (queue.length < 12) queue.push({ key, pan, volume, rate, due: v.t + distance / 343 });

@@ -92,6 +92,9 @@ export function errand(c, id, lang = c.lang) {
   return who + ' · ' + L(...j.goal(w.ports[j.port]));
 }
 
+// Old receipts predate separate tallies for escort victories and merchant raids.
+const wonEscort = (o) => (o.escortDefeats ?? (o.kills ?? 0) + (o.prizes ?? 0)) > 0;
+
 // Crew must actually sail on an active vessel. Cargo is inspected, never consumed.
 // Each destination has disjoint routes, so one commission cannot hide another.
 const jobs = [
@@ -133,7 +136,7 @@ const jobs = [
     port: 3,
     route: 2,
     reply: 2,
-    qualifies: (_, o) => o.prizes > 0 || o.kills > 0,
+    qualifies: (_, o) => wonEscort(o),
     goal: (port) => ['护航' + port + '，夺船或击沉', 'Escort to ' + port + ' · Sink or capture'],
     title: ['炮模上那颗歪星，是我十七岁打的。', 'I stamped that crooked star at seventeen.'],
     detail: ['找回了我的炮模。重铸舰炮，还是雾炮？', 'My mould at last! Deck guns or fog signals?'],
@@ -347,7 +350,7 @@ export function letter(c, o, lang = c.lang) {
     const source =
       o.route === 1 && o.discovery
         ? q.survey
-        : o.route === 2 && (o.prizes || o.kills)
+        : o.route === 2 && wonEscort(o)
           ? q.escort
           : o.route === 0 && c.cargo.some(Boolean)
             ? q.trade

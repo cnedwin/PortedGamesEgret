@@ -1,3 +1,5 @@
+import { createRescue } from './rescue.mjs';
+import { createShoreGun } from './shore-gun.mjs';
 import { createSalvoFx } from './salvo-fx.mjs';
 import { createStraitReefs } from './strait-reefs.mjs';
 import { createOpenSea } from './open-sea.mjs';
@@ -730,6 +732,8 @@ export function createOcean(scene, game, sky) {
     reefs = createStraitReefs(root,sea),
     salvo = createSalvoFx(root,sea),
     flare = root.addChild(createPointLight3D({ color: 0xffa248, range: 11, intensity: 0 })),
+    shoreGun = createShoreGun(root, sea),
+    rescue = createRescue(root, sea),
     openSea = createOpenSea(root, sea),
     boats = flotilla(root, sea),
     wreckage = createWreckage(root, sea),
@@ -767,8 +771,10 @@ export function createOcean(scene, game, sky) {
     openSea(harbor ? null : v, portIndex, tick, 65);
     const quiet = harbor || !!options.surveyHull;
     reefs(quiet ? null : v, tick);
+    shoreGun(quiet ? null : v, tick);
     boats(tick, dt, v, harbor, reduced, options.surveyHull);
     const focus = cameraRig(camera, dt, tick, v, harbor, berths[portIndex], options);
+    rescue(quiet ? null : v, tick, camera);
     const combat = focus?.hp > 0 && v.status === 'sailing';
     // Fog describes horizontal visibility. The overhead battle camera can
     // rise by a mast length or more, especially on narrow screens.

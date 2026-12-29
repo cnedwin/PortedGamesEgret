@@ -4,9 +4,9 @@ import { manualAim } from './sim/naval.mjs';
 // refreshed as the camera follows a turn, even with the mouse held still.
 export function bindGunnery(game, camera, a, ui, surface) {
   const origin = new Float32Array(3), direction = new Float32Array(3);
-  let drag = null, released = false;
+  let candidate = null, drag = null, released = false;
   function cancel() {
-    drag = null;
+    candidate = drag = null;
     released = false;
     a.sight = a.manualShot = null;
     a.dirty = true;
@@ -30,12 +30,29 @@ export function bindGunnery(game, camera, a, ui, surface) {
   const off = game.pointer.observe(({ kind, contact, target }) => {
     const { session, globalX: x, globalY: y } = contact;
     if (kind === 'begin') {
-      if (target !== ui.gunPlane || session.pointerType !== 'mouse' || contact.buttons !== 1 || a.page !== 'sea' ||
+      if (target !== ui.gunPlane || a.page !== 'sea' ||
           !a.nextTarget() || overUI(x, y) || drag || a.manualShot) return;
+      if (session.pointerType === 'touch') {
+        // A tap in open water is harmless. A second finger belongs to its helm button.
+        candidate ??= {session, shipIndex:a.v.active, x, y};
+        return;
+      }
+      if (session.pointerType !== 'mouse' || contact.buttons !== 1) return;
+      candidate = null;
       drag = { session, shipIndex: a.v.active, x, y };
       a.dirty = true;
       refresh();
       return;
+    }
+    if (candidate?.session === session) {
+      if (kind === 'cancel' || kind === 'end' || a.page !== 'sea' || a.v.active !== candidate.shipIndex) {
+        candidate = null;
+        return;
+      }
+      if (Math.hypot(x-candidate.x,y-candidate.y) * (game.screen.scale || 1) < 9) return;
+      drag = candidate;
+      candidate = null;
+      a.dirty = true;
     }
     if (!drag || drag.session !== session) return;
     if (kind === 'cancel') return cancel();

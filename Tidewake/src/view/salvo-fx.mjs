@@ -146,6 +146,7 @@ export function createSalvoFx(root, water) {
     sync(v);
     for (let i = 0; i < v.events.length; i++) {
       const e = v.events[i], firing = e.type === 'fire';
+      if (e.shore) continue;
       if (!firing && e.type !== 'hit' && e.type !== 'splash') continue;
       const rig = (e.ammo === 'chain' || e.ammo === 'grape') && e.sailDamage > 0;
       if (e.type === 'hit' && !(e.damage > 0 || rig)) continue;

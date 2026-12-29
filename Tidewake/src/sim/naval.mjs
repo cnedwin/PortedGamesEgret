@@ -1,3 +1,5 @@
+import { liftCrew, rescueTarget } from './commissions.mjs';
+import { stepShoreGun } from './shore-gun.mjs';
 import { recordSystemHit, stepSystems, helmFactor, batteryFactor, trimResponse } from './ship-systems.mjs';
 import { recordImpact, tornCloth, sailPower, mendHull } from './damage.mjs';
 import { enemyOrders } from './captains.mjs';
@@ -361,6 +363,7 @@ function advanceShots(v, dt) {
       const damage = Math.min(Math.max(0, victim.hp - protectedHp), Math.round(source.volley * round.damage * (stern ? 1.22 : 1)));
       if (shot.manual && v.strait) {
         v.strait.hits++;
+        if (shot.muzzle) v.strait.manualHits = (v.strait.manualHits ?? 0) + 1;
         if (stern) v.strait.rakes++;
       }
       const sailDamage = tornCloth(victim, shot.ammo, damage, round.rig);
@@ -610,6 +613,7 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
     ship.x = clamp(ship.x, -33, 33);
     ship.z = clamp(ship.z, v.goal.z - 17, 40);
   }
+  stepShoreGun(v, dt);
   advanceShots(v, dt);
   if (!alive(v.ships[v.active])) {
     const next = v.ships.find((ship) => !ship.enemy && alive(ship));
@@ -617,7 +621,9 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
     else v.status = 'lost';
   }
   const flagship = v.ships[v.active];
+  if (v.strait && alive(flagship)) liftCrew(v, dt);
   if (
+    !rescueTarget(v) &&
     (input.dock || (!v.roam && !(v.waitForSalvage && v.wrecks.length))) &&
     alive(flagship) &&
     distance(flagship, v.goal) <= v.goal.radius &&

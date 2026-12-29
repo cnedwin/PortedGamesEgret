@@ -74,3 +74,19 @@ test('touch, buttons, cancellation, bow shots and escape on mouse-up cannot fire
   assert.ok(!state.sight && !state.manualShot);
   guns.dispose();
 });
+
+test('a deliberate touch drag aims once, without inheriting a tap or a second contact',()=>{
+  const {pointer,guns,state}=setup();
+  const touch={pointerType:'touch'}, helm={pointerType:'touch'};
+  pointer('begin',11,0,touch);pointer('end',11,0,touch);
+  assert.ok(!state.sight && !state.manualShot);
+  pointer('begin',11,0,touch);pointer('move',16,0,touch);
+  assert.equal(state.sight.valid,true);
+  pointer('begin',10,0,helm,{});pointer('end',9,0,helm,{});
+  assert.ok(state.sight && !state.manualShot);
+  pointer('cancel',16,0,touch);
+  assert.ok(!state.sight && !state.manualShot);
+  pointer('begin',10,0,touch);pointer('move',17,0,touch);pointer('end',17,0,touch);
+  assert.equal(state.manualShot.shipIndex,0);
+  guns.dispose();
+});

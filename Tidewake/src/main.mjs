@@ -1,3 +1,4 @@
+import { outfit, rescueTarget, signOrders, commissionSilver } from './sim/commissions.mjs';
 import { embark, reroute, surveyMark, trimPilot } from './sim/crossing.mjs';
 import { anchorage, closest, near, salvage } from './sim/roaming.mjs';
 import { nearestWreck, recoverWreck, withinReach, RECOVER_RADIUS } from './sim/wrecks.mjs';
@@ -281,6 +282,7 @@ async function main() {
     survey: null,
     offer: null,
     ammoIndex: 0,
+    contract: 0, station: 0,
     calm: false, lowFlash: false, fixedView: false,
     mouseAim: matchMedia('(any-pointer: fine)').matches,
     forecast() {
@@ -356,7 +358,7 @@ async function main() {
       }
       const o = (a.offer = offer(c, a.dest, a.route));
       a.v = createVoyage(manifests(c, words(c.lang).ships), o.seed, ['trade', 'explore', 'escort'][a.route]);
-      a.v.weather = createWeather(o.seed, strait == null ? a.forecast() : 'fair');
+      a.v.weather = createWeather(o.seed, strait == null ? a.forecast() : strait === 2 ? 'rain' : 'fair');
       setPassage(a.v, c.port, a.dest);
       if (roaming && !finale) embark(c, a.v, o);
       a.dockOrder = false;
@@ -367,19 +369,20 @@ async function main() {
         o.finale = true;
         challenge(a.v, c.legacy.victories);
       }
+      if (strait != null) o.strait = true;
       beginTraffic(c, o);
       if (!a.route) {
         a.v.race = race(c, o);
         if (!o.roam) o.race = a.v.race;
       }
       if (strait != null) {
-        o.strait = true;
         muster(a.v,c.lang,strait);
       } else if (o.raid) patrol(a.v, o.raid, o.world.pirates[o.raid.id][c.lang]);
       commission(c, a.v.ships);
       applySailing(c, a.v.ships);
       commissionLocal(c, a.v.ships);
       commandFleet(c, a.v);
+      if (a.v.strait) outfit(a.v, a.station);
       a.auto = false;
       a.hunt = false;
       a.ammoIndex = 0;
@@ -391,11 +394,15 @@ async function main() {
       o.talent = focus(c, c.training.away === a.companion ? 0 : a.companion);
       o.finds = planFinds(c, a.dest, a.route, o.talent.id);
       a.spotted = -1;
-      if(a.v.strait) notice(L('黄昏海峡 · 击退三舰，再循金标入港','Dusk Strait · Defeat three ships, then follow gold'));
+      if (a.v.strait) notice([
+        L('黄昏海峡 · 击退三舰，再循金标入港','Defeat three ships, then follow gold'),
+        L('驶向青标 · 12 米内收半帆救人', 'At teal, reef to half inside 12 m'),
+        L('穿越暴雨 · 看清岸炮红线后转舵', 'Run the storm · Dodge the red line'),
+      ][strait]);
       personal('depart', { voyage: a.v, charted: c.found[a.dest], spice: c.cargo[1] > 0 });
     },
     heading() {
-      return a.recovery ?? a.v.roam?.target ?? a.survey ?? a.v.goal;
+      return a.recovery ?? rescueTarget(a.v) ?? a.v.roam?.target ?? a.survey ?? a.v.goal;
     },
     choose(target) {
       a.recovery = null;
@@ -424,6 +431,8 @@ async function main() {
       anchorage(a.v, !a.v.roam.anchored);
     },
     dock() {
+      if (rescueTarget(a.v)) return notice(L('先循青标救援商船', 'Rescue the crew at teal first'));
+      if (a.v.requireClear && a.nextTarget()) return notice(L('仍有敌舰拦截', 'Clear the remaining enemies'));
       if (near(a.v, a.v.goal, a.v.goal.radius)) a.dockOrder = true;
     },
     salvagePrize(wreck) {
@@ -431,7 +440,7 @@ async function main() {
       if (a.page !== 'sea' || !v.wrecks.includes(wreck)) return;
       if (recoverWreck(v, a.offer, wreck)) {
         sound.salvage();
-        if (a.recovery === wreck) {
+        if (a.recovery) {
           a.recovery = null;
           a.auto = false;
         }
@@ -531,7 +540,7 @@ async function main() {
     canBoard() {
       const e = a.nextTarget(),
         q = a.v.ships[a.v.active];
-      return !!e && distance(q, e) <= 11 && !obscured(a.v,q.x,q.z,e.x,e.z) && (e.sailHp < 0.65 || e.hp < e.maxHp * 0.55);
+      return !!e && distance(q, e) <= (q.grapnels ? 13 : 11) && !obscured(a.v,q.x,q.z,e.x,e.z) && (e.sailHp < 0.65 || e.hp < e.maxHp * 0.55);
     },
     interact() {
       const fighting = a.v.roam && a.nextTarget();
@@ -577,9 +586,10 @@ async function main() {
         a.recovery = null;
         a.auto = true;
         a.hunt = true;
-        return notice(L('逼近敌舰，11 米内再按 F 抛钩', 'Closing in · press F within 11 m'));
+        const range = a.v.ships[a.v.active].grapnels ? 13 : 11;
+        return notice(L('逼近敌舰，' + range + ' 米内接舷', 'Closing in · Board inside ' + range + ' m'));
       }
-      if (!a.canBoard()) return notice(L('霰弹破帆或重创船体，靠近至 11 米', 'Damage sails or hull, approach within 11 m'));
+      if (!a.canBoard()) return notice(L('先用霰弹破帆或重创船体，再逼近', 'Tear sails or damage hull, then close in'));
       a.foe = a.nextTarget();
       a.recovery = null;
       a.duel = createDuel(1 - a.foe.sailHp);
@@ -645,6 +655,7 @@ async function main() {
         .map((id) => describeFind(id, c.lang).name)
         .concat(r.finds.blueprints.map((m) => w.mods[m] + L('图纸', ' plan')));
       if (r.local.letter) prizes.push(culture(c.port, c.lang).ship + L(' · 船图已解锁', ' · Plan unlocked'));
+      if (commissionSilver(o)) prizes.push(L('海峡委托 +','Strait +') + commissionSilver(o));
       if (r.premium) prizes.push(L('借风 +', 'Trim +') + r.premium);
       if (r.bounty) prizes.push(L('悬赏 +', 'Bounty +') + r.bounty);
       const progress =
@@ -821,7 +832,9 @@ async function main() {
           a.offer.flagshipDown = true;
           a.offer.captured = true;
         }
+        if (a.foe.role === 'line' && a.v.strait) a.v.strait.capturedLeader = true;
         a.offer.prizes++;
+        if (!a.foe.merchant) a.offer.escortDefeats++;
         a.duel = null;
         go('sea');
         notice(L('夺船成功   ·   拖航赏金 +90', 'Prize taken   ·   +90 bounty'));
@@ -866,8 +879,9 @@ async function main() {
         a.hunt = false;
         if (v.roam) a.auto = false;
       }
-      if (a.auto && a.recovery && !v.roam) {
-        Object.assign(order, salvagePilot(v, a.recovery));
+      const rescue = rescueTarget(v);
+      if (a.auto && (a.recovery || (rescue && !a.hunt)) && !v.roam) {
+        Object.assign(order, salvagePilot(v, a.recovery ?? rescue));
       } else if (a.auto && (!v.roam || a.hunt)) {
         const target = a.hunt ? a.nextTarget() : (a.survey ?? v.goal);
         const err = Math.atan2(target.x - q.x, q.z - target.z) - q.yaw;
@@ -900,8 +914,10 @@ async function main() {
       personal('damage', v.ships[v.active]);
       for (const e of v.events) {
         sound.event(v, e);
+        if (e.type === 'rescue') notice(L('船员已救起 · 循金标撤离', 'Crew aboard · Sail for gold'));
         if (e.type === 'sink' && e.enemy) {
           a.offer.kills++;
+          if (!v.ships[e.shipIndex].merchant) a.offer.escortDefeats++;
           notice(L('敌舰沉没 · 驶近至 11 米内打捞，限时 10 分钟', 'Ship sunk · Salvage within 11 m · 10 min'));
           if (v.ships[e.shipIndex].raider) a.offer.raid.defeated = true;
           if (v.ships[e.shipIndex].boss) a.offer.flagshipDown = true;
@@ -922,6 +938,7 @@ async function main() {
       }
       if (v.status === 'won') {
         if (v.race) v.race.elapsed = v.t;
+        signOrders(v, a.offer);
         go('result');
       }
       if (v.status === 'lost') go('lost');
@@ -1003,7 +1020,7 @@ async function main() {
       const harbor = !a.v;
       ocean.update(clock, dt, harbor ? preview(redraw) : a.v, harbor, harbor ? c.port : a.dest, camera, renderer, {
         ammo: a.ammo,
-        survey: a.v?.roam ? (a.heading() === a.v.goal ? null : a.heading()) : a.survey,
+        survey: a.v && rescueTarget(a.v) ? rescueTarget(a.v) : a.v?.roam ? (a.heading() === a.v.goal ? null : a.heading()) : a.survey,
         reduced,
         lowFlash: a.lowFlash,
         shake: !a.calm,

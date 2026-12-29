@@ -1,3 +1,4 @@
+import { commissionSilver } from './commissions.mjs';
 import { freshTimes, validTimes, awardTime } from './regatta.mjs';
 import { spoils } from './wrecks.mjs';
 import { freshDiscoveries, validDiscoveries, settleFinds } from './discoveries.mjs';
@@ -296,10 +297,14 @@ export function offer(c, dest, route) {
 export function settle(c, o, choice) {
   if (!o || !canSettleFinal(c, o) || o.dest === c.port || o.paid || (choice !== 0 && choice !== 1)) return false;
   const { route, dest: p, event } = o;
-  const salvaged = o.salvaged ?? 0;
-  if (!Number.isSafeInteger(salvaged) || salvaged < 0 ||
-      (salvaged && (!Number.isSafeInteger(o.kills) || salvaged > o.kills || (!o.roam && (route !== 2 || salvaged > (o.strait ? 3 : 2))))))
-    return false;
+  // A hull is either sunk or captured. Only sunken hulls leave salvage.
+  // The strait can end before all three opponents go down.
+  const { kills, prizes, salvaged = 0, escortDefeats = 0 } = o;
+  if (![kills, prizes, salvaged, escortDefeats].every((n) => Number.isSafeInteger(n) && n >= 0)) return false;
+  if (salvaged > kills || escortDefeats > kills + prizes) return false;
+  if (o.strait && (route !== 2 || o.roam || o.finale || o.raid?.defeated)) return false;
+  const limit = route !== 2 ? 0 : o.strait ? 3 : 2;
+  if (!o.roam && kills + prizes > limit) return false;
   if (
     !Number.isInteger(p) ||
     p < 0 ||
@@ -330,11 +335,7 @@ export function settle(c, o, choice) {
           l.finds.mode !== route ||
           (l.finds.landed && !l.island),
       ) ||
-      !Number.isInteger(o.kills) ||
-      o.kills < 0 ||
-      !Number.isInteger(o.prizes) ||
-      o.prizes < 0 ||
-      o.kills + o.prizes > o.roam.contacts.length + 2 ||
+      kills + prizes > o.roam.contacts.length + 2 ||
       o.roam.silver > o.roam.sites.length * 45 + o.roam.contacts.length * 12 ||
       o.roam.infamy > o.roam.contacts.length ||
       o.roam.day !== c.day ||
@@ -354,6 +355,7 @@ export function settle(c, o, choice) {
   const passage =
     [48, 55, 55][route] +
     spoils(o) +
+    commissionSilver(o) +
     (o.discovery ? 50 : 0) +
     (first ? 48 : 0) +
     (choice || (o.finale && !c.legacy.ending) ? 0 : 32) +

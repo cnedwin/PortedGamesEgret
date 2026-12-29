@@ -18,7 +18,8 @@ export function underwriting(c, dest) {
 }
 export function beginTraffic(c, o) {
   o.world = structuredClone(c.world);
-  if (o.route === 2 && !o.finale) {
+  o.escortDefeats = 0;
+  if (o.route === 2 && !o.finale && !o.strait) {
     const risk = pirateRisk(c.world, c.port, o.dest);
     if (risk) o.raid = { ...risk, defeated: false };
   }
@@ -32,7 +33,7 @@ export function landTraffic(c, o, days) {
   const w = o.world ?? c.world;
   if (end > w.day) advanceWorld(w, end - w.day);
   c.world = w;
-  if (!o.raid?.defeated) return 0;
+  if (o.strait || !o.raid?.defeated) return 0;
   const p = w.pirates[o.raid.id];
   p.disabled = 8;
   w.news.push({
