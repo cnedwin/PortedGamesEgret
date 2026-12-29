@@ -124,6 +124,7 @@ async function main() {
   });
   renderer.shadowsEnabled = true;
   const scene = new Scene3D();
+  let awaitingPortraits = false;
   let deck,
     deckParts,
     deckLinks,
@@ -230,8 +231,8 @@ async function main() {
     if (page === 'shore' || page === 'duel') waitForRelease = actions.pressed('interact');
     if (page === 'briefing') {
       sound.brief(c.lang);
-      ui.prepareFaces();
-      if (c.legacy.captain) ui.prepareCompanions();
+      ui.prepareFaces(true);
+      if (c.legacy.captain) ui.prepareCompanions(true);
     }
     if (page === 'captains') a.signFrom = a.page;
     a.page = page;
@@ -368,7 +369,8 @@ async function main() {
     },
     depart(finale = false, roaming = false, strait = null) {
       if (finale && !finalOpen(c)) return;
-      if (a.route === 2 || roaming) {
+      awaitingPortraits = strait != null;
+      if (!awaitingPortraits && (a.route === 2 || roaming)) {
         ui.prepareFaces();
         if (c.legacy.captain) ui.prepareCompanions();
       }
@@ -385,12 +387,7 @@ async function main() {
         o.finale = true;
         challenge(a.v, c.legacy.victories);
       }
-      if (strait != null) {
-        o.strait = true;
-        // The two strait destinations both use the crew atlas. Keep it off
-        // the critical harbour path and give it the crossing to arrive.
-        ui.preloadCrew();
-      }
+      if (strait != null) o.strait = true;
       beginTraffic(c, o);
       if (!a.route) {
         a.v.race = race(c, o);
@@ -1036,9 +1033,17 @@ async function main() {
     const canStageDeck = a.page === 'briefing'
       ? ocean.prepareDusk() && ocean.prepareStraitFleet()
       : a.page === 'sea' && (a.route === 2 || a.v.roam);
-    if (canStageDeck && a.facesReady && (!c.legacy.captain || a.companionsReady)) prepareDeck(false);
+    if (canStageDeck && a.facesStaged && (!c.legacy.captain || a.companionsStaged)) prepareDeck(false);
     const live = a.page === 'sea' || a.page === 'duel' || a.page === 'shore';
-    sound.update(a.v, a.page === 'sea', c.lang);
+    sound.update(a.v, a.page === 'sea', c.lang, a.page === 'briefing');
+    // The score needs only its first packets. Never wait on it for more than
+    // three seconds of sailing, or block a shot, a grapple or a port receipt.
+    if (awaitingPortraits && a.page === 'sea' && !sound.loadingScore(a.v)) {
+      awaitingPortraits = false;
+      ui.prepareFaces();
+      if (c.legacy.captain) ui.prepareCompanions();
+      ui.preloadCrew();
+    }
     const geometry = game.screen,
       size = geometry.width + '/' + geometry.height;
     if (a.notice && clock >= a.noticeUntil) {
@@ -1103,7 +1108,6 @@ async function main() {
       progress(100);
       loading.style.display = 'none';
       globalThis.egretLaunch?.ready();
-      if (c.sound) sound.prime(c.lang);
       if (problem) notice(L('存档已隔离或无法写入', 'Save unavailable or set aside'));
     }
   }

@@ -60,3 +60,34 @@ test('partial sunset work resumes with unchanged clouds and lighting on all six 
   assert.deepEqual(part.value.faces, seaSky(128, true).faces);
   assert.notDeepEqual(part.value.faces[0].data, seaSky(128).faces[0].data);
 });
+
+test('the same deck and both head materials survive late full portrait delivery', async () => {
+  const { setPortrait, setCompanions } = await import('../src/view/sculpt.mjs');
+  const low = () => new Uint8Array(320 * 160 * 4);
+  const high = () => new Uint8Array(1774 * 887 * 4);
+  for (const apply of [setPortrait, setCompanions]) apply(low(), 320, 160, true);
+  const scene = new Scene3D();
+  const deck = createDuelView(scene, 1);
+  const heads = meshes(scene).filter(node => node.name === 'Head');
+  const maps = heads.map(node => node.materialAt(0).map);
+  assert.equal(new Set(maps).size, 2);
+  assert.ok(maps.every(map => map.source.width === 320));
+  for (const apply of [setPortrait, setCompanions]) {
+    apply(high(), 1774, 887);
+    apply(low(), 320, 160, true);
+  }
+  heads.forEach((node, i) => {
+    assert.equal(node.materialAt(0).map, maps[i]);
+    assert.equal(maps[i].source.width, 1774);
+  });
+  deck.dispose();
+});
+
+test('resident orders and broadside are the original audio samples', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { opening } = await import('../src/opening-cues.mjs');
+  for (const key of ['zh-post', 'en-post', 'battery']) {
+    const original = readFileSync(new URL('../assets/' + key + '.m4a', import.meta.url));
+    assert.deepEqual(Buffer.from(opening[key], 'base64'), original);
+  }
+});

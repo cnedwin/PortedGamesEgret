@@ -51,12 +51,22 @@ function slice(y, foe, sitter) {
 // Each model has its own front-lit albedo study. Unwrap by longitude,
 // never project a second pair of features onto a temple or the back.
 let faceMaterial;
-export function setPortrait(pixels, w, h) {
-  if (w !== 1774 || h !== 887) throw Error('Invalid complexion atlas');
+function checkLevel(pixels, w, h, small) {
+  if (w !== (small ? 320 : 1774) || h !== (small ? 160 : 887) || pixels.byteLength !== w * h * 4)
+    throw Error('Invalid portrait texture');
+}
+export function setPortrait(pixels, w, h, small = false) {
+  checkLevel(pixels, w, h, small);
   // Reserve an unpainted strip for vertex-dyed locks, earrings and headgear.
-  for (let y = 0; y < h; y++) pixels.fill(255, y * w * 4, (y * w + 64) * 4);
+  const strip = Math.ceil(w * 64 / 1774);
+  for (let y = 0; y < h; y++) pixels.fill(255, y * w * 4, (y * w + strip) * 4);
+  const source = { width: w, height: h, data: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength) };
+  if (faceMaterial) {
+    if (!small) faceMaterial.map.setSource(source);
+    return;
+  }
   const map = new Texture3D(
-    { width: w, height: h, data: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength) },
+    source,
     { name: 'Shen Yan and the privateer', colorSpace: 'srgb', anisotropy: 4 },
   );
   faceMaterial = createStandardMaterial3D({
@@ -522,12 +532,17 @@ export function sculpt(b, foe, close = false, id = 0) {
   }
 }
 let companions;
-export function setCompanions(pixels, w, h) {
-  if (w !== 1774 || h !== 887 || pixels.byteLength !== w * h * 4) throw Error('Invalid companion atlas');
+export function setCompanions(pixels, w, h, small = false) {
+  checkLevel(pixels, w, h, small);
   // A white patch in the unused captain tile is reserved for dyed headgear.
   for (let j = 0; j < Math.ceil(h * 0.08); j++) pixels.fill(255, j * w * 4, (j * w + Math.ceil(w * 0.06)) * 4);
+  const source = { width: w, height: h, data: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength) };
+  if (companions) {
+    if (!small) companions.map.setSource(source);
+    return;
+  }
   const map = new Texture3D(
-    { width: w, height: h, data: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength) },
+    source,
     { name: 'Crew studies', colorSpace: 'srgb', anisotropy: 4 },
   );
   companions = createStandardMaterial3D({
