@@ -99,7 +99,7 @@ Open **Dusk Strait** in port. Choose one commission and a deck layout for the vo
 
 - 原装适合抢风换舷。重炮配置牺牲 14% 舵效。接舷配置钩距 13 米，极速提高 8%，装填时间增加 14%。选择重炮后记得切到重弹。
 - 在海面拖出炮线，松手发射。手机轻点空海不会开炮，拖回按钮再松手可取消。鼠标用右键或 Esc 取消，滚轮调整交战视距。暂停时可调整镜头、闪光和震动。
-- 用霰弹把敌帆打到 65% 以下，或将船体打到 55% 以下。在钩距外按 F 或点接舷锁定追击，进距后再抛钩。手动转舵或切换领航可解除追击。甲板获胜后松开招式键，再按才会开炮。夺船按每艘 90 银拖航结算，不占编队位。返港先比较两种入账总额，选定后才入账。
+- 用链弹或近距离霰弹把敌帆打到 65% 以下，或将船体打到 55% 以下。在钩距外按 F 或点接舷锁定追击，进距后再抛钩。手动转舵或切换领航可解除追击。甲板获胜后松开招式键，再按才会开炮。夺船按每艘 90 银拖航结算，不占编队位。返港先比较两种入账总额，选定后才入账。
 - 岛礁遮炮。实心弹和重弹从正后方打进船尾，纵射伤害增加 22% 后取整。帆索影响旋帆，舵损和进水影响转向，左右舷炮位各自影响装填。船员会抢修部件，船体和帆布耐久仍需修补。
 
 Bring enemy sails below 65% with chain shot, or the hull below 55%. Press F or tap Board outside grappling range to pursue, then again in range to throw the hook. Steer or toggle Pilot to disengage. Release deck controls before firing again. Each prize is towed in for 90 silver without taking a fleet slot. Compare the two totals at port before choosing a payout.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createVoyage } from '../src/sim/naval.mjs';
 import { muster } from '../src/sim/strait.mjs';
-await import('../vendor/node-register.mjs');
+await import(new URL('../vendor/node-register.mjs', import.meta.url));
 const { Scene3D, createPerspectiveCamera3D, disposeSubtree3D } = await import('@egret/engine/world3d');
 const { createOcean } = await import('../src/view/ocean.mjs');
 

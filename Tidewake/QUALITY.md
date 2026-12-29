@@ -243,3 +243,23 @@ Galaxy Z Fold7 (SM-F966U1)，Android 17、Chrome 159，竖屏外屏。通过 USB
 ### 未覆盖 · Limits
 
 本轮 iPhone 锁定，未运行 Safari 真机。未测原生安装包、实体手柄、长时发热、功耗、峰值内存或弱网。手机数据为短样本。完整剧情与多轮平衡结果来自规则模拟和浏览器分段实操，未在手机上从新档全程打到两种结局。
+
+## 黄昏海峡实战复测 · Boarding and settlement
+
+2026-12-29。新档选截击与接舷配置。先让飞鲨帆况降至 48%，在约 24.6 米下令追击，进 13 米抛钩，斩击键保持到夺船后约 320 毫秒。另一路先击沉飞鲨，夺焚潮号，再击沉护卫，返港选择公开潮表。两条路线均在刷新后核对账本。未改战斗状态或存档。
+Fresh saves, Intercept and grapnels. Tear Kitefin's sails to 48%, pursue from about 24.6 m, grapple inside 13 m and hold the cut through the return to sea for about 320 ms. On the second route, sink Kitefin, board Ember Tide, sink the escort, dock and publish the tide table. Reload to check both balances. Gameplay inputs only.
+
+| 实测项目 · Measured | 改前 · Before | 改后 · After |
+| --- | ---: | ---: |
+| PC 出击 · Departure | 137.4 ms | 82.7 ms |
+| PC 首登飞鲨 · First boarding | 1384.0 ms | 14.8 ms |
+| PC 夺船返海 · Back to sea | 11.4 ms | 11.3 ms |
+| PC 接舷前后舷炮次数 · Salvos across boarding | 1 → 2 | 1 → 1 |
+| Fold7 出击松手至海战 · Release to sea | 168.0 ms | 112.3 ms |
+| Fold7 抛钩松手至甲板 · Release to deck | 92.2 ms | 27.1 ms |
+
+- PC 为 Windows、Edge 159、RTX 5090 Laptop、1360×800，比较官网 f8f4367c 与本地 9590f1bd 的飞鲨实战。表内取跨场景相邻动画回调的实时时差，计时轮未截图、未开 CPU 采样。独立采样轮发现首次登船主要等待着色程序链接。两次追击都在约 4.6 秒登船，返港存档均为 342 银。
+- Fold7 为 Android 17、Chrome 159、真机触摸事件。比较 99929a89 与 9590f1bd 的本地旗舰路线，按松手至新场景首个回调计，非屏幕实际呈现时间。该机没有并行编译扩展。新版甲板出现后仍测到一次 57.5 ms 间隔，返海间隔从 29.7 ms 变为 49.7 ms。另一次诊断中首次甲板后的 WebGL2 getError 调用耗时 34.8 ms，未观察到接舷或返海同步链接。数据为单次实测，不能代替长期帧率或跨设备比较。
+- 旗舰路线新档 165 + 航费 55 + 拖航 90 + 委托 68 + 选项 32 = 410 银。未选的另一项预告 +213 银。PC 中英两段各 12 秒实战内录未削波。手机只检查游戏数字混音和输出路由，未进行独立麦克风外放收音。
+
+PC measurements are consecutive callback wall times on the Kitefin route, without screenshots or profiling. A separate trace identified first-use program linking. The Fold7 comparison uses touch release to first callback on the flagship route, not display latency. No parallel shader extension was exposed. A 57.5 ms interval remained after deck entry. Return to sea measured 29.7 vs 49.7 ms. A separate trace recorded 34.8 ms inside getError after boarding, without links at either transition. This includes any driver waits. Single runs, not sustained benchmarks. Publishing the tide table credited 245 silver, leaving 410 after reload. Neither 12-second PC language recording clipped. Phone audio checks cover the game mix and output route only, without an external microphone.

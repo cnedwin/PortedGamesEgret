@@ -6,6 +6,7 @@ import { createSeaSound } from './view/seasound.mjs';
 export function createSound(scope) {
   let mixer, sea, enabled = false, fleet, track, music, call, language;
   const decoded = new Map(), queue = [], strikes = new Map();
+  let onAttack = false;
   let contact = -Infinity, nextCall = 0, intensity = 0, announced = false;
   const report = cause => console.warn('Tidewake audio', cause);
   function need(key) {
@@ -33,7 +34,10 @@ export function createSound(scope) {
   // while a broadside is still ringing, or before a distant shot arrives.
   function duck(active) {
     const fade = active ? 0.016 : 0.32;
-    mixer.bus('ordnance').setVolume(active ? 0.34 : 1, { fade });
+    // Protect the initial consonants even if the first salvo was already fired.
+    onAttack = active;
+    mixer.bus('ordnance').setVolume(active ? 0.15 : 1, { fade });
+    mixer.bus('effects').setVolume(active ? 0.62 : 1, { fade });
     mixer.bus('music').setVolume(active ? 0.52 : 1, { fade });
   }
   function play(key, volume, rate = 1, pan = 0, maxInstances = 2, bus = 'effects') {
@@ -43,7 +47,7 @@ export function createSound(scope) {
   }
   function hail(v, key) {
     if (v.t < nextCall || !language) return;
-    const cue = play(language + '-' + key, language === 'en' ? 0.96 : 0.77, 1, 0, 1);
+    const cue = play(language + '-' + key, language === 'en' ? 0.96 : 0.77, 1, 0, 1, 'crew');
     if (!cue) return;
     call = cue;
     duck(true);
@@ -72,7 +76,7 @@ export function createSound(scope) {
         return;
       }
       try {
-        mixer = scope.use(createBrowserAudio({ onError: report, buses: ['music', 'effects', 'ordnance'] })).mixer;
+        mixer = scope.use(createBrowserAudio({ onError: report, buses: ['music', 'effects', 'ordnance', 'crew'] })).mixer;
         for (const key of ['sail', 'steel', 'fire']) need(key);
       } catch (error) {
         report(error);
@@ -83,6 +87,9 @@ export function createSound(scope) {
       if (call?.state === 'ended') {
         call = null;
         duck(false);
+      } else if (onAttack && call?.position >= 0.64) {
+        onAttack = false;
+        mixer.bus('ordnance').setVolume(0.36, { fade: 0.15 });
       }
       if (fleet !== v?.ships) {
         silence();
