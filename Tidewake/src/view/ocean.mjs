@@ -42,7 +42,7 @@ function lens() {
     berth,
     {
       wide = camera.aspect >= 1, reduced = false, preview = false, inspect = 0, lookout = null,
-      panorama = false, surveyHull = null, gunneryFrame = null,
+      panorama = false, surveyHull = null, gunneryFrame = null, gunZoom = 1,
     },
   ) => {
     const actor = v.ships[surveyHull?.index ?? v.active],
@@ -186,6 +186,13 @@ function lens() {
       const spread = (right - left + 16) / (aspect * 0.8),
         height = (back - front) * sin(tilt) + max(mast, 9) + 5;
       d = max(29, max(spread, height / 0.72) * 1.13 + (back - front) * cos(tilt) * 0.34);
+      if (landscape) {
+        // Reserve the trim gauge beside the near hull when the captain zooms in.
+        const bias = clamp((right - left) / 26) * 0.062 * d;
+        tx -= bias * rightX;
+        tz -= bias * rightZ;
+        d *= Math.max(0.88, gunZoom);
+      }
       if (!landscape && gunneryFrame) {
         // Keep both waterlines inside the clear strip. Shift parallel to the
         // picture plane, preserving bearings and all helm and gun positions.
@@ -541,7 +548,8 @@ function gunDirector(root) {
     cross ??= reticle();
     cross.visible = true;
     cross.material.setColor(tint);
-    cross.setPosition(ship.x + sin(yaw) * d, 0, ship.z - cos(yaw) * d).setScale(1.16);
+    cross.setPosition(ship.x + sin(yaw) * d, 0, ship.z - cos(yaw) * d)
+      .setRotation(0, -yaw, 0).setScale(spread ? max(1.16, d * sin(spread)) : 1.16, 1, 1.16);
   };
 }
 

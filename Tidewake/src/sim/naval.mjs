@@ -487,6 +487,17 @@ function separate(a, b, fixed = false) {
   b.z += (depth * nz) / 2;
 }
 
+function onWatch(v,s) {
+  if (s.alert || !s.role || s.role==='hunter') return true;
+  const d=s.role==='guard'?31:43;
+  if(s.hp < s.maxHp || s.sailHp < 1 || v.t>(s.role==='guard'?51:28) ||
+     v.ships.some(q=>!q.enemy && q.hp>0 && Math.hypot(q.x-s.x,q.z-s.z)<d)) {
+    s.alert=true;
+    return true;
+  }
+  return false;
+}
+
 function transfer(v, index) {
   const ship = v.ships[index];
   if (!Number.isInteger(index) || index === v.active || !ship || ship.enemy || !alive(ship)) return;
@@ -522,6 +533,7 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
         }
       } else if (input.fire === -1 || input.fire === 1) fire(v, ship, input.fire, input.ammo, false);
     } else {
+      if (v.strait && ship.enemy && !onWatch(v,ship)) continue;
       if (ship.boss && !ship.phase2 && ship.hp <= ship.maxHp * 0.5) {
         ship.phase2 = true;
         ship.reload = 4;
@@ -538,7 +550,7 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
     }
   }
   // Sample helm orders together so a transfer never lets one hull move twice.
-  const orders = live.map((ship) => (ship.index === v.active ? input : autopilot(v, ship)));
+  const orders = live.map((ship) => (ship.index === v.active ? input : v.strait && ship.enemy && !onWatch(v,ship) ? {steer:0,sail:-1} : autopilot(v, ship)));
   for (const [i, ship] of live.entries()) navigate(v, ship, orders[i], dt);
   if (v.roam?.contacts) {
     for (const ship of v.roam.contacts) if (!ship.taken) stepTrim(v, ship, null, dt);

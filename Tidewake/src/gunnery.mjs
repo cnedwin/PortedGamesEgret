@@ -2,7 +2,7 @@ import { manualAim } from './sim/naval.mjs';
 
 // Use the same logical stage coordinates as the helm controls. The ray is
 // refreshed as the camera follows a turn, even with the mouse held still.
-export function bindGunnery(game, camera, a, ui) {
+export function bindGunnery(game, camera, a, ui, surface) {
   const origin = new Float32Array(3), direction = new Float32Array(3);
   let drag = null, released = false;
   function cancel() {
@@ -59,5 +59,23 @@ export function bindGunnery(game, camera, a, ui) {
     if (consumed) cancel();
     return consumed;
   }
-  return { cancel, cancelOnEscape, refresh, dispose: off };
+  const gunDeck = () => a.page === 'sea' && !!a.nextTarget();
+  const context = event => {
+    if (!gunDeck()) return;
+    event.preventDefault();
+    cancel();
+  };
+  const down = event => { if (event.button === 2 && gunDeck()) cancel(); };
+  const zoom = event => {
+    if (!gunDeck() || event.ctrlKey || !event.deltaY) return;
+    event.preventDefault();
+    a.gunZoom = Math.max(0.88, Math.min(1.25, (a.gunZoom ?? 1) + Math.sign(event.deltaY) * 0.08));
+  };
+  const controller = new AbortController();
+  const options = {signal:controller.signal,capture:true,passive:false};
+  surface?.addEventListener('pointerdown',down,options);
+  surface?.addEventListener('contextmenu',context,options);
+  surface?.addEventListener('wheel',zoom,options);
+  return { cancel, cancelOnEscape, refresh, dispose() { off(); controller.abort(); } };
+
 }

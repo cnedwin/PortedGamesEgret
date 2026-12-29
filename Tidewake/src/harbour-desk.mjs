@@ -119,6 +119,8 @@ export function harbourDesk(ui, a, screen) {
   const right = X+W-14;
   const tab = Math.max(hit,60);
   const tabY = Y+10;
+  const raid = Math.min(right-X-2*tab-18, Math.max(hit,zh?119:136));
+  button('strait',L('黄昏海峡','Dusk Strait'),right-2*tab-12-raid,tabY,raid,hit,()=>a.sailStrait(),22,small);
   button('locale',zh?'EN':'中文',right-2*tab-6,tabY,tab,hit,()=>{c.lang=zh?'en':'zh';a.save()},25,small);
   button('sound',c.sound?L('有声','Sound'):L('静音','Muted'),right-tab,tabY,tab,hit,a.toggleSound,25,small);
   if (wide) {

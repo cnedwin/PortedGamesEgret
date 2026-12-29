@@ -298,7 +298,7 @@ export function settle(c, o, choice) {
   const { route, dest: p, event } = o;
   const salvaged = o.salvaged ?? 0;
   if (!Number.isSafeInteger(salvaged) || salvaged < 0 ||
-      (salvaged && (!Number.isSafeInteger(o.kills) || salvaged > o.kills || (!o.roam && (route !== 2 || salvaged > 2)))))
+      (salvaged && (!Number.isSafeInteger(o.kills) || salvaged > o.kills || (!o.roam && (route !== 2 || salvaged > (o.strait ? 3 : 2))))))
     return false;
   if (
     !Number.isInteger(p) ||

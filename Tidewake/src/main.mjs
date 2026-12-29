@@ -28,6 +28,7 @@ import { prepareSailingPrograms, prepareWaterProgram } from './view/sea.mjs';
 import { createDuelView, createStudy } from './view/duel.mjs';
 import { createSound } from './audio.mjs';
 import { createInk } from './ink.mjs';
+import { muster } from './sim/strait.mjs';
 import { bindGunnery } from './gunnery.mjs';
 import { paint } from './screens.mjs';
 import { words } from './i18n.mjs';
@@ -340,7 +341,12 @@ async function main() {
       a.route = 1;
       a.depart(false, true);
     },
-    depart(finale = false, roaming = false) {
+    sailStrait(style = 0) {
+      a.route = 2;
+      a.dest = c.port === 3 ? 0 : 3;
+      a.depart(false, false, style);
+    },
+    depart(finale = false, roaming = false, strait = null) {
       if (finale && !finalOpen(c)) return;
       if (a.route === 2) {
         ui.prepareFaces();
@@ -348,7 +354,7 @@ async function main() {
       }
       const o = (a.offer = offer(c, a.dest, a.route));
       a.v = createVoyage(manifests(c, words(c.lang).ships), o.seed, ['trade', 'explore', 'escort'][a.route]);
-      a.v.weather = createWeather(o.seed, a.forecast());
+      a.v.weather = createWeather(o.seed, strait == null ? a.forecast() : 'fair');
       setPassage(a.v, c.port, a.dest);
       if (roaming && !finale) embark(c, a.v, o);
       a.dockOrder = false;
@@ -364,7 +370,10 @@ async function main() {
         a.v.race = race(c, o);
         if (!o.roam) o.race = a.v.race;
       }
-      if (o.raid) patrol(a.v, o.raid, o.world.pirates[o.raid.id][c.lang]);
+      if (strait != null) {
+        o.strait = true;
+        muster(a.v,c.lang,strait);
+      } else if (o.raid) patrol(a.v, o.raid, o.world.pirates[o.raid.id][c.lang]);
       commission(c, a.v.ships);
       applySailing(c, a.v.ships);
       commissionLocal(c, a.v.ships);
@@ -380,6 +389,7 @@ async function main() {
       o.talent = focus(c, c.training.away === a.companion ? 0 : a.companion);
       o.finds = planFinds(c, a.dest, a.route, o.talent.id);
       a.spotted = -1;
+      if(a.v.strait) notice(L('黄昏海峡 · 击退三舰，再循金标入港','Dusk Strait · Defeat three ships, then follow gold'));
       personal('depart', { voyage: a.v, charted: c.found[a.dest], spice: c.cargo[1] > 0 });
     },
     heading() {
@@ -676,7 +686,7 @@ async function main() {
     },
   };
   const ui = createInk(game, a, fail);
-  const gunnery = scope.use(bindGunnery(game, camera, a, ui));
+  const gunnery = scope.use(bindGunnery(game, camera, a, ui, overlay.canvas.parentElement));
   const buttons = () => ui.hits.map(({ id, name, x, y, w, h }) => ({ id, name, x, y, w, h }));
   globalThis.tidewake = {
     get state() {
@@ -707,6 +717,7 @@ async function main() {
         ammo: a.ammo,
         salvaged: a.offer?.salvaged,
         sight: a.sight,
+        gunZoom: a.gunZoom ?? 1,
       };
     },
   };
@@ -803,7 +814,7 @@ async function main() {
       if (d.status === 'won') {
         a.foe.hp = 0;
         a.foe.speed = 0;
-        if (a.foe.raider) a.offer.raid.defeated = true;
+        if (a.foe.raider && a.offer.raid) a.offer.raid.defeated = true;
         if (a.foe.boss) {
           a.offer.flagshipDown = true;
           a.offer.captured = true;
@@ -995,6 +1006,7 @@ async function main() {
         surveyHull: a.surveyHull,
         gunneryFrame: a.gunneryFrame,
         refreshSight: gunnery.refresh,
+        gunZoom: a.gunZoom ?? 1,
         inspect: a.page === 'yard' ? a.inspect : 0,
       });
     }

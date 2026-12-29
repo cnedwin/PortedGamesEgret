@@ -1222,7 +1222,7 @@ export function paint(ui, a, screen) {
           ? L('WASD 移动     Q 格挡     E 攻击     F 闪避', 'WASD move     Q guard     E attack     F evade')
           : target && a.mouseAim
             ? a.sight
-              ? L('1 火炮弹打船体   2 霰弹破帆   R 换弹   Esc 取消', '1 Hull   2 Sails   R Cycle   Esc Cancel')
+              ? L('1 破舰  2 破帆  3 链弹  4 重炮   右键取消', '1–4 Ammo · Right click to cancel')
               : L('左键拖炮线 · 松开发炮   1 火炮弹   2 霰弹   R 换弹', 'Drag to aim · Release to fire   1 Solid   2 Grape   R Cycle')
           : r && !target
             ? L('A D 转向   W S 帆量   N 瞭望   G 互动', 'A D steer   W S sails   N lookout   G interact')
@@ -1390,7 +1390,7 @@ export function paint(ui, a, screen) {
       y + 106,
       inspect ? width / 2 - 26 : width - 44,
       hit,
-      lose ? () => a.depart(!!a.offer?.finale, !!a.v?.roam) : a.pause,
+      lose ? () => a.depart(!!a.offer?.finale, !!a.v?.roam, a.v?.strait?.style) : a.pause,
       1,
       '',
       font,
