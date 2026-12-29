@@ -32,7 +32,7 @@ import { createInk } from './ink.mjs';
 import { deckKeys } from './deck-keys.mjs';
 import { boardingTarget, hookRange, hookState, inContact } from './sim/boarding.mjs';
 import { clearChannel } from './sim/seamanship.mjs';
-import { muster } from './sim/strait.mjs';
+import { muster, reefs } from './sim/strait.mjs';
 import { bindGunnery } from './gunnery.mjs';
 import { paint } from './screens.mjs';
 import { words } from './i18n.mjs';
@@ -225,7 +225,9 @@ async function main() {
     taps.delete('braceMode');
     waitForBrace = braceHeld();
   }
+  const straitPort = () => c.port === 3 ? 0 : 3;
   function go(page) {
+    if (a.page === 'briefing' && page !== 'sea' && page !== 'briefing') ocean.discardPassage();
     gunnery.cancel();
     if (page === 'sea' || page === 'duel') deckInput.cross();
     if (page === 'shore' || page === 'duel') waitForRelease = actions.pressed('interact');
@@ -364,7 +366,7 @@ async function main() {
     },
     sailStrait(style = 0) {
       a.route = 2;
-      a.dest = c.port === 3 ? 0 : 3;
+      a.dest = straitPort();
       a.depart(false, false, style);
     },
     depart(finale = false, roaming = false, strait = null) {
@@ -1031,7 +1033,8 @@ async function main() {
     // Prioritise assets in order of first use. If the player sails at once,
     // the same builders finish inline and the deck can continue at sea.
     const canStageDeck = a.page === 'briefing'
-      ? ocean.prepareDusk() && ocean.prepareStraitFleet()
+      ? ocean.prepareDusk() && ocean.prepareStraitFleet() &&
+        sound.prepareSea() && ocean.preparePassage(straitPort(), reefs)
       : a.page === 'sea' && (a.route === 2 || a.v.roam);
     if (canStageDeck && a.facesStaged && (!c.legacy.captain || a.companionsStaged)) prepareDeck(false);
     const live = a.page === 'sea' || a.page === 'duel' || a.page === 'shore';

@@ -87,6 +87,11 @@ export function createSound(scope) {
   }
   return {
     loadingScore,
+    prepareSea() {
+      if (!enabled || !mixer || sea) return true;
+      sea = createSeaSound(mixer);
+      return false;
+    },
     brief(lang) {
       if (!enabled || !mixer) return;
       for (const key of ['strait-lead', 'strait', lang + '-post', 'battery', 'steel']) need(key);

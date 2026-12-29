@@ -843,5 +843,9 @@ export function createOcean(scene, game, sky) {
       if (e.shipIndex === v.active) break;
     }
   }
-  return { update, onEvents, prepareStraitFleet: boats.prepareStraitFleet, prepareDusk: sea.prepareDusk };
+  function preparePassage(port, chart) {
+    return sea.preparePassage(port) && reefs.prepare(chart);
+  }
+  return { update, onEvents, prepareStraitFleet: boats.prepareStraitFleet, prepareDusk: sea.prepareDusk,
+    preparePassage, discardPassage: sea.discardPassage };
 }
