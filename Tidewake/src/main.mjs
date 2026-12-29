@@ -281,6 +281,7 @@ async function main() {
     survey: null,
     offer: null,
     ammoIndex: 0,
+    calm: false, lowFlash: false, fixedView: false,
     mouseAim: matchMedia('(any-pointer: fine)').matches,
     forecast() {
       return forecast(c, a.dest);
@@ -898,7 +899,7 @@ async function main() {
       ocean.onEvents(v);
       personal('damage', v.ships[v.active]);
       for (const e of v.events) {
-        if (e.type === 'fire') sound.volley(e.enemy, e.ammo);
+        sound.event(v, e);
         if (e.type === 'sink' && e.enemy) {
           a.offer.kills++;
           notice(L('敌舰沉没 · 驶近至 11 米内打捞，限时 10 分钟', 'Ship sunk · Salvage within 11 m · 10 min'));
@@ -958,6 +959,7 @@ async function main() {
     }
     actions.endFrame();
     const live = a.page === 'sea' || a.page === 'duel' || a.page === 'shore';
+    sound.update(a.v, a.page === 'sea', c.lang);
     const geometry = game.screen,
       size = geometry.width + '/' + geometry.height;
     if (a.notice && clock >= a.noticeUntil) {
@@ -1003,6 +1005,9 @@ async function main() {
         ammo: a.ammo,
         survey: a.v?.roam ? (a.heading() === a.v.goal ? null : a.heading()) : a.survey,
         reduced,
+        lowFlash: a.lowFlash,
+        shake: !a.calm,
+        fixedView: a.fixedView,
         wide: camera.aspect >= 1.12,
         preview: a.page === 'home',
         lookout: a.page === 'lookout' ? a.look : null,

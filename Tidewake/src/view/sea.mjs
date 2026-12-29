@@ -177,6 +177,9 @@ export function createSea(scene, sky = seaSky()) {
   const stormColor = linearColor3D(0x657882);
   const materials = coastMaterials(true);
   let quay, coasts, roaming;
+  let sunset, atDusk = false;
+  const evening = [0x32697a, 0x14223e, 6.5, 0xe09979, 0xffbd7d, 0.92];
+  const peach = linearColor3D(evening[3]);
   let lastPort = -1,
     atRest = true;
   function update(t, v, harbor, port = 0, aspect = 1, panorama = false) {
@@ -193,12 +196,19 @@ export function createSea(scene, sky = seaSky()) {
       disposeSubtree3D(coasts, { keep: [materials.shore, materials.leaf] });
       coasts = null;
     }
-    if (lastPort !== port) {
+    const dusk = !harbor && !!v?.strait;
+    const palette = dusk ? evening : waters[port];
+    if (lastPort !== port || dusk !== atDusk) {
+      if (dusk !== atDusk) {
+        atDusk = dusk;
+        scene.background = scene.environment = dusk ? (sunset ??= seaSky(128, true)) : sky;
+        setColor3D(hemi.color, dusk ? 0xb0b5ef : 0xb7d7fc);
+      }
       lastPort = port;
       if (quay) disposeSubtree3D(quay, { keep: [materials.quay, materials.leaf] });
       quay = buildQuay(port, materials.quay, materials.leaf);
       scene.addChild(quay);
-      const [shallow, deep, fade, mist, light, exposure] = waters[port];
+      const [shallow, deep, fade, mist, light, exposure] = palette;
       scene.fog = { kind: 'linear', color: linearColor3D(mist), near: 31, far: port === 2 ? 191 : 236 };
       scene.backgroundIntensity = exposure;
       setColor3D(key.color, light);
@@ -219,16 +229,16 @@ export function createSea(scene, sky = seaSky()) {
     const weather = atRest ? null : v.weather;
     const amount = weather?.cloud ?? 0,
       flash = weather?.flash ?? 0;
-    const energy = waters[port][5] * (1 - amount * 0.76);
+    const energy = palette[5] * (1 - amount * 0.76);
     key.intensity = 1.36 * energy + 0.42 * flash;
-    rim.intensity = 0.21 * energy * (1 - amount);
+    rim.intensity = (dusk ? 0.74 : 0.21) * energy * (1 - amount);
     scene.backgroundIntensity = energy + 0.42 * flash;
     scene.environmentIntensity = 0.38 * (1 - 0.66 * amount);
     hemi.intensity = 0.64 * (1 - 0.43 * amount) + flash;
     scene.fog.near = atRest ? 26 : Math.max(8, 23 - 15 * amount);
     scene.fog.far = (atRest ? 182 : roam ? 185 : port === 2 ? 196 : 241) * (1 - 0.52 * amount);
     for (let i = 0; i < 3; i++)
-      scene.fog.color[i] = fogColors[port][i] * (1 - amount) + stormColor[i] * amount + 0.19 * flash;
+      scene.fog.color[i] = (dusk ? peach : fogColors[port])[i] * (1 - amount) + stormColor[i] * amount + 0.19 * flash;
     squall(atRest ? null : v);
     clouds(atRest ? null : v, t);
     // Allow the largest town (90 m radius) and the combat camera's
@@ -263,7 +273,7 @@ export function createSea(scene, sky = seaSky()) {
       coasts?.setRotation(0, 0, 0);
       const sx = Math.round((actor?.x ?? 0) * 2) / 2,
         sz = Math.round((actor?.z ?? 0) * 2) / 2;
-      key.setPosition(sx + 30, 28, sz - 9).lookAt(sx, 0, sz);
+      key.setPosition(sx + 30, dusk ? 17 : 28, sz - (dusk ? 19 : 9)).lookAt(sx, 0, sz);
       quay.setPosition(v?.goal?.x ?? 0, 0, (v?.goal?.z ?? -180) - 14).setRotation(0, 0, 0);
     }
 
@@ -272,7 +282,7 @@ export function createSea(scene, sky = seaSky()) {
     const direction = v?.wind ?? 0.55;
     waves[4] = Math.sin(direction);
     waves[5] = -Math.cos(direction);
-    tide(weather?.rain ?? 0, waters[port][5], atRest);
+    tide(weather?.rain ?? 0, palette[5], atRest);
     animate(t, v, atRest, port);
   }
   function reflect(renderer, camera) {

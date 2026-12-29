@@ -11,7 +11,7 @@ import {
   linearColor3D,
 } from '@egret/engine/world3d';
 import { clothDamage } from './cloth-damage.mjs';
-import { createRigStress, leanRig } from './rig-stress.mjs';
+import { batteryStress, createRigStress, flagHead, leanRig } from './rig-stress.mjs';
 
 const plans = {
   sloop: [7.6, 2.35, 0.86, 7.2, 0.33, 3, [0, 0.39, 0.74, 0.91, 0.98, 1, 0.98, 0.94, 0.84, 0.72, 0.54]],
@@ -416,6 +416,18 @@ function hull(b, p) {
   else sternFrames(b, p);
 }
 
+// Turn a raised muzzle ring inwards to a dark recessed bore. Both the
+// rim and its inner face use the port's tangent, including on a curved bow.
+function muzzleBore(b, q, d, r, h) {
+  const radii = [1, 0.88, 0.63, 0.54], depths = [0, 0.12, 0.05, -0.57], shades = [1.1, 1.45, 0.51, 0.11];
+  b.sheet(9, 3, (u, v, i, j) => {
+    const radius = r * radii[j];
+    const depth = d + r * depths[j];
+    const point = q(depth, h + radius * sin(tau * u), radius * cos(tau * u));
+    return [...point, shades[j], j < 2 ? 0x928674 : steel];
+  }, steel);
+}
+
 // A port is recessed into the local hull tangent. Its tilted shutter
 // casts a short shadow over an iron barrel with a hollow flared muzzle.
 function gunport(b, p, u, h, s, k) {
@@ -426,24 +438,17 @@ function gunport(b, p, u, h, s, k) {
   const frame = (r, d, c) => b.panel(q(d, -r, -r), q(d, r, -r), q(d, r, r), q(d, -r, r), c);
   frame(0.171, 0.004, timber);
   frame(0.144, 0.011, 0x292323);
+  const shutter = b.positions.length;
   const rise = 0.213 + 0.032 * sin(u * 71 + s);
   b.panel(q(0.013, 0.15, -0.168), q(0.013, 0.15, 0.168), q(0.16, rise, 0.165), q(0.16, rise, -0.165), p.stripe);
   b.line(q(0.161, rise, -0.168), q(0.161, rise, 0.168), 0.014, timber);
   for (const j of sides) b.line(q(0.02, -0.15, 0.156 * j), q(0.02, 0.16, 0.156 * j), 0.015, 0x917353);
   const barrel = b.positions.length;
-  b.beam(q(0.008), q(0.243, 0.012), 0.101 * k, steel, 0.069 * k, 9);
+  b.beam(q(0.008), q(0.205, 0.012), 0.101 * k, steel, 0.069 * k, 9, true);
+  const muzzle = b.positions.length;
   b.beam(q(0.19, 0.009), q(0.252, 0.012), 0.076 * k, 0x787061, 0.086 * k, 9);
-  b.sheet(
-    9,
-    1,
-    (u, v) => {
-      const r = 0.086 - 0.031 * v;
-      return [...q(0.252 + 0.002 * v, 0.012 + r * sin(tau * u), r * cos(tau * u)), 1.3 - 0.49 * v];
-    },
-    steel,
-  );
-  b.beam(q(0.247, 0.012), q(0.257, 0.012), 0.055 * k, black, 0.055 * k, 8, true);
-  p.ports.push({ start, barrel, end: b.positions.length, x, y, side: s });
+  muzzleBore(b, q, 0.252, 0.086, 0.012);
+  p.ports.push({ start, shutter, barrel, muzzle, end: b.positions.length, x, y, z, side: s });
 }
 
 function gallery(b, p) {
@@ -1016,7 +1021,8 @@ function runningGear(node, p, spars, masts, canvas, clothRest) {
         swing(pos.data, rest, mast.start, mast.end, c, s, mast.z);
         swing(normal.data, directions, mast.start, mast.end, c, s);
         swing(canvas.data, cloth, mast.from, mast.to, c, s);
-        leanRig(pos.data, normal.data, mast.start, mast.end, p.H, lean);
+        leanRig(pos.data, normal.data, mast.start, mast.end, p.H, lean, pos.data, mast.hinge);
+        leanRig(null, canvas.data, mast.clothStart, mast.to, p.H, lean, clothRest, mast.hinge);
         // A brace pays out from the turning yard to a fixed deck fitting.
         for (const i of mast.anchors) {
           pos.data[i] = rest[i];
@@ -1027,7 +1033,6 @@ function runningGear(node, p, spars, masts, canvas, clothRest) {
           normal.data[i + 2] = directions[i + 2];
         }
       }
-      leanRig(null, canvas.data, 0, cloth.length, p.H, lean, clothRest);
       canvas.touch();
     }
     if (rudderAngle !== lastRudder) {
@@ -1055,8 +1060,10 @@ function sailmaker(p) {
   const spars = loft(true),
     masts = [];
   let canvasNormals, clothRest;
-  function mast(z) {
+  function mast(z, hinge) {
     const joint = { z, start: spars.positions.length, from: b.positions.length, anchors: [], c: 1, s: 0 };
+    joint.hinge = hinge;
+    joint.clothStart = masts.length ? joint.from : 0;
     masts.push(joint);
     return {
       beam: spars.beam,
@@ -1158,8 +1165,10 @@ function sailmaker(p) {
         pos[k + 1] = rest[k + 1] + reef[k + 1] * furl + damage[i] * (1 - hp) * 0.38;
         pos[k + 2] = rest[k + 2] + reef[k + 2] * furl + bend[2 * i + 1] * blow;
       }
-      for (const m of masts) swing(pos, pos, m.from, m.to, m.c, m.s, m.z);
-      leanRig(pos, null, 0, pos.length, p.H, lean);
+      for (const m of masts) {
+        swing(pos, pos, m.from, m.to, m.c, m.s, m.z);
+        leanRig(pos, null, m.clothStart, m.to, p.H, lean, pos, m.hinge);
+      }
       attr.touch();
       mesh.geometry.invalidateBounds();
     };
@@ -1207,7 +1216,15 @@ function rig(b, p, cloth) {
       head = [0, h, z],
       mast = [0, h * 0.938, z];
     const top = h * 0.647;
-    b.beam(foot, head, 0.109, spar, 0.034, 9, true);
+    if (k === 1) {
+      // Separate the two tapered sections above the lookout without a new mesh.
+      p.joint = 0.752 * M;
+      p.mainZ = z;
+      const knuckle = [0, p.joint, z];
+      const radius = mix(0.109, 0.034, (p.joint - foot[1]) / (h - foot[1]));
+      b.beam(foot, knuckle, 0.109, spar, radius, 9, true);
+      b.beam(knuckle, head, radius, spar, 0.034, 9, true);
+    } else b.beam(foot, head, 0.109, spar, 0.034, 9, true);
     b.beam(foot, plus(foot, 0, 0.32, 0), 0.156, timber, 0.138, 8);
     for (let j = 0; j < 4; j++) {
       const y = 0.418 + 0.039 * j;
@@ -1247,7 +1264,11 @@ function rig(b, p, cloth) {
         }
       b.line(a, mast, 0.014);
       const stay = Math.min(0.98, f + 0.193);
-      b.line(mast, rim(stay, s, 0.225 + (stay > p.afterdeck ? p.quarter : 0)), 0.012);
+      const anchor = rim(stay, s, 0.225 + (stay > p.afterdeck ? p.quarter : 0));
+      if (k === 1) {
+        p.stays.push({ start: b.positions.length, foot: anchor, side: s });
+        for (let i = 0; i < 4; i++) b.line(lerp(mast, anchor, i / 4), lerp(mast, anchor, (i + 1) / 4), 0.02);
+      } else b.line(mast, anchor, 0.012);
     }
     if (slot === 0 && !eastern && ![2, 3, 11].includes(p.livery)) {
       const peak = plus(mast, 0, -0.21, -0.088);
@@ -1267,7 +1288,7 @@ function rig(b, p, cloth) {
         }
       } else cloth.cut(lerp(peak, jibEnd, 0.055), plus(peak, 0, -0.28, 0.036), tack, clew, 0.45, false, 'jib');
     }
-    const moving = cloth.mast(z);
+    const moving = cloth.mast(z, k === 1 ? p.joint : 0);
     if (p.livery >= 0 && localCut(moving, p, cloth, slot, k, z, h)) continue;
     if (sloop || (!eastern && slot === 2)) {
       const dx = sloop ? -2.19 : -1.13,
@@ -1398,9 +1419,7 @@ function pennant(node, head, p) {
   let lastLean = 0;
   return (t, wind, force, lean) => {
     if (lean !== lastLean) {
-      const height = head[1] - p.H;
-      if (lean) m.setPosition(-height * sin(lean), p.H + height * cos(lean), head[2]);
-      else m.setPosition(...head);
+      flagHead(m, head, p.H, lean, p.joint);
       lastLean = lean;
     }
     m.setRotation(0, pi - wind, 0);
@@ -1440,13 +1459,14 @@ export function createShip(kind = 'brig', enemy = false, livery = -1) {
     cloth = sailmaker(p);
   node.name = 'Tidewake | ' + kind + (enemy ? ' raider' : '');
   p.ports = [];
+  p.stays = [];
   hull(b, p);
   deckWork(b, p);
   if (p.livery >= 0) localFittings(b, p);
   const rigStart = b.positions.length;
   const head = rig(b, p, cloth);
   const body = addMesh(node, yardGeometry(b), yardMaterial(), 'Hull, spars and standing rigging');
-  const stress = createRigStress(body.geometry, p.H, rigStart, p.ports);
+  const stress = createRigStress(body.geometry, p, rigStart);
   const sail = cloth.finish(node),
     flag = pennant(node, head, p);
   const gear = cloth.gear(node),
@@ -1463,7 +1483,7 @@ export function createShip(kind = 'brig', enemy = false, livery = -1) {
     sail(t, clamp(opening), clamp(sailHp), force, windAngle, mods, sailId, trim, lean);
     flag(t, windAngle, force, lean);
     if (row) row(t, force);
-    refit(mods, lean);
+    refit(mods, lean, systems);
   }
   update(0);
   return { node, update };
@@ -1952,6 +1972,7 @@ function oars(node, p) {
 
 function outfitting(node, p) {
   const built = new Map();
+  let deckGuns;
   function fit(mod) {
     const b = loft(true),
       { skin, rim, B, L, M, deck, quarter } = p;
@@ -1964,13 +1985,23 @@ function outfitting(node, p) {
           b.beam(at(0, 0), at(0, 1), 0.018, steel);
         }
     } else if (mod === 'heavy') {
+      const ports = [];
       for (const s of sides)
         for (let i = 0; i < 3; i++) {
           const a = rim(0.293 + i * 0.153, s, 0.26);
-          b.block(plus(a, -0.127 * s, -0.122, 0), 0.521, 0.314, 0.334, timber);
-          b.beam(plus(a, -0.47 * s, 0, 0), plus(a, 0.495 * s, 0.04, 0), 0.183, steel, 0.115, 9, true);
-          b.beam(plus(a, 0.392 * s, 0.04, 0), plus(a, 0.489 * s, 0.04, 0), 0.135, gold, 0.135, 9);
+          const start = b.positions.length;
+          const q = (d, h, w) => plus(a, s * d, h, w);
+          b.block(q(-0.127, -0.122, 0), 0.521, 0.314, 0.334, timber);
+          const barrel = b.positions.length;
+          b.beam(q(-0.47, 0, 0), q(0.412, 0.04, 0), 0.183, steel, 0.115, 9, true);
+          const muzzle = b.positions.length;
+          b.beam(q(0.392, 0.04, 0), q(0.489, 0.04, 0), 0.135, gold, 0.135, 9);
+          muzzleBore(b, q, 0.489, 0.135, 0.04);
+          ports.push({ start, barrel, muzzle, end: b.positions.length, x: a[0], y: a[1], z: a[2], side: s });
         }
+      const mesh = addMesh(node, yardGeometry(b), yardMaterial(), 'Refit | heavy');
+      deckGuns = batteryStress(mesh.geometry, ports);
+      return mesh;
     } else if (mod === 'lookout') {
       const z = L * ((p.sloop ? 0.415 : p.junk ? 0.373 : p.turtle ? 0.666 : p.big || p.merchant ? 0.53 : 0.625) - 0.5);
       const y = M * 0.675;
@@ -2001,8 +2032,9 @@ function outfitting(node, p) {
     } else return;
     return addMesh(node, yardGeometry(b), yardMaterial(), 'Refit | ' + mod);
   }
-  return (mods, lean) => {
+  return (mods, lean, systems) => {
     for (const mod of mods) if (mod !== 'canvas' && !built.has(mod)) built.set(mod, fit(mod));
+    deckGuns?.(systems);
     for (const [key, m] of built) if (m) m.visible = mods.includes(key);
     const lookout = built.get('lookout');
     if (lookout?.visible) {

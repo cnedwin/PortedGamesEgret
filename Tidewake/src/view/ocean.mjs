@@ -1,8 +1,9 @@
+import { createSalvoFx } from './salvo-fx.mjs';
 import { createStraitReefs } from './strait-reefs.mjs';
 import { createOpenSea } from './open-sea.mjs';
 import { berths, berthShift } from './berths.mjs';
 import { createEncounter } from './encounter.mjs';
-import { Mesh3D, Object3D, createUnlitMaterial3D, disposeSubtree3D } from '@egret/engine/world3d';
+import { createPointLight3D, Mesh3D, Object3D, createUnlitMaterial3D, disposeSubtree3D } from '@egret/engine/world3d';
 import { createShip, loft } from './ship.mjs';
 import { loadCityWalls } from './sea-pigments.mjs';
 import { createHullDamage } from './hull-damage.mjs';
@@ -43,14 +44,14 @@ function lens() {
     berth,
     {
       wide = camera.aspect >= 1, reduced = false, preview = false, inspect = 0, lookout = null,
-      panorama = false, surveyHull = null, gunneryFrame = null, gunZoom = 1,
+      panorama = false, surveyHull = null, gunneryFrame = null, gunZoom = 1, shake = true, fixedView = false,
     },
   ) => {
     const actor = v.ships[surveyHull?.index ?? v.active],
       [length, mast] = dims[actor.kind];
     const aspect = camera.aspect,
       landscape = wide && aspect >= 1;
-    const drift = reduced ? 0 : sin(t * 0.159);
+    const drift = reduced || fixedView ? 0 : sin(t * 0.159);
     let a,
       tilt,
       d,
@@ -59,7 +60,7 @@ function lens() {
       tz = actor.z;
     let opponent = null,
       nearest = 55;
-    if (!harbor)
+    if (!harbor && !fixedView)
       for (const s of v.ships) {
         if (!s.enemy || s.hp <= 0) continue;
         const gap = distance(s, actor);
@@ -70,7 +71,7 @@ function lens() {
       }
     // Hold the last engagement in frame until the spars go under and
     // the cargo surfaces. A sinking vessel is never a gunnery target.
-    if (!harbor && !opponent) {
+    if (!harbor && !fixedView && !opponent) {
       for (const s of v.ships) {
         if (s === actor || s.hp > 0 || !Number.isFinite(s.sunkAt) ||
             v.t < s.sunkAt || v.t >= s.sunkAt + SINK_SECONDS + 1.2) continue;
@@ -153,6 +154,13 @@ function lens() {
             ? max(landscape ? 4.64 : 6.43, mast * 0.48)
             : mast * (landscape ? 0.407 : 0.456)) -
         down * cos(tilt);
+    } else if (fixedView && v.ships.some(s => s.enemy && s.hp > 0 && distance(s, actor) < 74)) {
+      // North-up tactical view. Never follow a new target across a broadside.
+      camera.fov = 48;
+      a = 0;
+      tilt = 1.16;
+      ty = 2.5;
+      d = max(62, 59 / aspect) * gunZoom;
     } else if (opponent) {
       // In portrait, sight obliquely along the line between the two ships.
       // This uses the long dimension for the engagement and leaves the guns visible.
@@ -248,7 +256,13 @@ function lens() {
     mode = harbor;
     camera.near = 0.18;
     camera.far = 455;
-    camera.setPosition(x + sin(azimuth) * range * cos(pitch), y + range * sin(pitch), z + cos(azimuth) * range * cos(pitch));
+    // A short kick to the eye, never integrated into the helm or the tracking spring.
+    const recoil = actor.broadside;
+    const age = recoil ? v.t - recoil.t : Infinity;
+    const bump = shake && !fixedView && !harbor && !reduced && age >= 0 && age < 0.32 ?
+      recoil.weight * recoil.side * 0.25 * Math.exp(-12 * age) * sin(40 * age) : 0;
+    camera.setPosition(x + sin(azimuth) * range * cos(pitch) - bump * cos(azimuth),
+      y + range * sin(pitch) + Math.abs(bump), z + cos(azimuth) * range * cos(pitch) + bump * sin(azimuth));
     camera.lookAt(x, y, z);
     camera.updateViewMatrices();
     return surveyHull ? null : opponent;
@@ -714,6 +728,8 @@ export function createOcean(scene, game, sky) {
   root.name = 'Tidewake | ships and signals';
   const sea = createSea(scene, sky),
     reefs = createStraitReefs(root,sea),
+    salvo = createSalvoFx(root,sea),
+    flare = root.addChild(createPointLight3D({ color: 0xffa248, range: 11, intensity: 0 })),
     openSea = createOpenSea(root, sea),
     boats = flotilla(root, sea),
     wreckage = createWreckage(root, sea),
@@ -726,7 +742,7 @@ export function createOcean(scene, game, sky) {
     starboard = bearings(root, 1),
     direct = gunDirector(root),
     lead = flagship(root);
-  let lastVoyage, lastTime, loss;
+  let lastVoyage, lastTime, loss, burstFleet, burstTime, burstPower;
   function update(t, dt, v, harbor, portIndex, camera, renderer, options = {}) {
     const { ammo = 'solid', survey = null, reduced = false } = options;
     // The last friendly sinking ends simulation immediately. Finish that
@@ -768,11 +784,25 @@ export function createOcean(scene, game, sky) {
     port(v, ammo, sight ? sight.side === -1 : combat, sight);
     starboard(v, ammo, sight ? sight.side === 1 : combat, sight);
     direct(v.ships[v.active], sight);
-    guns.update(v, dt, quiet, reduced);
+    guns.update(v, dt, quiet, reduced || options.lowFlash);
+    salvo.update(v, dt, quiet, reduced || options.lowFlash);
+    flare.intensity = !quiet && !reduced && !options.lowFlash && burstFleet === v.ships ?
+      burstPower * clamp(1 - (v.t - burstTime) / 0.18) ** 2 : 0;
     wreckage(quiet ? null : v, camera, reduced);
     encounter(quiet ? null : v, camera, tick, survey);
     if (renderer) sea.reflect(renderer, camera);
   }
   if (game) void loadCityWalls(game, sea.materials.quay);
-  return { update, onEvents: guns.onEvents };
+  function onEvents(v) {
+    guns.onEvents(v);
+    salvo.onEvents(v);
+    for (const e of v.events) if (e.type === 'fire') {
+      burstFleet = v.ships;
+      burstTime = v.t;
+      burstPower = e.ammo === 'heavy' ? 60 : 33;
+      flare.setPosition(e.x, 2.2, e.z);
+      if (e.shipIndex === v.active) break;
+    }
+  }
+  return { update, onEvents };
 }

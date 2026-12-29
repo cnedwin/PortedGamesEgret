@@ -27,7 +27,7 @@ export function noiseField() {
   };
 }
 
-function skyProbe(size) {
+function skyProbe(size, dusk = false) {
   const noise = noiseField();
   // Cube directions in +X -X +Y -Y +Z -Z order. Deriving the cloud plane
   // from the ray rather than the face UV keeps it continuous across the seams.
@@ -81,7 +81,13 @@ function skyProbe(size) {
           g = lerp(g, 230 + 9 * warmth - 75 * body + 28 * edge, cloud);
           b = lerp(b, 226 - 26 * warmth - 60 * body + 7 * edge, cloud);
         }
-        const disk = clamp((0.00084 - d) / 0.00071);
+        if (dusk) {
+          const belt = rim * rim;
+          r = 0.67 * r + 19 + 86 * belt;
+          g = 0.48 * g + 21 * belt + 29 * warmth;
+          b = 0.57 * b + 23 * high + 12;
+        }
+        const disk = clamp(((dusk ? 0.0025 : 0.00084) - d) / 0.00071);
         const sun = disk * disk * (3 - 2 * disk) + 0.13 / (1 + 750 * d);
         data[i++] = Math.min(255, lerp(r + 84 * warmth + 140 * halo + 236 * sun, 29, deep));
         data[i++] = Math.min(255, lerp(g + 27 * warmth + 76 * halo + 224 * sun, 64, deep));
@@ -95,8 +101,8 @@ function skyProbe(size) {
   return { step, finish: () => new CubeTexture3D(faces, { mipmaps: true }) };
 }
 
-export function seaSky(size = 416) {
-  const sky = skyProbe(size);
+export function seaSky(size = 416, dusk = false) {
+  const sky = skyProbe(size, dusk);
   while (sky.step()) { /* Small secondary skies build synchronously. */ }
   return sky.finish();
 }
