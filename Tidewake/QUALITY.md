@@ -1,5 +1,14 @@
 # 航海世家 · Quality
 
+## 炮击与帆损 · Battle damage (2026-12-29)
+
+- Windows、Edge 159、RTX 5090 Laptop。229 项单测、37 项实机浏览器检查、引擎 GPU 启动验证通过。静态检查 0 错误，1 条仓库浏览器测试辅助文件未扫描的提示。原港口基线未改。
+- 新档泉州至马六甲护航，不操舵、不还击。连续五发命中后船体从 92 依次变为 74、56、38、26、8，帆况从 100% 降至 88%、76%、64%、56%、44%。正常战斗与暂停近景均实拍。另一次连续航行对照中，第 16 秒同为 26 耐久、73% 帆量，旧版 3.12 m/s，新版 2.15 m/s。实战有风与惯性，仅代表这条航线。
+- 泉州至长崎护航，右舷两发链弹使敌帆从 100% 经 48% 降至 0%。保持相同风向、满帆直航 20 秒的独立规则测试，单桅快艇稳定速度约为完整时的 58.4%、20%，龟船桨力下限 48%。实心弹和重弹按实际船体伤害附带割帆，黑帆号受保护的船体不生成无效破口。
+- 1360×800、393×852、873×325 三个桌面浏览器窗口以触控输入核对两舷、敌我切换、暂停和续航。未把窗口模拟计作真机。七种基础船、十二种改装分别检查帆面撕裂、修复和转帆。近处每艘受损船复用一个伤痕网格，至多 12 处。重损增加一个 32 三角形的烟火网格，24 Hz 更新。
+
+On Windows with Edge 159 and an RTX 5090 Laptop, 229 unit tests, 37 browser checks and GPU startup verification passed. Static checks reported one unscanned external test helper and no errors. Harbour baseline unchanged. In an unsteered Malacca escort, five hits took hull from 92 to 8 and rig from 100% to 44%. A separate uninterrupted run at 16 s gave 3.12 m/s before and 2.15 m/s after at 26 hull and 73% sail set. These speeds include wind and inertia. Two chain hits on the Nagasaki escort cut enemy rig to 48% then 0%. Fixed-wind tests give 58.4% then 20% drive after settling, with a 48% oar floor for turtle ships. Desktop touch emulation at three sizes verified switching sides, nearby ships, pause and resume. Canvas tests cover seven hulls and twelve refits. Each damaged ship in range uses one mesh for up to twelve scars and one additional 32-triangle plume at 24 Hz for severe damage.
+
 ## 旋帆与海图 · Sail trim and charts (2026-12-29)
 
 - Windows / Edge 159 / RTX 5090 Laptop。216 项单测、33 项浏览器操作和 GPU 启动检查通过。7 种船 × 5 种天气，自动旋帆与改造前的 42,000 帧航行结果一致。7 种基础船和 12 种改装进港时保持原姿态。

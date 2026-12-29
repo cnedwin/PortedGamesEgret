@@ -1,3 +1,4 @@
+import { recordImpact, tornCloth, sailPower, mendHull } from './damage.mjs';
 import { keepClear } from './roaming.mjs';
 import { stepWeather } from './weather.mjs';
 import { preferredAngle, stepTrim, trimFactor } from './trim.mjs';
@@ -67,6 +68,8 @@ export function makeShip({ kind, name, mods = [], crew = [] }, index, flank = 0)
     hp: maxHp,
     maxHp,
     sailHp: 1,
+    impacts: [],
+    impactSerial: 0,
     left: enemy ? 4 : 0,
     right: enemy ? 4 : 0,
     topSpeed: speed * (has('canvas') ? 1.12 : 1),
@@ -258,9 +261,10 @@ function advanceShots(v, dt) {
       }
       const protectedHp = victim.boss && !victim.breached ? Math.floor(victim.maxHp * 0.45) : 0;
       const damage = Math.min(Math.max(0, victim.hp - protectedHp), Math.round(source.volley * round.damage));
-      const sailDamage = Math.min(victim.sailHp, round.rig * (1 - (victim.rigGuard || 0)));
+      const sailDamage = tornCloth(victim, shot.ammo, damage, round.rig);
       victim.sailHp -= sailDamage;
       victim.hp -= damage;
+      if (damage > 0) recordImpact(victim, shot, damage, v.t, sailDamage);
       event(v, 'hit', victim, {
         x: shot.x,
         z: shot.z,
@@ -340,7 +344,7 @@ function navigate(v, ship, orders, dt) {
   const wind = Math.cos(v.wind - ship.yaw);
   // Best pace on a broad reach. The last 35 degrees into the wind luff the sails.
   ship.windFactor = clamp((wind + 0.82) * 1.23, 0, 1) * (1 - 0.13 * (wind - 0.35) ** 2);
-  const pull = (0.2 + 0.8 * ship.sailHp) * ship.windFactor * trimFactor(v, ship);
+  const pull = sailPower(ship.sailHp) * ship.windFactor * trimFactor(v, ship);
   const drive = ship.kind === 'turtle' ? Math.max(0.48, pull) : pull;
   const surge = !ship.enemy && (v.race?.burstUntil > v.t || v.roam?.boostUntil > v.t) ? 1.36 : 1;
   const target =
@@ -359,7 +363,7 @@ function navigate(v, ship, orders, dt) {
   }
   ship.left = Math.max(0, ship.left - dt);
   ship.right = Math.max(0, ship.right - dt);
-  ship.hp = Math.min(ship.maxHp, ship.hp + ship.repair * dt);
+  if (ship.repair > 0 && ship.hp < ship.maxHp) mendHull(ship, ship.repair * dt);
 }
 
 // Keep adjacent hulls apart, including two ships meeting bow-on. Push equally

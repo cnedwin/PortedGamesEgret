@@ -34,6 +34,7 @@ import {
   power,
   hulls,
 } from './sim/career.mjs';
+import { sailPower } from './sim/damage.mjs';
 import { aim, hullStats } from './sim/naval.mjs';
 import { words } from './i18n.mjs';
 export function paint(ui, a, screen) {
@@ -956,7 +957,7 @@ export function paint(ui, a, screen) {
                   : L('敌舰 ', 'Foe ')) +
               distance(target) +
               'm   ' +
-              L('帆 ', 'Sail ') +
+              L('帆况 ', 'Rig ') +
               Math.round(target.sailHp * 100) +
               '%  ·  ' +
               L('船体 ', 'Hull ') +
@@ -1258,7 +1259,52 @@ export function paint(ui, a, screen) {
       keyFont,
     );
   }
+  function inspectHull() {
+    const { ships, active } = a.v;
+    const { index, side } = a.surveyHull, vessel = ships[index], own = ships[active];
+    const next = [...ships.slice(index + 1), ...ships.slice(0, index)].find((s) =>
+      s.hp > 0 && Math.hypot(s.x - own.x, s.z - own.z) < 65);
+    const hit = Math.max(46, Math.ceil(44 / (screen.scale || 1)));
+    const font = Math.max(15, Math.ceil(12 / (screen.scale || 1)));
+    const width = Math.min(W - 20, Math.max(464, 28 * font)), x = X + (W - width) / 2;
+    const fore = side > 0 ? L('右舷', 'Starboard') : L('左舷', 'Port');
+    const name = vessel.enemy ? (vessel.boss ? L('黑帆号', 'Black Sail') : L('敌舰', 'Foe') + ' ' + index)
+      : shipName(c.line[index]);
+    const count = L('累计中弹 ', 'Total hits ') + vessel.impactSerial;
+    const title = name + '  ·  ' + fore + '  ·  ' + count;
+    const hull = L('船体 ', 'Hull ') + Math.ceil(vessel.hp) + '/' + vessel.maxHp;
+    const rig = L('帆况 ', 'Rig ') + Math.round(100 * vessel.sailHp) + '%';
+    const power = L('帆力 ', 'Sail power ') + Math.round(100 * sailPower(vessel.sailHp)) + '%';
+
+    const buttons = [
+      ['swapSide', L('换舷', 'Flip'), () => a.inspectHull(index, -side)],
+      ...(next ? [['nextHull', L('下一艘', 'Next'), () => a.inspectHull(next.index)]] : []),
+      ['backHull', L('返回', 'Back'), to('pause')],
+      ['resume', L('继续', 'Resume'), a.pause],
+    ];
+    // On extra-wide phones, keep both rails entirely clear of the mast and waterline.
+    a.surveyHull.rails = W >= 2 * H && H > (hit + 7) * buttons.length + 12;
+    if (a.surveyHull.rails) {
+      const rail = Math.min(W * 0.21, font * 13), h = font * 10;
+      const y = Y + (H - h) / 2;
+      card(X + 12, y, rail, h);
+      [name, fore, count, hull, rig, power].forEach((line, i) =>
+        center(line, X + 17, y + 6 + i * (h - 12) / 6, rail - 10, (h - 12) / 6, font, i < 2 ? gold : ivory, true));
+      const row = hit + 7;
+      buttons.forEach(([id, caption, run], i) =>
+        K(id, caption, X + W - 12 - rail, Y + (H - buttons.length * row) / 2 + i * row,
+          rail, hit, run, id === 'resume' ? 1 : 0, '', font));
+      return;
+    }
+    card(x, Y + 8, width, 3 * font + 15);
+    center(title, x + 6, Y + 13, width - 12, font + 6, font, gold, true);
+    center(hull + '    ' + rig + '    ' + power, x + 6, Y + 22 + font, width - 12, font + 4, font, ivory, true);
+    const span = (width + 6) / buttons.length;
+    buttons.forEach(([id, caption, run], i) =>
+      K(id, caption, x + i * span, Y + H - hit - 10, span - 6, hit, run, id === 'resume' ? 1 : 0, '', font));
+  }
   function modal() {
+    if (a.surveyHull) return inspectHull();
     const hit = Math.max(46, Math.ceil(44 / (screen.scale || 1))),
       font = Math.max(16, Math.ceil(12 / (screen.scale || 1))),
       width = Math.min(W - 22, Math.max(390, font * 25)),
@@ -1299,18 +1345,22 @@ export function paint(ui, a, screen) {
       34,
       font,
     );
+    const inspect = !lose && !confirm && !a.duel;
     K(
       'resume',
       lose ? L('重新启航', 'Retry') : L('继续', 'Resume'),
       x + 22,
       y + 106,
-      width - 44,
+      inspect ? width / 2 - 26 : width - 44,
       hit,
       lose ? () => a.depart(!!a.offer?.finale, !!a.v?.roam) : a.pause,
       1,
       '',
       font,
     );
+    if (inspect)
+      K('hull', L('查看战损', 'Inspect damage'), x + width / 2 + 4, y + 106, width / 2 - 26, hit,
+        () => a.inspectHull(a.v.active), 0, '', font);
     K(
       'return',
       confirm ? L('确认放弃 · 撤回港口', 'Abandon and return') : L('撤回港口', 'Return to port'),

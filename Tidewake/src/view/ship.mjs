@@ -10,6 +10,7 @@ import {
   createStandardMaterial3D,
   linearColor3D,
 } from '@egret/engine/world3d';
+import { clothDamage } from './cloth-damage.mjs';
 
 const plans = {
   sloop: [7.6, 2.35, 0.86, 7.2, 0.33, 3, [0, 0.39, 0.74, 0.91, 0.98, 1, 0.98, 0.94, 0.84, 0.72, 0.54]],
@@ -172,7 +173,7 @@ export function loft(mapped = false, tagged = false) {
   };
 }
 
-function mould(kind, enemy) {
+export function mould(kind, enemy) {
   const [L, B, H, M, rise, guns, offsets] = plans[kind];
   const turtle = kind === 'turtle',
     junk = kind === 'treasure',
@@ -1030,7 +1031,8 @@ function sailmaker(p) {
     reef = [],
     bend = [],
     phase = [],
-    damage = [];
+    damage = [],
+    panels = [];
   const panel = p.livery >= 0 ? (nx, ny, fn) => dyedSheet(b, p, nx, ny, fn) : b.sheet;
   const spars = loft(true),
     masts = [];
@@ -1058,6 +1060,7 @@ function sailmaker(p) {
       triangle = style === 'jib';
     const nx = crest ? 36 : 18,
       ny = eastern ? 24 : crest ? 18 : 10;
+    panels.push({ nx, ny, jib: triangle });
     const wx = e[0] - d[0],
       wz = e[2] - d[2],
       width = Math.hypot(wx, wz) || 1;
@@ -1115,8 +1118,10 @@ function sailmaker(p) {
     attr.dynamic = true;
     canvasNormals = geo.getAttribute('normal');
     const mesh = addMesh(node, geo, fabric(p.enemy), 'Running canvas');
+    const tear = clothDamage(geo, panels);
     let previous = 0;
     return (t, opening, hp, force, wind, mods, sailId, angle) => {
+      tear(hp);
       const cloth = mods.includes('canvas');
       const id = !p.enemy && Number.isInteger(sailId) && clothDyes[sailId] ? sailId : 0;
       const key = 2 * id + Number(cloth);
@@ -1979,7 +1984,7 @@ const plankUV = (u, v, row) => [u + 0.213 * row + 0.094 * cos(row * 19), ((row %
 // for relief work, glass and lacquer so the ship still draws as one hull.
 const carvingUV = (u, v, east) => [u, (260 + (east ? 64 : 0) + v * 56) / 256];
 const detailUV = (tile, u, v) => [(tile * 128 + 3 + 122 * u) / 512, (387 + 122 * v) / 256];
-function yardGeometry(b) {
+export function yardGeometry(b) {
   const g = b.build(),
     uv = g.getAttribute('uv');
   for (let i = 1; i < uv.data.length; i += 2) uv.data[i] *= 0.5;

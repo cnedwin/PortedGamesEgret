@@ -62,12 +62,17 @@ Choose one of eight founding captains. Amani improves steering, while Inés shor
 | 旋帆 · Sail trim | 按住左旋 / 右旋（J / L，手柄右摇杆左右），松开保持帆角。锁角 / 自动（K，右摇杆回中再上推）切换模式。右摇杆轻推可微调。白针指当前帆角，青标指建议角。 · Hold Port / Stbd (J / L or right stick left / right), release to hold. Lock / Auto (K or centre then push up) switches modes. A light push trims slowly. Match the pale pointer to the jade notch. |
 | 远航 · Open sea | N 瞭望，X 抛锚，G 互动，H 入港。手柄按右摇杆、左摇杆、左扳机、右扳机 · Lookout, anchor, interact, dock via R3, L3, LT, RT |
 | 通商 · Trade | 风带内看准金色区，按 F、手柄 A 或点「借风」提速 · Press F, gamepad A or tap the boost as the needle enters gold |
+| 验伤 · Inspect damage | 暂停 → 查看战损，换舷看破口，下一艘查看附近船只。Esc 返回暂停。 · Pause → Inspect damage. Flip sides, cycle nearby ships, or press Esc to go back. |
 | 海战 · Gunnery | Q / E 左右舷开火，R 换弹，F 逼近或抛钩 · Port / starboard broadside, cycle ammunition, close or grapple |
 | 岛上 · Ashore | WASD 或方向键移动，F 调查，Esc 回船 · Move, investigate, return to ship |
 | 接舷 · Duel | WASD 移动，Q 格挡，E 斩击，F 闪避 · Move, guard, cut, dodge |
 | 暂停 · Pause | 航行或决斗时按 Esc · Press Esc at sea or during a duel |
 
 触屏使用画面上的舵、帆、武器与互动按钮。要夺船，先用链弹把敌船帆面打到 65% 以下，或把船体耐久打到 55% 以下。按 F 逼近，距离不超过 11 米时再按 F。安装重炮位后才有第三种弹药。
+
+船体中弹的破口留在受击舷，维修先补旧伤。帆量是升帆幅度，帆况是布面完好度。实心弹与重弹的碎片也会割帆，链弹专破帆索。帆力按帆况的 80% 加 20% 计算，实际速度还受风向、帆角和惯性影响。龟船另有桨力。战损只持续到本次航程结束。
+
+Damage stays on the struck side. Repairs patch the oldest holes first. **Set** measures how much sail is raised and **Rig** shows how much cloth remains intact. Solid and heavy rounds nick the canvas. Chain shot tears it apart. Sail power is 20% plus 80% of rig condition, before wind, trim and inertia. Turtle ships also have oars. Damage lasts for the current voyage.
 
 Touch controls follow the current scene. To board, use chain shot to bring the enemy’s sail condition below 65%, or damage the hull below 55%. Press F to close, then grapple within 11 m. Heavy rounds require the heavy gun fitting.
 

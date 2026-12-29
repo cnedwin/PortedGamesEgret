@@ -1,3 +1,5 @@
+import { mendHull } from './damage.mjs';
+
 // A local, open sailing space along the selected historical passage.
 // Distances in this space are metres, independent of the chart's nautical miles.
 export function startRoam(v, dest) {
@@ -83,7 +85,7 @@ export function salvage(v, t) {
   for (const s of v.ships)
     if (!s.enemy && s.hp > 0) {
       if (t.kind === 1) s.sailHp = 1;
-      if (t.kind === 3) s.hp = Math.min(s.hp + 35, s.maxHp);
+      if (t.kind === 3) mendHull(s, 35);
     }
   return true;
 }
