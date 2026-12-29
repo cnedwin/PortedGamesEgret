@@ -1,3 +1,4 @@
+import { portraitPixels } from './portrait-pixels.mjs';
 import { createReadings } from './helm-readings.mjs';
 import { markFor, plate, lettering, mount } from './brass.mjs';
 import * as levels from './view/atlas-levels.mjs';
@@ -105,14 +106,19 @@ export function createInk(game, app, fail) {
         .drawRect(0, 0, w, h).endFill();
     }
   }
-  function preloadCrew() {
-    if (loading || atlas) return;
+  const tiles = [];
+  const decode = (url, split = false) => portraitPixels(url, split, scope.signal).catch(() => null);
+  const repaint = () => { if (app.page !== 'sea') app.dirty = true; };
+  function preloadCrew(split = true) {
+    if (loading || atlas || tiles.length) return;
     loading = true;
-    game
-      .loadTexture(new URL('../assets/crew.jpg', import.meta.url).href)
-      .then((tex) => {
-        atlas = tex;
-        if (app.page !== 'sea') app.dirty = true;
+    const url = new URL('../assets/crew.jpg', import.meta.url).href;
+    (split ? decode(url, true) : Promise.resolve(null))
+      .then(async slices => {
+        if (scope.signal.aborted) return;
+        if (slices) tiles.push(...slices.map(pixels => ({ pixels })));
+        else atlas = await game.loadTexture(url);
+        repaint();
       })
       .catch((e) => console.warn('Portraits', e))
       .finally(() => {
@@ -124,13 +130,23 @@ export function createInk(game, app, fail) {
   function portraitLevel(name, apply, ready, staged) {
     let full, preview;
     async function load(url, small) {
+      if (!small) {
+        const pixels = await decode(url);
+        if (scope.signal.aborted) return;
+        if (pixels) {
+          apply(pixels[0], 1774, 887, false);
+          app[staged] = app[ready] = true;
+          repaint();
+          return;
+        }
+      }
       const tex = await game.loadTexture(url);
       try {
         const image = tex.value.imageData;
         apply(copyImageData2DPixels(image), image.width, image.height, small);
         app[staged] = true;
         if (!small) app[ready] = true;
-        if (app.page !== 'sea') app.dirty = true;
+        repaint();
       } finally {
         tex.release();
       }
@@ -180,19 +196,39 @@ export function createInk(game, app, fail) {
       pic.scaleX = pic.scaleY = size / 250;
       return;
     }
-    if (!atlas) {
+    // The receipt uses one face, not a 6 MiB texture. Keep unused tiles in
+    // CPU memory and give each visible face a single scope-owned lease.
+    const tile = tiles[id];
+    if (tile && !tile.lease) {
+      tile.loading ??= game.textureFromPixels(442, 442, tile.pixels)
+        .then(lease => {
+          tile.lease = lease;
+          tile.pixels = null;
+          repaint();
+        })
+        .catch(error => {
+          // Fall back once to the original atlas if a tile lease is refused.
+          tiles.length = 0;
+          console.warn('Portrait tile', error);
+          if (!scope.signal.aborted) preloadCrew(false);
+        });
+      return;
+    }
+    const lease = tile?.lease ?? atlas;
+    if (!lease) {
       preloadCrew();
       return;
     }
-    const pic = (icons[ni] ??= photos.addChild(scope.use(new Bitmap(atlas))));
+    const pic = (icons[ni] ??= photos.addChild(scope.use(new Bitmap(lease))));
     ni++;
     pic.visible = true;
     pic.x = x;
     pic.y = y;
-    if (pic.frameId !== id) {
+    if (pic.frameId !== id || pic.textureLease !== lease) {
+      if (pic.textureLease !== lease) pic.textureLease = lease;
       pic.sourceRect = {
-        x: Math.round(443.5 * (id % 4)) + 3,
-        y: Math.round(443.5 * Math.floor(id / 4)) + 3,
+        x: tile ? 3 : Math.round(443.5 * (id % 4)) + 3,
+        y: tile ? 3 : Math.round(443.5 * Math.floor(id / 4)) + 3,
         width: 436,
         height: 436,
       };
