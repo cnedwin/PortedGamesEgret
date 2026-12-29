@@ -63,7 +63,7 @@ Choose one of eight founding captains. Amani improves steering, while Inés shor
 | 远航 · Open sea | N 瞭望，X 抛锚，G 互动，H 入港。手柄按右摇杆、左摇杆、左扳机、右扳机 · Lookout, anchor, interact, dock via R3, L3, LT, RT |
 | 通商 · Trade | 风带内看准金色区，按 F、手柄 A 或点「借风」提速 · Press F, gamepad A or tap the boost as the needle enters gold |
 | 验伤 · Inspect damage | 暂停 → 查看战损，换舷看破口，下一艘查看附近船只。Esc 返回暂停。 · Pause → Inspect damage. Flip sides, cycle nearby ships, or press Esc to go back. |
-| 海战 · Gunnery | 鼠标左键在海面拖出炮线，松开发炮，Esc 取消。Q / E 左右舷辅助射击，R 换弹，F 逼近或抛钩 · Drag on the sea to aim, release to fire, Esc to cancel. Q / E assisted broadsides, R cycle, F close or grapple |
+| 海战 · Gunnery | 鼠标左键在海面拖出炮线，松开发炮，右键或 Esc 取消。Q / E 左右舷辅助射击，R 换弹，F 逼近或抛钩 · Drag on the sea to aim, release to fire, right-click or Esc to cancel. Q / E assisted broadsides, R cycle, F close or grapple |
 | 战利品 · Salvage | 点「驶向战利品」或自己掌舵。11 米内点「打捞」、按 G 或手柄左扳机 · Steer or select To loot. Within 11 m, tap Loot, press G or use LT |
 | 岛上 · Ashore | WASD 或方向键移动，F 调查，Esc 回船 · Move, investigate, return to ship |
 | 接舷 · Duel | WASD 移动，Q 格挡，E 斩击，F 闪避 · Move, guard, cut, dodge |
@@ -84,6 +84,28 @@ A sunk enemy leaves a chest after four seconds. Each chest lasts ten minutes of 
 Damage stays on the struck side. Repairs patch the oldest holes first. **Set** measures how much sail is raised and **Rig** shows how much cloth remains intact. Solid and heavy rounds nick the canvas. Chain shot tears it apart. Sail power is 20% plus 80% of rig condition, before wind, trim and inertia. Turtle ships also have oars. Damage lasts for the current voyage.
 
 Touch controls follow the current scene. To board, use chain shot to bring the enemy’s sail condition below 65%, or damage the hull below 55%. Press F to close, then grapple within 11 m. Heavy rounds require the heavy gun fitting.
+
+### 黄昏海峡 · Dusk Strait
+
+港口点「黄昏海峡」，在海图上选一份委托和本航次的甲板配置。用原来的旗舰、伙伴和船厂改装出发。临时配置留在这一程，港内存档不增加字段。
+
+Open **Dusk Strait** in port. Choose one commission and a deck layout for the voyage. Your flagship, crew and permanent fittings carry over. Temporary orders leave the save format intact.
+
+| 委托 · Order | 怎么完成 · Objective | 额外银两 · Bonus |
+| --- | --- | --- |
+| 截击 · Intercept | 清掉三艘敌舰再入港。借礁避炮，绕到焚潮号船尾。Clear the three hostiles, then dock. Use the reefs to cross the flagship’s stern. | 手瞄命中或纵射 +36，夺旗舰改为 +68，二者取一。+36 for a manual hit or stern rake, replaced by +68 for capturing the flagship. |
+| 救援 · Rescue | 在青标 12 米内把帆降至一半或以下，保持 1.25 秒，接人后撤离。Stay within 12 m of the teal mark at half sail or less for 1.25 s, then escape. | 救人后入港 +62。Dock with the crew for +62. |
+| 突围 · Breakout | 看岸炮锁定的红线，利用 3.2 秒变速或转舵。可绕过敌舰。Change speed or turn in the 3.2 s after the shore gun locks on. You can slip past the escort. | 68 秒内入港 +54。Reach port within 68 s for +54. |
+
+- 原装适合抢风换舷。重炮配置牺牲 14% 舵效。接舷配置钩距 13 米，极速提高 8%，装填时间增加 14%。选择重炮后记得切到重弹。
+- 在海面拖出炮线，松手发射。手机轻点空海不会开炮，拖回按钮再松手可取消。鼠标用右键或 Esc 取消，滚轮调整交战视距。暂停时可调整镜头、闪光和震动。
+- 岛礁遮炮。实心弹和重弹从正后方打进船尾，纵射伤害增加 22% 后取整。帆索影响旋帆，舵损和进水影响转向，左右舷炮位各自影响装填。船员会抢修部件，船体和帆布耐久仍需修补。
+
+Use the standard deck to tack and switch broadsides. Heavy guns cost 14% helm response and require selecting heavy rounds. The boarding layout extends grappling range to 13 m and raises top speed by 8% at the cost of 14% longer reloads.
+
+Drag over water to aim, then release. A tap in open water does nothing. Release over a button to cancel on touch, or use right-click or Esc with a mouse. The wheel controls combat zoom. Pause for camera, flash and shake options.
+
+Reefs block fire. Solid and heavy rounds raking the stern gain 22% damage before rounding. Rigging affects trim, rudder damage and flooding affect turns, and each battery reloads independently. Crews restore temporary functions over time. Damage to hull and sail cloth still needs repair.
 
 ### 看海图，选航路 · Read the chart
 
@@ -140,7 +162,9 @@ Compare sail plans under **Shipyard → Rigging**. Try Swallow for a light run, 
 | Texture3D / Geometry3D | 商铺与瓦面共享材质，街市人物复用动态网格 · Shared storefront and roof atlas, animated dock workers in one mesh | [materials](src/view/sea-pigments.mjs), [craft](src/view/quay-craft.mjs), [crowds](src/view/quay-life.mjs) |
 | UI / Overlay | 双语面板、海图、触控 · Bilingual menus, chart and touch targets | [ink](src/ink.mjs), [atlas](src/atlas.mjs), [screens](src/screens.mjs) |
 | Kit / Web | 输入映射、存档迁移与校验 · Input actions and save migration | [main](src/main.mjs), [saves](src/saves.mjs) |
-| BrowserAudio | 航行配乐、炮响与兵刃声 · Sailing music, guns and blades | [audio](src/audio.mjs) |
+| Pointer / World3D | 海面射线、炮线与扇形散布 · Sea picking, lead and spread | [gunnery](src/gunnery.mjs), [batteries](src/sim/naval.mjs) |
+| Mesh3D / Attribute3D | 齐射烟火沿炮门逐个展开，图集只更新变化的格子 · Rolling broadsides with a pooled atlas stream | [salvo](src/view/salvo-fx.mjs) |
+| BrowserAudio | 交战配乐、方向与距离、双语口令 · Battle score, distance, panning and bilingual calls | [audio](src/audio.mjs), [sea](src/view/seasound.mjs) |
 
 ## 已验证 · Verified
 

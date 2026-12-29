@@ -238,6 +238,37 @@ try {
       !fresh.log.world.day,
     'Port save survived a reload',
   ]);
+  // Continue from the same port save. Orders and deck fittings belong to the
+  // voyage. Neither backing out of the chart nor testing a shot saves them.
+  await page.waitForTimeout(650);
+  await hit('strait');
+  await hit('contract1');
+  await hit('station2');
+  await hit('close');
+  checks.push([JSON.stringify((await get()).log) === JSON.stringify(fresh.log), 'Orders leave the port ledger untouched']);
+  await hit('strait');
+  await hit('contract0');
+  await hit('station1');
+  await hit('engage');
+  await until(page, () => window.tidewake.state.sea?.t > 0.1);
+  const passage = (await get()).sea;
+  checks.push([passage.ships.filter(s => s.enemy).length === 3 && passage.strait.station === 1 &&
+    passage.ships[passage.active].mods.includes('heavy'), 'Dusk Strait opens with three hostiles and the selected battery']);
+  await page.mouse.move(670, 275);
+  await page.mouse.down();
+  await page.mouse.move(726, 275, { steps: 3 });
+  await until(page, () => !!window.tidewake.state.sight, 5);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.up({ button: 'right' });
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  const cancelled = await get();
+  checks.push([!cancelled.sight && !cancelled.sea.strait.manual, 'Right-click cancels without firing a broadside']);
+  await page.keyboard.press('Digit4', { delay: 60 });
+  await until(page, () => window.tidewake.state.ammo === 'heavy', 5);
+  await hit('pause');
+  await hit('resume');
+  checks.push([(await get()).ammo === 'heavy', 'Pause keeps the selected heavy ammunition']);
   report('House of Sails', checks, page.problems);
 } finally {
   try {

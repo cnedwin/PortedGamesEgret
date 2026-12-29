@@ -143,12 +143,17 @@ async function main() {
     );
   }
   const overlayStart = performance.now();
+  // The overlay multiplies stage units, not CSS pixels. On a narrow phone
+  // 2x produced a 3500 x 1080 target for a 873 x 269 viewport. Keep the same
+  // budget after rotation. The sea renderer has its own sampling rate.
+  const phone = matchMedia('(pointer: coarse)').matches &&
+    Math.min(window.screen.width, window.screen.height) < 600;
   const overlayReady = createWorld3DOverlay(canvas, {
     width: 960,
     height: 540,
     portrait: { width: 390, height: 760 },
     fit: 'expand',
-    pixelRatio: Math.min(devicePixelRatio || 1, 2),
+    pixelRatio: Math.min(devicePixelRatio || 1, phone ? 1.5 : 2),
     webgl2Sampling: 'hardware',
     renderMode: 'on-demand',
     hover: true,
