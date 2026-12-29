@@ -1,3 +1,4 @@
+import { markFor, plate } from './brass.mjs';
 import { createAtlas } from './atlas.mjs';
 import { setPortrait, setCompanions } from './view/sculpt.mjs';
 import { copyImageData2DPixels, DisplayObjectContainer, Sprite, Bitmap } from '@egret/engine';
@@ -56,13 +57,26 @@ export function createInk(game, app, fail) {
               { offset: 1, color: 0x0a2736, alpha: 0 },
             ]
           : [
-              { offset: 0, color: 0x0c3342, alpha: 0.97 },
-              { offset: 1, color: 0x061d2e, alpha: 0.97 },
+              { offset: 0, color: 0x0e3441, alpha: 0.96 },
+              { offset: 1, color: 0x021725, alpha: 0.94 },
             ];
       if (!wide && !dark) g.lineStyle(1, 0xf9d797, 0.36);
       g.beginLinearGradientFill(0, dark ? h : 0, wide ? w : 0, wide || dark ? 0 : h, stops)
         .drawRoundRect(0, 0, w, h, radius, radius)
         .endFill();
+      if (!dark && !wide && h >= 200 && w >= 240) {
+        g.lineStyle(1, 0xffdf9d, 0.24).drawRoundRect(5, 5, w - 10, h - 10, 9, 9);
+        for (const side of [1, -1]) {
+          const x = side > 0 ? 9 : w - 9;
+          g.lineStyle(1.4, gold, 0.67)
+            .moveTo(x, 28)
+            .lineTo(x, 16)
+            .lineTo(x + side * 7, 9)
+            .lineTo(x + side * 29, 9);
+          g.lineStyle(1, gold, 0.7).drawCircle(x + side * 5, 14, 2);
+        }
+        g.lineStyle(0);
+      }
     }
   }
   function preloadCrew() {
@@ -247,12 +261,13 @@ export function createInk(game, app, fail) {
           input: game.pointer,
           target: face,
           onPressChange: (yes) => {
+            if (yes) hit.pressedId = hit.id;
             face.alpha = yes ? 0.68 : 1;
             if (hit.hold) app.hold(hit.hold, yes);
             invalidate();
           },
           onActivate: () => {
-            if (hit.face.visible && !hit.hold && hit.epoch === app.epoch) app.act(hit.run);
+            if (hit.pressedId === hit.id && hit.face.visible && !hit.hold && hit.epoch === app.epoch) app.act(hit.run);
           },
         }),
       );
@@ -264,11 +279,11 @@ export function createInk(game, app, fail) {
     f.visible = true;
     f.x = x;
     f.y = y;
-    const hot = style === 1,
-      live = style === 2,
-      danger = style === 3;
+    const hot = style === 1;
     const focus = index === app.focus;
-    const key = [w, h, style, focus].join('/');
+    const mark = markFor(id, w, h, style);
+    const round = !!hold && w === h;
+    const key = [w, h, style, focus, mark, round].join('/');
     if (hit.paint !== key) {
       hit.paint = key;
       f.hitArea = { x: 0, y: 0, width: w, height: h };
@@ -278,23 +293,29 @@ export function createInk(game, app, fail) {
         g.beginFill(0xffffff, focus ? 0.18 : 0.001)
           .drawRect(0, 0, w, h)
           .endFill();
-      } else {
-        g.lineStyle(focus ? 2 : 1, focus ? ivory : live ? jade : gold, focus ? 1 : hot ? 0.95 : 0.49);
-        const a = hot ? 0xffdd98 : live ? 0x1a7373 : danger ? 0x923c35 : 0x154354;
-        const b = hot ? 0xd3904b : live ? 0x0c5256 : danger ? 0x652e27 : 0x092839;
-        g.beginLinearGradientFill(0, 0, 0, h, [
-          { offset: 0, color: a, alpha: 0.99 },
-          { offset: 1, color: b, alpha: 0.98 },
-        ])
-          .drawRoundRect(0, 0, w, h, 6, 6)
-          .endFill();
-        if (h >= 44 && hot)
-          g.lineStyle(1, 0x774026, 0.36)
-            .drawRoundRect(4, 4, w - 8, h - 8, 3, 3)
-            .lineStyle(0);
-      }
+      } else plate(g, id, w, h, style, focus, mark, round);
     }
-    if (name) text(name, x + 6, y, w - 12, h, size, hot ? 0x372819 : ivory, 0.5, true);
+    const shift = mark ? (w >= 136 ? 49 : 34) : 6;
+    const end = mark && /^route[012]$/.test(id) ? 29 : 6;
+    const caption = app.page === 'chart' && (id === 'depart' || id === 'castOff');
+    if (name)
+      text(
+        name,
+        x + shift,
+        y + (caption ? 2 : 0),
+        w - shift - end,
+        caption ? 24 : h,
+        size,
+        hot ? 0x342212 : style === 5 ? 0x96b3bc : ivory,
+        0.5,
+        true,
+      );
+    if (caption) {
+      const zh = app.c.lang === 'zh';
+      const small =
+        id === 'depart' ? (zh ? '短程 · 自动入港' : 'Short · Auto dock') : zh ? '随时停船 · 改航' : 'Stop · Divert';
+      text(small, x + shift, y + 25, w - shift - end, 17, 12, hot ? 0x553416 : mist, 0.5);
+    }
   }
   function begin() {
     atlasView.hide();

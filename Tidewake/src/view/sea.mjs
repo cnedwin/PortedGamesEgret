@@ -49,10 +49,13 @@ export function createSea(scene) {
   scene.addChild(rim);
   scene.addChild(createAmbientLight3D({ intensity: 0.047 }));
 
+  const segments = 148,
+    width = 452,
+    depth = 564;
   const sea = createWater3D({
-    width: 452,
-    depth: 564,
-    segments: 148,
+    width,
+    depth,
+    segments,
     foamWidth: 0.16,
     caustics: 0.11,
     clarity: 0.877,
@@ -66,19 +69,34 @@ export function createSea(scene) {
     roughness: 0.166,
     reflectionSize: 512,
   });
-  // Spend vertices around the navigable channel, not on distant haze.
+  // Reuse the same surface, reflection target and shader. At sea the inner
+  // lattice is exactly one metre apart, so an eight-metre shift resamples the
+  // same world vertices around the hull. Only the outer rings grow coarser.
   const pos = sea.geometry.getAttribute('position');
-  for (let i = 0; i < pos.data.length; i += 3) {
-    const x = pos.data[i] / 226,
-      z = pos.data[i + 2] / 282;
-    pos.data[i] = 52 * x + 174 * x ** 7;
-    pos.data[i + 2] = 141 * z + 141 * z ** 9;
+  const axis = new Float32Array(segments + 1);
+  function shapeWater(roam) {
+    for (let i = 0; i <= segments; ++i) {
+      const d = i - segments / 2;
+      const x = Math.fround((i / segments - 0.5) * width) / (width / 2);
+      axis[i] = roam
+        ? d + Math.sign(d) * 950 * (Math.max(0, Math.abs(d) - 28) / (segments / 2 - 28)) ** 5
+        : 52 * x + 174 * x ** 7;
+    }
+    for (let row = 0, i = 0; row <= segments; ++row) {
+      // Preserve the harbour's original, asymmetric channel grid.
+      const z = Math.fround((row / segments - 0.5) * depth) / (depth / 2);
+      const localZ = roam ? axis[row] : 141 * z + 141 * z ** 9;
+      for (let col = 0; col <= segments; ++col, i += 3) {
+        pos.data[i] = axis[col];
+        pos.data[i + 2] = localZ;
+      }
+    }
+    pos.touch();
+    sea.reflection.invalidate();
   }
-  pos.touch();
   // The native water shader exposes wave direction as its second vector,
   // and foam coverage in the fourth. Soften the white fringe under a hull.
   const waves = sea.material.shader.uniforms;
-  sea.setPosition(0, 0, -90);
   const tide = tideSurface(sea);
   sea.reflection.interval = 3;
   sea.reflection.shadows = false;
@@ -92,20 +110,28 @@ export function createSea(scene) {
   const fogColors = waters.map((r) => linearColor3D(r[3]));
   const stormColor = linearColor3D(0x657882);
   const materials = coastMaterials();
-  let quay, coasts;
+  let quay, coasts, roaming;
   let lastPort = -1,
     atRest = true;
   function update(t, v, harbor, port = 0, aspect = 1) {
+    const roam = !harbor && !!v?.roam;
+    const actor = v?.ships?.[v.active];
+    if (roam !== roaming) {
+      shapeWater(roam);
+      roaming = roam;
+    }
+    const cx = roam ? Math.round(actor.x / 8) * 8 : 0,
+      cz = roam ? Math.round(actor.z / 8) * 8 : -90;
+    if (sea.position[0] !== cx || sea.position[2] !== cz) sea.setPosition(cx, 0, cz);
+    if (coasts && (roam || lastPort !== port)) {
+      disposeSubtree3D(coasts, { keep: [materials.shore, materials.leaf] });
+      coasts = null;
+    }
     if (lastPort !== port) {
       lastPort = port;
-      if (quay) {
-        disposeSubtree3D(quay, { keep: [materials.quay, materials.leaf] });
-        disposeSubtree3D(coasts, { keep: [materials.shore, materials.leaf] });
-      }
+      if (quay) disposeSubtree3D(quay, { keep: [materials.quay, materials.leaf] });
       quay = buildQuay(port, materials.quay, materials.leaf);
-      coasts = buildCoasts(port, materials.shore, materials.leaf);
       scene.addChild(quay);
-      scene.addChild(coasts);
       const [shallow, deep, fade, mist, light, exposure] = waters[port];
       scene.fog = { kind: 'linear', color: linearColor3D(mist), near: 31, far: port === 2 ? 191 : 236 };
       scene.backgroundIntensity = exposure;
@@ -119,6 +145,10 @@ export function createSea(scene) {
       sea.material.touch();
       sea.reflection.invalidate();
     }
+    if (!roam && !coasts) {
+      coasts = buildCoasts(port, materials.shore, materials.leaf);
+      scene.addChild(coasts);
+    }
     atRest = !!harbor;
     const weather = atRest ? null : v.weather;
     const amount = weather?.cloud ?? 0,
@@ -130,12 +160,14 @@ export function createSea(scene) {
     scene.environmentIntensity = 0.38 * (1 - 0.66 * amount);
     hemi.intensity = 0.64 * (1 - 0.43 * amount) + flash;
     scene.fog.near = atRest ? 26 : Math.max(8, 23 - 15 * amount);
-    scene.fog.far = (atRest ? 182 : port === 2 ? 196 : 241) * (1 - 0.52 * amount);
+    scene.fog.far = (atRest ? 182 : roam ? 185 : port === 2 ? 196 : 241) * (1 - 0.52 * amount);
     for (let i = 0; i < 3; i++)
       scene.fog.color[i] = fogColors[port][i] * (1 - amount) + stormColor[i] * amount + 0.19 * flash;
     squall(atRest ? null : v);
     clouds(atRest ? null : v, t);
-    const actor = v?.ships?.[v.active];
+    // Allow the largest town (90 m radius) and the combat camera's
+    // pullback to fit beyond the fog before dropping the quay entirely.
+    quay.visible = !roam || Math.hypot(actor.x - v.goal.x, actor.z - (v.goal.z - 14)) < 435;
     // Stabilise the volume in half-metre increments as
     // the steering camera follows the ship. The harbour holds the quay, too.
     if (atRest) {
@@ -148,7 +180,7 @@ export function createSea(scene) {
         sz = -10 * right;
       key.setPosition(sx + 26 * right + 13 * back, 23, sz - 26 * back + 13 * right).lookAt(sx, 0, sz);
     } else {
-      coasts.setRotation(0, 0, 0);
+      coasts?.setRotation(0, 0, 0);
       const sx = Math.round((actor?.x ?? 0) * 2) / 2,
         sz = Math.round((actor?.z ?? 0) * 2) / 2;
       key.setPosition(sx + 30, 28, sz - 9).lookAt(sx, 0, sz);
@@ -171,5 +203,5 @@ export function createSea(scene) {
     }
     sea.renderReflection(renderer, scene, camera);
   }
-  return { update, reflect, heightAt: (x, z) => sea.heightAt(x, z) };
+  return { update, reflect, materials, heightAt: (x, z) => sea.heightAt(x, z) };
 }

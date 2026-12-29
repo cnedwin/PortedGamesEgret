@@ -77,8 +77,8 @@ function stream(scene, name, transparent, count) {
 }
 
 export function seaLife(scene, water) {
-  // Five hulls × 183 patches and two shoals × 19 rings fit in 980 quads.
-  const foam = stream(scene, 'Foam • bow, stern and silver scatter', true, 5880);
+  // Five hulls × 183 patches and four shoals × 19 rings fit in 992 quads.
+  const foam = stream(scene, 'Foam • bow, stern and silver scatter', true, 5952);
   const life = stream(scene, 'Terns, flying fish and turtle', false, 1536);
   const p = foam.point,
     f = life.point;
@@ -96,24 +96,32 @@ export function seaLife(scene, water) {
   }
   const wakes = createWakes(water, splash);
 
-  function gull(t, i, zBase) {
+  function gull(t, i, zBase, xBase = 0, size = 1, helm = null) {
     const phase = i * 4.73,
       a = t * 0.149 + phase,
-      x = 21 * cos(a),
+      x = xBase + 21 * cos(a),
       z = zBase + 13 * sin(a);
+    if (helm) {
+      // The chase camera sweeps the space behind the ship. Ease the
+      // wings out as a flock crosses the bow, even during a full turn.
+      const ahead = (x - helm.x) * sin(helm.yaw) - (z - helm.z) * cos(helm.yaw);
+      if (ahead <= 6) return;
+      const u = Math.min(1, (ahead - 6) / 14);
+      size *= 0.76 * u * u * (3 - 2 * u);
+    }
     const y = 5.2 + 2.8 * sin(phase + t * 0.35) + 1.6 * sin(t * 0.59 + i);
-    const wing = 0.3 * (0.62 + sin(t * 8 + phase) * Math.max(0, sin(t * 1.32 + phase)));
-    const dx = -sin(a),
-      dz = cos(a);
-    const h = 0.37 * cos(a);
+    const wing = size * 0.3 * (0.62 + sin(t * 8 + phase) * Math.max(0, sin(t * 1.32 + phase)));
+    const dx = -size * sin(a),
+      dz = size * cos(a);
+    const h = 0.37 * dz;
     for (let s = -1; s <= 1; s += 2) {
       const u = dz * s,
         v = -dx * s;
       const ax = x + 0.43 * u + 0.035 * dx,
-        ay = y + 0.16 + wing * 0.55 + s * h * 0.46,
+        ay = y + 0.16 * size + wing * 0.55 + s * h * 0.46,
         az = z + 0.43 * v + 0.035 * dz;
       const bx = x + 0.81 * u - 0.21 * dx,
-        by = y - 0.045 + wing + s * h * 0.86,
+        by = y - 0.045 * size + wing + s * h * 0.86,
         bz = z + 0.81 * v - 0.21 * dz;
       f(x + 0.2 * dx, y, z + 0.2 * dz, 4);
       f(ax, ay, az, 4);
@@ -123,13 +131,13 @@ export function seaLife(scene, water) {
       f(bx, by, bz, 6);
     }
     f(x + 0.34 * dx, y, z + 0.34 * dz, 4);
-    f(x - 0.37 * dx, y + 0.04, z - 0.37 * dz, 6);
-    f(x, y - 0.106, z, 5);
+    f(x - 0.37 * dx, y + 0.04 * size, z - 0.37 * dz, 6);
+    f(x, y - 0.106 * size, z, 5);
   }
 
-  function shoal(t, channel, sign, ship) {
+  function shoal(t, channel, sign, ship, xBase = 0, dive = 0, roam = false) {
     const phase = t * 0.46 + channel;
-    const X = sign * (9.8 + 4 * sin(phase)),
+    const X = xBase + sign * (9.8 + 4 * sin(phase)),
       Z = channel + 3.7 * cos(phase);
     const evade = Math.max(0, 1 - Math.hypot(X - ship.x, Z - ship.z) / 9);
     const dx = sign * cos(phase),
@@ -137,9 +145,10 @@ export function seaLife(scene, water) {
     for (let i = 0; i < 19; i++) {
       const x = X + sin(i * 8) * (2.6 + evade * 3.4) + sign * evade * 3;
       const z = Z + cos(i * 11) * (1.55 + evade * 3.3) + 0.21 * sin(t * 5 + i);
-      const k = (t * 0.49 + i * 0.013 + channel * 0.032) % 1;
+      const cycle = t * 0.49 + i * 0.013 + channel * 0.032;
+      const k = roam ? cycle - Math.floor(cycle) : cycle % 1;
       const leap = Math.max(0, 1 - ((k - 0.39) * 6) ** 2);
-      const y = water.heightAt(x, z) - 0.26 - 0.16 * sin(i) + 0.86 * leap;
+      const y = water.heightAt(x, z) - dive - 0.26 - 0.16 * sin(i) + 0.86 * leap;
       const u = 0.37 + sin(i * 34) * 0.11;
       const tip = leap ? (0.39 - k) * 1.24 : 0;
       const wave = 0.09 * sin(9 * t + 2 * i);
@@ -155,14 +164,14 @@ export function seaLife(scene, water) {
       f(tailX - dz * 0.104, y - tip - 0.02, tailZ + dx * 0.104, 6);
       f(x - dx * u * 0.44, y, z - dz * u * 0.44, shade);
       f(tailX + dz * 0.104, y - tip + 0.04, tailZ - dx * 0.104, 6);
-      if (leap > 0.24) splash(x - dx * 0.28, y + 0.35 - 0.86 * leap, z - dz * 0.28, dx, dz, 0.23, 0.094, 0, 0.69);
+      if (leap > 0.24 && !dive) splash(x - dx * 0.28, y + 0.35 - 0.86 * leap, z - dz * 0.28, dx, dz, 0.23, 0.094, 0, 0.69);
     }
   }
 
-  function turtle(t, channel) {
-    const x = -7 + 2 * sin(t * 0.51),
+  function turtle(t, channel, xBase = 0, dive = 0) {
+    const x = xBase - 7 + 2 * sin(t * 0.51),
       z = channel + 3.7 * cos(t * 0.37),
-      y = water.heightAt(x, z) + 0.025 + 0.17 * sin(0.81 * t);
+      y = water.heightAt(x, z) - dive + 0.025 + 0.17 * sin(0.81 * t);
     for (let i = 0; i < 10; i++) {
       const a = (tau * i) / 10,
         b = (tau * (i + 1)) / 10;
@@ -191,12 +200,33 @@ export function seaLife(scene, water) {
     if (v) wakes(v, harbor, port);
     const range = harbor ? 0 : active.z;
     // Flocks stay over their own patch of reef when a ship turns around.
-    for (let i = 0; i < 5; i++) {
-      const channel = -45 * i;
-      if (Math.abs(range - channel) > 42) continue;
-      for (let j = 0; j < 5; j++) gull(t, j + 7 * i, channel - 14);
-      shoal(t, channel - 5, i % 2 ? -1 : 1, active);
-      if (turtleReefs.has(port)) turtle(t, channel - 14);
+    if (!harbor && v?.roam) {
+      // Four neighbouring cells cover a disc of radius 60. Stable world
+      // coordinates keep a flock in place on a turn or a grid crossing.
+      const col = Math.floor(active.x / 68),
+        row = Math.floor(active.z / 68);
+      for (let ix = col; ix <= col + 1; ix++) {
+        for (let iz = row; iz <= row + 1; iz++) {
+          const x = ix * 68,
+            z = iz * 68,
+            dist = Math.hypot(x - active.x, z - active.z);
+          if (dist >= 60) continue;
+          const size = Math.min(1, (60 - dist) / 12),
+            dive = 1.5 * (1 - size),
+            patch = 13 * ix + 7 * iz;
+          for (let j = 0; j < 5; j++) gull(t, j + patch, z, x, size, active);
+          shoal(t, z, patch % 2 ? -1 : 1, active, x, dive, true);
+          if (turtleReefs.has(port)) turtle(t, z, x, dive);
+        }
+      }
+    } else {
+      for (let i = 0; i < 5; i++) {
+        const channel = -45 * i;
+        if (Math.abs(range - channel) > 42) continue;
+        for (let j = 0; j < 5; j++) gull(t, j + 7 * i, channel - 14);
+        shoal(t, channel - 5, i % 2 ? -1 : 1, active);
+        if (turtleReefs.has(port)) turtle(t, channel - 14);
+      }
     }
     foam.finish();
     life.finish();

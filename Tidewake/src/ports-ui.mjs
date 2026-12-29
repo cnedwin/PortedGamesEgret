@@ -17,7 +17,7 @@ export function paintFolio({ a, L, w, btn, line, pick, mut, len, B, u, y, sideMa
       r = speedReport(c, i, k);
     const owned = c.rig.plans[k],
       fitted = c.rig.fitted[i] === k;
-    pick('cloth', s.name[idx], k, sails.length, (n) => (a.canvasId = n), 66);
+    pick('cloth', s.name[idx] + '  ·  ' + (k + 1) + '/' + sails.length, k, sails.length, (n) => (a.canvasId = n), 66);
     line(w.ships[i] + L('  ·  龙骨 ', '  ·  Keel ') + r.base.toFixed(2) + ' m/s', 120, 17, gold);
     line(s.detail[idx], 151, 15, ivory);
     line(
@@ -52,26 +52,35 @@ export function paintFolio({ a, L, w, btn, line, pick, mut, len, B, u, y, sideMa
         (fitted ? L('现用', 'Fitted') : '(' + signed(r.change) + ')'),
       269,
       21,
-      ivory,
+      fitted ? ivory : r.change < 0 ? gold : jade,
       31,
       true,
     );
     line(L('未计风向、船长和同行加成', 'Before wind, captain & partner bonuses'), 306, 14, mist);
+    const unlocked = sailUnlocked(c, k);
+    const deficit = s.price - c.gold;
     const tip = owned
-      ? L('已掌握图纸 · 全船队免费换装', 'Known plan · Free refits for all ships')
-      : s.unlock[idx] + '   /   ' + s.price + L(' 银购图', ' S plan');
-    line(tip, 335, 15, gold);
+      ? L('已掌握图纸 · 全船队免费换装', 'Plan owned · Free refits across the fleet')
+      : !unlocked
+        ? s.unlock[idx]
+        : deficit > 0
+          ? L('还差 ', 'Need ') + deficit + L(' 银', ' more silver')
+          : L('购图后可给全船队免费换装', 'One plan covers the whole fleet');
+    line(tip, 335, 15, !owned && unlocked && deficit > 0 ? red : gold);
     btn(
       'tailor',
-      fitted ? L('正在使用', 'In use') : owned ? L('换装', 'Fit sail') : L('购图并换装', 'Buy plan & fit'),
+      fitted
+        ? L('已装备', 'Fitted')
+        : owned
+          ? L('换装', 'Fit sail')
+          : (unlocked ? L('购图并换装', 'Buy plan & fit') : L('尚未解锁', 'Locked')) + '  ·  ' + s.price + L(' 银', ' S'),
       371,
       () => {
-        if (fitted) return;
-        if (!owned && !buySail(c, k))
-          return a.inform(sailUnlocked(c, k) ? L('银币不足', 'Need more silver') : s.unlock[idx]);
+        if (fitted) return a.inform(s.name[idx] + L(' · 已装备', ' · Already fitted'));
+        if (!owned && !buySail(c, k)) return a.inform(tip);
         mut(equipSail(c, i, k), s.name[idx] + L(' · 换装完成', ' · Fitted'));
       },
-      fitted ? 0 : 1,
+      fitted ? 2 : owned || (unlocked && deficit <= 0) ? 1 : 0,
     );
   } else if (a.page === 'fleets') {
     const world = c.world,
@@ -96,7 +105,7 @@ export function paintFolio({ a, L, w, btn, line, pick, mut, len, B, u, y, sideMa
       h.port === h.to
         ? w.ports[h.port] + L('  ·  在港整备', '  ·  In port')
         : w.ports[h.port] + '  →  ' + w.ports[h.to] + '   ' + Math.floor(100 * h.progress) + '%';
-    line(course, 145, 16, ivory);
+    line(course, 145, 17, ivory, 25, true);
     if (p) {
       line(
         L('距泉州约 ', 'From Quanzhou · ') + Math.round(distanceNM(ports[0], position(h))) + L(' 海里', ' nm'),
@@ -162,9 +171,11 @@ export function paintFolio({ a, L, w, btn, line, pick, mut, len, B, u, y, sideMa
         ally ? L('已签互助约', 'Under contract') : L('资助商团 · 48 银签约', 'Finance ally · 48 S'),
         317,
         () => {
-          if (!ally) mut(charter(c, h.id), h[lang] + L(' · 缔结互助', ' · Ally'));
+          if (ally) return a.inform(h[lang] + L(' · 互助约已生效', ' · Already allied'));
+          if (c.gold < 48) return a.inform(L('签约还差 ', 'Need ') + (48 - c.gold) + L(' 银', ' more silver'));
+          mut(charter(c, h.id), h[lang] + L(' · 缔结互助', ' · Ally'));
         },
-        ally ? 2 : 1,
+        ally ? 2 : c.gold >= 48 ? 1 : 0,
       );
     }
     btn('dispatches', L('翻阅海上快报   ›', 'Read dispatches   ›'), 371, () => a.go('bulletins'), 2);
@@ -184,7 +195,10 @@ export function paintFolio({ a, L, w, btn, line, pick, mut, len, B, u, y, sideMa
       line(L('一艘单桅船、165 银。出航后再来看。', 'One sloop and 165 silver. Return after sailing.'), 172, 15, ivory);
     }
     news.slice(6 * a.bulletin, 6 * a.bulletin + 6).forEach((s, n) => {
-      line('D' + s.day + '  ·  ' + s[lang], 125 + n * 45, 15, n % 2 ? ivory : jade, 34);
+      const row = 123 + n * 48;
+      line(L('第 ', 'Day ') + s.day + L(' 天', ''), row, 13, n ? mist : jade, 16, true);
+      line(s[lang], row + 17, 15, ivory, 22);
+      B(u, y + row + 41, len, 1, 0x30505c, 0);
     });
   } else {
     const found = c.discoveries.found,
@@ -192,38 +206,41 @@ export function paintFolio({ a, L, w, btn, line, pick, mut, len, B, u, y, sideMa
       seen = found[k],
       d = describeFind(k, lang);
     pick('record', seen ? d.name : L('尚未发现', 'Undiscovered'), k, found.length, (i) => (a.findIndex = i), 68);
-    line(d.area + '   /   ' + d.kind, 132, 18, gold);
-    line(
-      seen ? d.story : L('途经不同海域时，留意海面与海岸的线索。', 'Watch the sea and coast on each passage.'),
-      175,
-      15,
-      ivory,
-    );
-    line(
-      seen ? d.treasure : L('出航后点击发现提示，抵港后收入图鉴。', 'Tap an encounter, then reach port to record it.'),
-      210,
-      15,
-      jade,
-    );
-    line(L('已记载  ', 'Recorded  ') + found.filter(Boolean).length + ' / ' + found.length, 254, 16, mist);
-    const offset = Math.floor(k / 16) * 16;
+    line(d.area + '   ·   ' + d.kind, 116, 17, gold, 24, true);
+    const story = seen ? d.story : L('经过不同海域时，留意海面与海岸的线索。', 'Watch the sea and coast on each voyage.');
+    const wrap = story.length > Math.floor(len / (idx ? 7.5 : 15));
+    const middle = Math.ceil(story.length / 2);
+    const cut = idx ? story.indexOf(' ', middle) : middle + Number('，。！？、」'.includes(story[middle]));
+    if (wrap && cut > 0) {
+      line(story.slice(0, cut), 143, 15, ivory, 20);
+      line(story.slice(cut).trim(), 164, 15, ivory, 20);
+    } else line(story, 145, 15, ivory, 33);
+    line(seen ? d.treasure : L('点调查，抵港后记入发现录', 'Inspect at sea, then dock to record it'), 186, 15, jade);
+    const offset = Math.floor(k / 16) * 16,
+      pages = Math.ceil(found.length / 16),
+      current = offset / 16;
     const jump = (direction) => () => {
-      a.findIndex = 16 * ((offset / 16 + direction + Math.ceil(found.length / 16)) % Math.ceil(found.length / 16));
+      a.findIndex = 16 * ((current + direction + pages) % pages);
     };
-    btn('foliosPrev', '‹', 246, jump(-1), 0, len - 90, 41, 40, 21);
-    btn('foliosNext', '›', 246, jump(1), 0, len - 43, 41, 40, 21);
+    B(u, y + 215, len, 1, 0x40636a, 0);
+    line(L('已记载 ', 'Found ') + found.filter(Boolean).length + '/' + found.length, 218, 14, jade, 22, true);
+    line(L('第 ', 'Page ') + (current + 1) + ' / ' + pages + L(' 页', ''), 239, 14, mist, 22);
+    btn('foliosPrev', '‹', 221, jump(-1), 0, len - 98, 45, 44, 22);
+    btn('foliosNext', '›', 221, jump(1), 0, len - 45, 45, 44, 22);
+    const columns = len >= 364 ? 8 : 6,
+      pitch = (len + 5) / columns;
     for (let n = offset; n < Math.min(offset + 16, found.length); n++) {
-      const gap = len / 8;
+      const row = Math.floor((n - offset) / columns);
       btn(
         'find' + n,
         String(n + 1),
-        294 + Math.floor((n - offset) / 8) * 53,
+        273 + row * (columns === 8 ? 72 : 50),
         () => (a.findIndex = n),
         n === k ? 1 : found[n] ? 2 : 0,
-        (n % 8) * gap,
-        gap - 3,
-        44,
-        15,
+        ((n - offset) % columns) * pitch,
+        pitch - 5,
+        columns === 8 ? 64 : 44,
+        16,
       );
     }
   }

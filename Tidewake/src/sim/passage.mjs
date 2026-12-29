@@ -23,6 +23,11 @@ export function setPassage(v, from, to) {
 }
 export function fraction(v) {
   if (v.status === 'won') return 1;
+  if (v.roam) {
+    const q = v.ships[v.active];
+    const d = Math.hypot(q.x - v.goal.x, q.z - v.goal.z);
+    return Math.max(0, Math.min(0.999, 1 - d / v.plan.length));
+  }
   return Math.max(0, Math.min(0.999, -v.ships[v.active].z / (-v.goal.z - v.goal.radius)));
 }
 export function bearings(v) {

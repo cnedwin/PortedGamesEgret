@@ -1,3 +1,4 @@
+import { paintHelm, radar, chartName } from './helm-ui.mjs';
 import { worldDesk } from './world-ui.mjs';
 import { extraFreight, vesselName } from './sim/overseas.mjs';
 import { windGauge, allLegs, legNumber } from './sim/regatta.mjs';
@@ -76,7 +77,19 @@ export function paint(ui, a, screen) {
       const m = Math.min(W - 12, 420);
       const base =
         Y +
-        (page === 'sea' && a.spotted >= 0 ? (wide ? 175 : 274) : page === 'sea' || page === 'duel' ? (wide ? 121 : 213) : 5);
+        (page === 'sea' && a.v.roam
+          ? wide
+            ? 217
+            : 310
+          : page === 'sea' && a.spotted >= 0
+            ? wide
+              ? 175
+              : 274
+            : page === 'sea' || page === 'duel'
+              ? wide
+                ? 121
+                : 213
+              : 5);
       B(X + (W - m) / 2, base, m, 38);
       center(a.notice, X + (W - m) / 2 + 6, base + 1, m - 12, 36, 14, jade, true);
     }
@@ -84,7 +97,7 @@ export function paint(ui, a, screen) {
   function harbor() {
     const initial = page === 'home',
       width = wide ? Math.min(424, W * 0.405) : Math.min(W - 18, 460);
-    const height = initial ? (wide ? 476 : 346) : 490;
+    const height = initial ? (wide ? 484 : 365) : 490;
     const x = wide ? X + 18 : X + (W - width) / 2,
       y = wide ? Y + (H - height) / 2 : Y + H - height - 10;
     const u = x + 18,
@@ -129,7 +142,7 @@ export function paint(ui, a, screen) {
     if (initial) {
       if (wide) B(0, 0, screen.width * 0.49, screen.height, 'wash', 0);
       else B(0, y - 56, screen.width, screen.height - y + 56, 'fade', 0);
-      const j = wide ? 88 : 0;
+      const j = wide ? 74 : 0;
       T(zh ? 'H O U S E   O F   S A I L S' : '航  海  世  家', u, y + 3, len, 24, 14, gold, 0, true);
       T(L('航海世家', 'House of Sails'), u - 2, y + 26, len, wide ? 81 : 56, wide ? 62 : 44, ivory, 0, true);
       if (wide) {
@@ -139,7 +152,7 @@ export function paint(ui, a, screen) {
             ? L('卷二   /   四海归帆', 'BOOK II    /    The homecoming')
             : L('卷一   /   双灯疑云', 'BOOK I    /    The twin lights'),
           u,
-          y + 135,
+          y + 128,
           len,
           30,
           18,
@@ -161,22 +174,20 @@ export function paint(ui, a, screen) {
         true,
       );
       btn('fleets', L('海上势力', 'Fleets'), 110 + j, to('fleets'), 2, len - 94, 94, 38, 14);
-      const voyageWidth = Math.round(len * 0.36),
-        worldWidth = Math.round(len * 0.28);
-      btn('globe', L('环球志', 'World'), 157 + j, to('globe'), 2, voyageWidth + 8, worldWidth, 53, 17);
-      btn('chart', L('展开海图', 'Set course'), 157 + j, to('chart'), 1, 0, voyageWidth, 53, 17);
+      btn('roam', L('自由远航', 'Open sea'), 155 + j, a.roam, 1, 0, half, 46, 18);
+      btn('chart', L('展开海图', 'Set course'), 155 + j, to('chart'), 2, half + 10, half, 46, 17);
+      btn('globe', L('环球志', 'World'), 207 + j, to('globe'), 2, 0, half, 40);
       btn(
         'legacy',
         finalOpen(c) ? L('决战黑帆', 'Black Sail') : L('四岛远征', 'Expedition'),
-        157 + j,
+        207 + j,
         to('legacy'),
         finalOpen(c) ? 3 : 2,
-        voyageWidth + worldWidth + 16,
-        len - voyageWidth - worldWidth - 16,
-        53,
+        half + 10,
+        half,
+        40,
       );
-
-      pair('port', L('贸易行', 'Market'), L('船坞', 'Shipyard'), 222 + j, to('market'), to('yard'));
+      pair('port', L('贸易行', 'Market'), L('船坞', 'Shipyard'), 253 + j, to('market'), to('yard'));
       const readyId = c.xp.findIndex((xp, id) => xp >= 0 && nextGoal(c, id)?.ready);
       const rosterLabel =
         readyId < 0 ? L('船员志', 'Crew') : L('船员志 · ', 'Crew · ') + w.names[readyId] + L('可提升', ' ↑');
@@ -184,7 +195,7 @@ export function paint(ui, a, screen) {
         'log',
         rosterLabel,
         L('改装与驻舱', 'Outfit'),
-        274 + j,
+        301 + j,
         () => {
           if (readyId >= 0) a.person = readyId;
           a.go('crew');
@@ -200,7 +211,7 @@ export function paint(ui, a, screen) {
         wide ? 160 : Math.min(W - 270, 148),
         38,
         to('captains'),
-        l.signed ? 0 : 1,
+        l.signed ? 0 : 2,
         '',
         14,
       );
@@ -539,7 +550,7 @@ export function paint(ui, a, screen) {
             (c.times[legNumber(port, dest)].best
               ? (c.times[legNumber(port, dest)].best / 100).toFixed(2) + ' s'
               : L('带货挑战金帆', 'Gold sail challenge'))
-          : L('安全航道 · 带本港特产可上快船榜', 'Safe · Carry local cargo to race'),
+          : L('带本港特产 · 快捷航线可竞速', 'Local goods · Race on Quick sail'),
         L('青标减帆 · 勘察后登岛寻宝', 'Survey teal, then land for relics'),
         risk
           ? c.world.pirates[risk.id][c.lang] +
@@ -574,7 +585,8 @@ export function paint(ui, a, screen) {
         305,
       );
       line(skill.detail, 349, 13, jade, 20);
-      btn('depart', L('升帆出港', 'Set sail') + '    /    ' + w.paths[a.route], 371, a.depart, 1, 0, len, 47, 19);
+      btn('depart', L('快捷航线', 'Quick sail'), 371, () => a.depart(), 0, 0, half, 47, 16);
+      btn('castOff', L('自由远航', 'Open sea'), 371, () => a.depart(false, true), 1, half + 10, half, 47, 17);
     } else if (page === 'market') {
       const rated = speedReport(c, f);
       line(
@@ -599,18 +611,25 @@ export function paint(ui, a, screen) {
           gw = (len - 97) / 2;
         T(w.goods[i] + ' ×' + c.cargo[i], u, y + top, 81, 24, 15, i === port ? gold : ivory);
         T(cargoWeights[i] + L(' 吨 / 件', ' t / unit'), u, y + top + 24, 81, 21, 12, mist);
-        btn('buy' + i, L('买入 ', 'Buy ') + quote(c, port, i), top, () => mut(exchange(c, i, false)), 0, 85, gw, 46, 14);
-        btn(
-          'sell' + i,
-          L('卖出 ', 'Sell ') + quote(c, port, i, true),
-          top,
-          () => mut(exchange(c, i, true)),
-          2,
-          93 + gw,
-          gw,
-          46,
-          14,
-        );
+        const buy = quote(c, port, i),
+          sell = quote(c, port, i, true);
+        const full = occupied(c) >= capacity(c);
+        const trade = (selling) => {
+          const price = selling ? sell : buy;
+          if (!exchange(c, i, selling)) {
+            a.inform(
+              selling
+                ? L('舱内没有', 'No stock · ') + w.goods[i]
+                : full
+                  ? L('货舱已满 · 先卖出一件货物', 'Hold full · Sell an item first')
+                  : L('还差 ', 'Short ') + (buy - c.gold) + L(' 银', ' S'),
+            );
+            return;
+          }
+          a.save(w.goods[i] + '  ' + (selling ? '−1   ·   +' : '+1   ·   −') + price + L(' 银', ' S'));
+        };
+        btn('buy' + i, L('买入 ', 'Buy ') + buy, top, () => trade(false), full || c.gold < buy ? 5 : 0, 85, gw, 46, 14);
+        btn('sell' + i, L('卖出 ', 'Sell ') + sell, top, () => trade(true), c.cargo[i] ? 2 : 5, 93 + gw, gw, 46, 14);
       }
       const pages = a.stock.length / 4;
       btn('goodsPrev', '‹', 338, () => (a.stockPage = (a.stockPage + pages - 1) % pages), 0, 0, 42, 40, 20);
@@ -1020,7 +1039,14 @@ export function paint(ui, a, screen) {
       P(id, u, y + 110, 114);
       T(w.names[id], u + 126, y + 114, len - 127, 31, 21, gold, 0, true);
       T(
-        msg.job && !o.raid ? msg.job : L('击沉 ', 'Sunk ') + o.kills + L('    夺船 ', '  Captured ') + o.prizes,
+        o.roam
+          ? L('海获 +', 'Loot +') +
+              (o.roam.silver + 76 * o.kills + 90 * o.prizes) +
+              L(' 银 · 劫掠 ', ' S · Raids ') +
+              o.roam.infamy
+          : msg.job && !o.raid
+            ? msg.job
+            : L('击沉 ', 'Sunk ') + o.kills + L('    夺船 ', '  Captured ') + o.prizes,
         u + 126,
         y + 152,
         len - 127,
@@ -1079,7 +1105,8 @@ export function paint(ui, a, screen) {
       q = v.ships[v.active],
       d = a.duel,
       battle = page === 'duel',
-      m = a.offer.route;
+      r = !battle && v.roam,
+      m = r && a.nextTarget() ? 2 : a.offer.route;
     const left = X + 12,
       right = X + W - 12,
       top = Y + 12,
@@ -1153,12 +1180,17 @@ export function paint(ui, a, screen) {
     } else {
       const near = a.survey && distance(a.survey) <= surveyRadius(a.offer.talent),
         reef = Math.round((surveySail(a.offer.talent) - 0.01) * 100) + '%';
-      const tgt = a.survey && q.z > a.survey.z - 15 ? a.survey : v.goal;
+      const tgt = r ? a.heading() : a.survey && q.z > a.survey.z - 15 ? a.survey : v.goal;
       const heading = Math.atan2(tgt.x - q.x, q.z - tgt.z) - q.yaw;
       const angle = Math.atan2(Math.sin(heading), Math.cos(heading));
       const head = Math.abs(angle) < 0.09 ? '↑' : angle > 0 ? '↱' : '↰';
       center(
-        head + '  ' + (tgt === v.goal ? w.ports[dest] : w.wonders[dest]) + '    ' + distance(tgt) + ' m',
+        head +
+          '  ' +
+          (r ? chartName(a, tgt) : tgt === v.goal ? w.ports[dest] : w.wonders[dest]) +
+          '    ' +
+          distance(tgt) +
+          ' m',
         hint + 5,
         hy + (wide ? 4 : 0),
         hw - 10,
@@ -1190,9 +1222,26 @@ export function paint(ui, a, screen) {
               Math.ceil(target.hp)
         : near
           ? L('收帆至 ' + reef + ' 后勘察', 'Reef to ' + reef + ' and survey')
-          : tgt === v.goal
-            ? L('驶入金色航标  ·  可用领航', 'Reach gold beacon · Pilot available')
-            : L('靠近青色航标后收帆', 'Approach teal beacon, reduce sail');
+          : r
+            ? r.anchored
+              ? L('已抛锚 · 升帆或转向继续', 'At anchor · Steer or raise sail')
+              : tgt === v.goal
+                ? L('靠近金标后自主入港', 'Dock manually by the gold beacon')
+                : tgt === a.survey
+                  ? L('驶近后收帆勘察', 'Reef and survey at the mark')
+                  : tgt.patrol
+                    ? tgt.merchant
+                      ? L('30 米内可以招呼、补给或劫掠', 'Approach within 30 m to hail or raid')
+                      : L('海盗巡弋 · 35 米内交战', 'Pirate patrol · Hostile within 35 m')
+                    : [
+                        L('靠近石拱 · 探秘借风', 'Investigate the arch for a boost'),
+                        L('靠近灯塔 · 修复全队船帆', 'Approach to mend sails'),
+                        L('靠近残骸 · 打捞宝物', 'Approach to salvage'),
+                        L('靠近海湾 · 船体补给', 'Approach to repair hulls'),
+                      ][tgt.kind]
+            : tgt === v.goal
+              ? L('驶入金色航标  ·  可用领航', 'Reach gold beacon · Pilot available')
+              : L('靠近青色航标后收帆', 'Approach teal beacon, reduce sail');
       center(info, hint + 4, hy + (wide ? 31 : 23), hw - 8, 27, 14, near ? jade : ivory);
     }
     if (!battle) {
@@ -1303,7 +1352,7 @@ export function paint(ui, a, screen) {
               : L('金区按借风 F', 'Trim in gold F');
         b('trim', trim + '   ' + r.hits + '/3', rx, low, ww, k, a.interact, wind.green ? 1 : surge ? 2 : 0, '', 15);
       }
-      const extra = wide ? right - 139 : rx;
+      const extra = wide ? right - 139 : r && c.line.length === 1 ? right - rw : rx;
       const ey = wide ? top + 60 : low - 2 * k - 55;
       b(
         'pilot',
@@ -1331,6 +1380,62 @@ export function paint(ui, a, screen) {
           14,
         );
     }
+    if (r) {
+      const by = wide ? top + 113 : top + 198;
+      radar(B, a, left, by, wide ? 114 : 94);
+      const ax = wide ? right - 139 : rx,
+        ay = wide ? top + 60 + (c.line.length > 1 ? 96 : 48) : low - 2 * k - 103;
+      b(
+        'signals',
+        wide ? L('瞭望  N', 'Lookout N') : L('瞭望', 'Lookout'),
+        ax,
+        ay,
+        wide ? 139 : rw,
+        41,
+        a.orders,
+        2,
+        '',
+        14,
+      );
+      b(
+        'anchor',
+        (r.anchored ? L('起锚', 'Weigh') : L('抛锚', 'Anchor')) + (wide ? '  X' : ''),
+        wide ? ax : right - rw,
+        wide ? ay + 48 : ay,
+        wide ? 139 : rw,
+        41,
+        a.anchor,
+        r.anchored ? 1 : 0,
+        '',
+        14,
+      );
+      const loot = L('海获 ', 'Loot ') + (r.silver + 76 * a.offer.kills + 90 * a.offer.prizes) + L(' 银', ' S');
+      B(left, by + (wide ? 118 : 98), wide ? 114 : 94, 24);
+      center(loot, left, by + (wide ? 118 : 98), wide ? 114 : 94, 24, 13, gold);
+      const place = a.nearby(),
+        canDock = distance(v.goal) <= v.goal.radius;
+      const px = wide ? hint + 16 : right - Math.min(222, hw - 105),
+        pw = wide ? hw - 32 : Math.min(222, hw - 105);
+      const py = hy + (wide ? 109 : 123);
+      if (canDock) b('dock', L('入港 · ', 'Dock · ') + w.ports[dest] + (wide ? '  H' : ''), px, py, pw, 44, a.dock, 1);
+      if (place)
+        b(
+          'inspectSea',
+          (place.merchant
+            ? L('交涉 · ', 'Hail · ')
+            : place.kind === 2
+              ? L('打捞 · ', 'Salvage · ')
+              : L('探索 · ', 'Visit · ')) +
+            chartName(a, place) +
+            (wide && a.spotted < 0 ? '  G' : ''),
+          px,
+          py + (canDock ? 48 : 0),
+          pw,
+          44,
+          () => a.inspectSea(place),
+          1,
+        );
+    }
     // Put ephemeral actions after the held controls. Ink keeps their contact by slot.
     if (!battle && a.spotted >= 0) {
       const d = describeFind(a.spotted, c.lang);
@@ -1338,7 +1443,7 @@ export function paint(ui, a, screen) {
         'collect',
         (d.type === 'wreck' ? L('打捞', 'Salvage') : L('调查', 'Inspect')) + '  ·  ' + d.name + (wide ? '  G' : ''),
         hint + 16,
-        hy + (wide ? 111 : 126),
+        hy + (wide ? 111 : 126) + (r ? 50 : 0),
         hw - 32,
         44,
         a.collect,
@@ -1347,13 +1452,16 @@ export function paint(ui, a, screen) {
         16,
       );
     }
+    if (wide) B(X + W / 2 - 176, bot - 30, 352, 29);
     if (wide)
       center(
         battle
           ? L('WASD 移动     Q 格挡     E 攻击     F 闪避', 'WASD move     Q guard     E attack     F evade')
-          : m === 0
-            ? L('A D 转向   W S 调帆   F 借风   G 调查', 'A D steer    W S sails    F trim    G inspect')
-            : L('A D 转向   W S 调帆   Q E 舷炮   F 互动', 'A D steer    W S sails    Q E guns    F action'),
+          : r && !target
+            ? L('A D 转向   W S 调帆   N 瞭望   G 互动', 'A D steer   W S sails   N lookout   G interact')
+            : m === 0
+              ? L('A D 转向   W S 调帆   F 借风   G 调查', 'A D steer    W S sails    F trim    G inspect')
+              : L('A D 转向   W S 调帆   Q E 舷炮   F 互动', 'A D steer    W S sails    Q E guns    F action'),
         X + W / 2 - 180,
         bot - 29,
         360,
@@ -1389,7 +1497,30 @@ export function paint(ui, a, screen) {
       pos.remain +
       L(' 海里', ' nm');
     center(readout, ox + 6, oy + size + 42, size - 12, 31, 14, ivory);
-    K('resumeCourse', L('继续航行', 'Resume sailing'), ox + 12, oy + size + 80, size - 24, 46, a.course, 1);
+    if (v.roam)
+      K(
+        'redirect',
+        L('改换目的港', 'Change port'),
+        ox + size / 2 + 4,
+        oy + size + 80,
+        size / 2 - 16,
+        46,
+        () => {
+          a.list = 0;
+          a.go('redirect');
+        },
+        2,
+      );
+    K(
+      'resumeCourse',
+      L('继续航行', 'Resume sailing'),
+      ox + 12,
+      oy + size + 80,
+      v.roam ? size / 2 - 16 : size - 24,
+      46,
+      a.course,
+      1,
+    );
   }
   function modal() {
     const width = Math.min(W - 22, 390),
@@ -1397,11 +1528,32 @@ export function paint(ui, a, screen) {
       y = Y + H / 2 - 117,
       lose = page === 'lost';
     card(x, y, width, 234);
-    center(lose ? L('救援船抵达', 'Rescued') : L('暂歇', 'Pause'), x, y + 15, width, 43, 25, gold, true);
+    const risk =
+      !lose &&
+      (a.v.t > 30 ||
+        a.offer.island ||
+        a.offer.discovery ||
+        a.offer.prizes ||
+        a.offer.kills ||
+        a.offer.finds?.claimed.length ||
+        a.v.roam?.silver);
+    const confirm = risk && a.abandonAt === a.epoch;
     center(
-      lose
-        ? L('保留船只与货物，回港重新整备', 'Ships and goods safe. Refit in port.')
-        : L('海洋与甲板战斗均已暂停', 'The action is paused'),
+      confirm ? L('放弃本次航程？', 'Abandon voyage?') : lose ? L('救援船抵达', 'Rescued') : L('暂歇', 'Pause'),
+      x,
+      y + 15,
+      width,
+      43,
+      25,
+      gold,
+      true,
+    );
+    center(
+      confirm
+        ? L('未入港的海获和探索记录将丢失', 'Unsaved finds and voyage earnings will be lost.')
+        : lose
+          ? L('保留船只与货物，回港重新整备', 'Ships and goods safe. Refit in port.')
+          : L('海洋与甲板战斗均已暂停', 'The action is paused'),
       x + 10,
       y + 61,
       width - 20,
@@ -1415,12 +1567,27 @@ export function paint(ui, a, screen) {
       y + 106,
       width - 44,
       46,
-      lose ? () => a.depart(!!a.offer?.finale) : a.pause,
+      lose ? () => a.depart(!!a.offer?.finale, !!a.v?.roam) : a.pause,
       1,
     );
-    K('return', L('撤回港口', 'Return to port'), x + 22, y + 167, width - 44, 44, a.abort);
+    K(
+      'return',
+      confirm ? L('确认放弃 · 撤回港口', 'Abandon and return') : L('撤回港口', 'Return to port'),
+      x + 22,
+      y + 167,
+      width - 44,
+      44,
+      () => {
+        if (risk && !confirm) {
+          a.abandonAt = a.epoch;
+          a.focus = -1;
+        } else a.abort();
+      },
+      confirm ? 3 : 0,
+    );
   }
-  if (page === 'course') course();
+  if (['scope', 'parley', 'redirect'].includes(page)) paintHelm(ui, a, screen);
+  else if (page === 'course') course();
   else if (page === 'shore') paintShore(ui, a, screen);
   else if (page === 'sea' || page === 'duel') voyage();
   else if (page === 'pause' || page === 'lost') modal();

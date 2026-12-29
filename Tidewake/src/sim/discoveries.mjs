@@ -687,9 +687,17 @@ export function claimFind(f) {
   f.ready = -1;
   return id;
 }
-export function settleFinds(c, f) {
+export function settleFinds(c, f, earlier = []) {
   const result = { silver: 0, ids: [], blueprints: [] };
-  if (!f || f.paid || f.day !== c.day || f.from !== c.port || c.discoveries.last >= f.day) return result;
+  if (c.discoveries.last >= c.day) return result;
+  // Validate the whole voyage against one departure ledger. Logging a first
+  // find can change the roll for another route sharing that landmark.
+  const receipts = [...earlier, f].filter((visit) => validReceipt(c, visit));
+  for (const visit of receipts) recordFinds(c, visit, result);
+  return result;
+}
+function validReceipt(c, f) {
+  if (!f || f.paid || f.day !== c.day || f.from !== c.port) return false;
   // A receipt belongs to this departure. Resolve the rolls again before
   // writing the log, even if the temporary offer was copied or restored.
   if (
@@ -702,13 +710,17 @@ export function settleFinds(c, f) {
     f.claimed.length > 2 ||
     new Set(f.claimed).size !== f.claimed.length
   )
-    return result;
+    return false;
   const expected = planFinds(c, f.dest, f.mode, f.companion);
-  if (f.seed !== expected.seed || f.sea !== expected.sea || f.land !== expected.land) return result;
-  if (!Array.from(f.claimed).every((id) => id >= 0 && (id === f.sea || (f.landed === true && id === f.land)))) return result;
+  if (f.seed !== expected.seed || f.sea !== expected.sea || f.land !== expected.land) return false;
+  if (!Array.from(f.claimed).every((id) => id >= 0 && (id === f.sea || (f.landed === true && id === f.land)))) return false;
+  return true;
+}
+function recordFinds(c, f, result) {
   f.paid = true;
   c.discoveries.last = f.day;
   for (const id of f.claimed) {
+    if (result.ids.includes(id)) continue;
     const first = !c.discoveries.found[id];
     c.discoveries.found[id] = true;
     result.ids.push(id);

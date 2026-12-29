@@ -1,3 +1,4 @@
+import { keepClear } from './roaming.mjs';
 import { stepWeather } from './weather.mjs';
 
 // Metres, seconds and radians. A positive turn brings the bow from -Z towards +X.
@@ -37,7 +38,7 @@ export function assistSail(ship, mode, distance, reef = 1) {
   return clamp((target - ship.sail) * 6);
 }
 
-function makeShip({ kind, name, mods = [], crew = [] }, index, flank = 0) {
+export function makeShip({ kind, name, mods = [], crew = [] }, index, flank = 0) {
   const [hull, speed, helm, volley, reload, length, beam] = HULLS[kind];
   const enemy = flank !== 0;
   const has = (id) => mods.includes(id) || crew.includes(id);
@@ -280,6 +281,8 @@ function advanceShots(v, dt) {
 // instead of ramming the bow. Match speed when in station and reef when ahead.
 function autopilot(v, ship) {
   const lead = v.ships[v.active];
+  // A fast ship can break contact and resume exploration.
+  if (v.roam && ship.enemy && distance(ship, lead) > 78) return { steer: 0, sail: -1 };
   const side = ship.enemy ? ship.flank : station[(ship.index - lead.index + 3) % 3];
   const lateral = side * (ship.boss ? (ship.phase2 ? 13 : 23) : ship.enemy ? 21 : 9);
   const aft = ship.enemy ? 0 : 9;
@@ -316,7 +319,7 @@ function navigate(v, ship, orders, dt) {
   // A soft helm assist pulls the bow towards open water at the edges of the chart.
   const nx = clamp(x, -25, 25) - x,
     nz = clamp(z, v.goal.z - 9, 29) - z;
-  if (nx || nz) {
+  if (!v.roam && (nx || nz)) {
     const bend = clamp(Math.hypot(nx, nz) / 6, 0, 1);
     const back = angle(Math.atan2(nx, -nz) - ship.yaw);
     steer += (clamp(2 * back) - steer) * bend;
@@ -332,7 +335,7 @@ function navigate(v, ship, orders, dt) {
   ship.windFactor = clamp((wind + 0.82) * 1.23, 0, 1) * (1 - 0.13 * (wind - 0.35) ** 2);
   const pull = (0.2 + 0.8 * ship.sailHp) * ship.windFactor;
   const drive = ship.kind === 'turtle' ? Math.max(0.48, pull) : pull;
-  const surge = !ship.enemy && v.race?.burstUntil > v.t ? 1.36 : 1;
+  const surge = !ship.enemy && (v.race?.burstUntil > v.t || v.roam?.boostUntil > v.t) ? 1.36 : 1;
   const target =
     ship.topSpeed * surge * drive * ship.sail * (1 - 0.23 * Math.abs(ship.rudder)) * (v.weather ? ship.windScale : 1);
   ship.speed += (target - ship.speed) * (1 - Math.exp(-dt * (target > ship.speed ? 0.47 : 0.66)));
@@ -342,6 +345,11 @@ function navigate(v, ship, orders, dt) {
     ship.x += ship.currentX * dt;
     ship.z += ship.currentZ * dt;
   }
+  if (v.roam?.anchored && ship.index === v.active) {
+    ship.x = x;
+    ship.z = z;
+    ship.rudder = ship.speed = ship.turnRate = ship.sail = 0;
+  }
   ship.left = Math.max(0, ship.left - dt);
   ship.right = Math.max(0, ship.right - dt);
   ship.hp = Math.min(ship.maxHp, ship.hp + ship.repair * dt);
@@ -349,7 +357,7 @@ function navigate(v, ship, orders, dt) {
 
 // Keep adjacent hulls apart, including two ships meeting bow-on. Push equally
 // along the axis needing least clearance, avoiding a heading or velocity reset.
-function separate(a, b) {
+function separate(a, b, fixed = false) {
   const dx = b.x - a.x,
     dz = b.z - a.z;
   if (dx * dx + dz * dz > 225) return;
@@ -376,6 +384,11 @@ function separate(a, b) {
       nx = gap < 0 ? -x : x;
       nz = gap < 0 ? -z : z;
     }
+  }
+  if (fixed) {
+    a.x -= depth * nx;
+    a.z -= depth * nz;
+    return;
   }
   a.x -= (depth * nx) / 2;
   a.z -= (depth * nz) / 2;
@@ -425,6 +438,11 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
     for (let j = 0; j < i; j++) separate(live[i], live[j]);
   }
   for (const ship of live) {
+    if (v.roam) {
+      for (const other of v.roam.contacts ?? []) if (!other.taken && other.merchant) separate(ship, other, true);
+      keepClear(v.roam, ship);
+      continue;
+    }
     ship.x = clamp(ship.x, -33, 33);
     ship.z = clamp(ship.z, v.goal.z - 17, 40);
   }
@@ -436,10 +454,12 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
   }
   const flagship = v.ships[v.active];
   if (
+    (!v.roam || input.dock) &&
     alive(flagship) &&
     distance(flagship, v.goal) <= v.goal.radius &&
     (!v.requireClear || !v.ships.some((ship) => ship.enemy && alive(ship)))
   ) {
+    if (v.roam) v.roam.docked = true;
     v.status = 'won';
     event(v, 'arrive', flagship);
   }

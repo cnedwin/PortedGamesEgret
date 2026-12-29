@@ -28,6 +28,31 @@ try {
   const shot = await matchBaseline(page, game, 'harbour');
   checks.push([shot.passed || shot.written, 'Harbour baseline ' + (shot.share * 100).toFixed(2) + '%']);
   const initial = JSON.stringify((await get()).log);
+  await hit('roam');
+  await until(page, () => window.tidewake.state.sea?.t > 0.1);
+  await hit('anchor');
+  const open = await get();
+  checks.push([open.sea.roam.anchored && open.sea.goal.z < -700, 'Open sailing and manual anchoring']);
+  await hit('signals');
+  await hit('signal0');
+  await hit('pilot');
+  await until(page, () => window.tidewake.state.buttons.some((b) => b.id === 'inspectSea'), 20);
+  await hit('inspectSea');
+  await hit('greet');
+  await hit('farewell');
+  await hit('course');
+  await hit('redirect');
+  await hit('toPort3');
+  const diverted = await get();
+  checks.push([
+    diverted.dest === 3 && diverted.sea.roam.silver === 12 && diverted.sea.t > open.sea.t,
+    'Hail a trader, keep the gift and voyage clock after changing destination',
+  ]);
+  await hit('pause');
+  await hit('return');
+  checks.push([(await get()).page === 'pause', 'Unbanked voyage needs confirmation before abandonment']);
+  await hit('return');
+  checks.push([JSON.stringify((await get()).log) === initial, 'Abandonment grants no money or discoveries']);
   await hit('lookout');
   await hit('panLeft');
   const left = await get();

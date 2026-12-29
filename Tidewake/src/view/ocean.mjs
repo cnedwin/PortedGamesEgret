@@ -1,3 +1,4 @@
+import { createOpenSea } from './open-sea.mjs';
 import { berths, berthShift } from './berths.mjs';
 import { createEncounter } from './encounter.mjs';
 import { Mesh3D, Object3D, createUnlitMaterial3D, disposeSubtree3D } from '@egret/engine/world3d';
@@ -146,14 +147,32 @@ function lens() {
       d = max(29, max(spread, height / 0.72) * 1.13 + (back - front) * cos(tilt) * 0.34);
     } else {
       camera.fov = 48;
-      a = (landscape ? 0.407 : 0.31) - actor.yaw;
-      tilt = landscape ? 0.204 : 0.294;
+      a = (v.roam ? (landscape ? 0.12 : -0.036) : landscape ? 0.407 : 0.31) - actor.yaw;
+      tilt = v.roam ? (landscape ? 0.17 : 0.155) : landscape ? 0.204 : 0.294;
       d = max(23, 2.08 * length, (1.52 * length) / aspect);
       ty = landscape ? 3.05 : 2.65;
+      if (v.roam) {
+        d = Math.max(d, landscape ? 26 : 37);
+        ty = landscape ? 4.25 : 5;
+      }
       const ahead = landscape ? 4.05 : 3.5;
       const slide = ahead * sin(a + actor.yaw) + length * 0.076;
       tx += ahead * sin(actor.yaw) - slide * cos(a);
       tz += slide * sin(a) - ahead * cos(actor.yaw);
+      // Anchorages are offset from the rocks. Look towards the actual
+      // landmark even when a crosswind put it abaft the beam.
+      if (v.roam?.anchored) {
+        const r = v.roam;
+        const i = r.sites.findIndex((site) => distance(site, actor) < 15);
+        const focus = i >= 0 ? r.blocks[i] : r.contacts.find((c) => !c.taken && distance(c, actor) < 30);
+        if (focus) {
+          const bearing = atan2(focus.x - actor.x, actor.z - focus.z);
+          a = (landscape ? 0.29 : 0.135) - bearing;
+          tx = actor.x + sin(bearing) * 5;
+          tz = actor.z - cos(bearing) * 5;
+          tilt = landscape ? 0.205 : 0.235;
+        }
+      }
     }
     if (tracked !== v.active && !snap) {
       // Preserve the old heading across the handoff, then follow the new helm.
@@ -187,7 +206,13 @@ function flotilla(root, water) {
   }
   return (t, dt, v, harbor, reduced) => {
     for (const list of pool.values()) for (const ship of list) ship.used = false;
-    for (const s of v.ships) {
+    const contacts = harbor ? null : v.roam?.contacts;
+    // Distant sails use one mesh. Once close enough to hail, give them the
+    // same hull, rigging, cloth and sea motion as the player's own fleet.
+    for (let i = 0; i < v.ships.length + (contacts?.length || 0); i++) {
+      const npc = i >= v.ships.length;
+      const s = npc ? contacts[i - v.ships.length] : v.ships[i];
+      if (npc && (s.taken || distance(s, v.ships[v.active]) > 65)) continue;
       const key = s.kind + (s.enemy ? ' pirate' : ' fleet');
       let list = pool.get(key);
       if (!list) pool.set(key, (list = []));
@@ -546,6 +571,7 @@ export function createOcean(scene) {
   const root = scene.addChild(new Object3D());
   root.name = 'Tidewake | ships and signals';
   const sea = createSea(scene),
+    openSea = createOpenSea(root, sea),
     boats = flotilla(root, sea),
     encounter = createEncounter(root, sea),
     cameraRig = lens();
@@ -559,11 +585,19 @@ export function createOcean(scene) {
     const { ammo = 'solid', survey = null, reduced = false } = options;
     const tick = reduced ? 0 : t;
     sea.update(tick, v, harbor, portIndex, camera.aspect);
+    openSea(harbor ? null : v, portIndex, tick, 65);
     boats(tick, dt, v, harbor, reduced);
     const combat = cameraRig(camera, dt, tick, v, harbor, berths[portIndex], options);
+    // Fog describes horizontal visibility. The overhead battle camera can
+    // rise by a mast length or more, especially on narrow screens.
+    if (v.roam && combat) {
+      const height = max(0, camera.position[1] - 12);
+      scene.fog.near += height;
+      scene.fog.far += height;
+    }
     lead(v.ships[v.active], !harbor && (combat || v.ships.length > 1));
-    anchor(harbor ? null : v.goal, camera, tick);
-    compass(harbor ? null : survey, camera, tick);
+    anchor(harbor || (v.roam && distance(v.ships[v.active], v.goal) > 145) ? null : v.goal, camera, tick);
+    compass(harbor || (v.roam && survey && distance(v.ships[v.active], survey) > 125) ? null : survey, camera, tick);
     port(v, ammo, combat);
     starboard(v, ammo, combat);
     guns.update(v, dt, harbor, reduced);

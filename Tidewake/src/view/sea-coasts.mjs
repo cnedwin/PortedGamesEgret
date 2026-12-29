@@ -2,6 +2,7 @@
 // across ports, rebuilding only the current waterfront and sailing lane.
 import { createGeometry3D, linearColor3D, Mesh3D } from '@egret/engine/world3d';
 
+import { islets } from './islets.mjs';
 import { buildPortTown } from './port-towns.mjs';
 import { addLandmark, buildForeignTown, foreignHeadland, foreignRegions, harbours } from './world-harbours.mjs';
 import { noiseField } from './sea-sky.mjs';
@@ -540,6 +541,12 @@ export function buildHarbourIcon(port, material) {
   const b = builder(73 + port, material, port, true);
   addLandmark(b, port, crag);
   return b.mesh(harbours[port - 4][0]);
+}
+
+export function buildIslet(kind, port, material, leafMaterial) {
+  const b = builder(571 + port * 4 + kind, material, port, true, leafMaterial);
+  const name = islets[kind](b, port, { tree, crag, tern, roof, palette: regions[port] });
+  return b.mesh(name);
 }
 
 export function buildQuay(port, material, leafMaterial) {

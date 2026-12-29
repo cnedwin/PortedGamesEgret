@@ -48,8 +48,8 @@ function sampleCurrent(ship, w, t, cell, gust, observer) {
   const spin = (cell.spin * w.turn * local) / Math.max(d, 0.35 * cell.radius, 1);
   const tide = w.phase + t * 0.125 - 0.019 * ship.z;
   const stream = 0.14 + 0.19 * Math.sin(0.018 * ship.z) ** 2;
-  const channel = smooth((33 - Math.abs(ship.x)) / 9);
-  const sheltered = smooth((ship.z + (w.channelLength ?? 180)) / 29) * smooth((40 - ship.z) / 23);
+  const channel = w.openSea ? 1 : smooth((33 - Math.abs(ship.x)) / 9);
+  const sheltered = w.openSea ? 1 : smooth((ship.z + (w.channelLength ?? 180)) / 29) * smooth((40 - ship.z) / 23);
   ship.currentX = (stream * Math.sin(tide) - spin * dz) * channel * sheltered;
   ship.currentZ = (0.12 * Math.cos(tide * 0.82) - 0.08 + spin * dx) * sheltered;
   ship.exposure = local;

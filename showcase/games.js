@@ -12,8 +12,13 @@ export const GAMES = [
     ],
     zh: "航海世家", en: "House of Sails",
     genre: { zh: "航海冒险 RPG", en: "Seafaring RPG" },
-    summary: { zh: "从泉州双塔下启航，追查双灯疑案。在世界各地的 28 座历史港口，点「观港」越过船帆看街市。沿途签商约、请向导上船，靠两封回信换来当地造船图。", en: "Sail from the twin pagodas of Quanzhou to investigate the mystery of the two lights. Choose Harbour at any of 28 historic ports to look past the sails. Trade, hire guides and exchange letters for ship plans." },
+    summary: { zh: "从泉州扬帆，驶向 28 座历史港口。出港后去石拱下探秘、打捞沉船，或追上远处的商船换补给。也可以拉开炮线迎击海盗。途中随时抛锚、改港，何时靠岸由你决定。", en: "Sail from Quanzhou across a network of 28 historic ports. Investigate the sea arch, salvage wrecks, trade for supplies or turn your guns on pirates. Drop anchor, change course and decide when to dock." },
     features: [
+      {
+        title: { zh: "瞭望、抛锚与改航", en: "Open sea, on your terms" },
+        description: { zh: "选自由远航，从瞭望里标记船影或岛礁。追上商船可以打招呼、换补给，也可以冒着损失声望的风险劫掠。遭遇海盗时拉开炮线，用链弹打坏船帆，靠近后抛钩登船。", en: "Pick Open sea and mark an island or sail in the lookout. Hail a trader for supplies, or risk your standing by raiding. Fire chain shot at pirate sails and close in to board." },
+        source: 'src/sim/crossing.mjs',
+      },
       {
         title: { zh: "28 港与 48 条双向航线", en: "28 ports, 48 sea lanes" },
         description: { zh: "打开环球志选定目的地。想去檀香山，可以沿长崎外海东渡太平洋。在航海图上看风雨、估运费，比较两地收购价再决定带什么货。", en: "Plot a voyage to Honolulu across the Pacific by way of Nagasaki. Check the weather, freight and local prices before you load the hold." },
@@ -28,11 +33,6 @@ export const GAMES = [
         title: { zh: "七种龙骨与十二张地方船图", en: "Seven hulls and twelve regional plans" },
         description: { zh: "在同一航区的两港分别回信，解锁当地船图。把单桅快艇换成三角帆船，或在西班牙大帆船的龙骨上装配哈瓦那炮舰，比较转向、速度和火力。", en: "Answer two port letters to unlock a local design. Rig a lateen dhow or fit out a Havana warship on a Spanish hull, trading speed and handling for firepower." },
         source: 'src/view/ship.mjs',
-      },
-      {
-        title: { zh: "借风抢占炮位", en: "Sailing into gun range" },
-        description: { zh: "观察风向与洋流，把黑帆号引入舷炮射界。用实心弹轰击船身，或换链弹打坏船帆，靠近后抛钩登船。", en: "Use the wind and current to bring the Black Sail into broadside range. Batter the hull with round shot or shred the sails with chain shot and close in to board." },
-        source: 'src/sim/naval.mjs',
       },
       {
         title: { zh: "船长与船员", en: "Captain and crew" },

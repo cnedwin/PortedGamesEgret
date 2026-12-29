@@ -59,9 +59,9 @@ Play 30 Egret demos in your browser (13 2D, 17 3D). Each case study includes gam
 
 ### 航海世家 · House of Sails
 
-从泉州双塔下启航，追查双灯疑案。在世界各地的 28 座历史港口，点「观港」越过船帆看街市。沿途签商约、请向导上船，靠两封回信换来当地造船图。
+从泉州扬帆，驶向 28 座历史港口。出港后去石拱下探秘、打捞沉船，或追上远处的商船换补给。也可以拉开炮线迎击海盗。途中随时抛锚、改港，何时靠岸由你决定。
 
-Sail from the twin pagodas of Quanzhou to investigate the mystery of the two lights. Choose Harbour at any of 28 historic ports to look past the sails. Trade, hire guides and exchange letters for ship plans.
+Sail from Quanzhou across a network of 28 historic ports. Investigate the sea arch, salvage wrecks, trade for supplies or turn your guns on pirates. Drop anchor, change course and decide when to dock.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Tidewake/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/tidewake) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/tidewake) · [游戏指南 / Guide](Tidewake/README.md)
 
