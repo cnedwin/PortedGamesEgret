@@ -1019,11 +1019,12 @@ export function paint(ui, a, screen) {
       }[part];
       const readout = !line ? issue ? issue + '  ' + Math.ceil(systemDamage(q)[part]*100) + '%' : msg
         : !line.valid ? L('瞄向两舷射界内 · 松开取消', 'Outside gun arc · Release to cancel')
+        : line.blocked ? L('礁石挡住炮线 · 转舵绕行', 'Rock in the way · Turn clear')
         : !line.ready ? side + L('装填中 ', ' reload ') + line.reload.toFixed(1) + ' s'
         : side + ' · ' + (line.inRange ? '' : L('极限 ', 'Max ')) + line.distance.toFixed(1) + ' m  /  ' +
           line.flightTime.toFixed(2) + ' s  ·  ' + L('松开发炮', 'Release');
       center(readout, hint + 12, hy + (wide ? 53 : 50), hw - 24, 22, 14,
-        line ? !line.valid ? red : line.ready ? gold : mist : part || warn ? red : mist, !!line || !!part || warn);
+        line ? !line.valid || line.blocked ? red : line.ready ? gold : mist : part || warn ? red : mist, !!line || !!part || warn);
     }
     const ctrl = (id, name, x, y, s = 0, width = k) =>
       b(id, wide ? name : name.replace(/ [QEF]$/, ''), x, y, width, k, null, s, id, wide ? 17 : 15);

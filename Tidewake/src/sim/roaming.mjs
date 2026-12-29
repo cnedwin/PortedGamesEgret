@@ -50,11 +50,11 @@ export function startRoam(v, dest) {
 
 export function keepClear(r, s) {
   const bow = s.length / 2;
-  for (const b of r.blocks) {
+  for (const b of r.reefs ?? r.blocks) {
     const dx = s.x - b.x,
       dz = s.z - b.z;
-    if (b.radius) {
-      const limit = b.radius + bow;
+    if (b.radius || b.r) {
+      const limit = (b.radius ?? b.r) + bow;
       if (Math.abs(dx) >= limit || Math.abs(dz) >= limit) continue;
       const d = Math.hypot(dx, dz);
       if (d < limit) {

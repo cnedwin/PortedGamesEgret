@@ -28,6 +28,7 @@ import { prepareSailingPrograms, prepareWaterProgram } from './view/sea.mjs';
 import { createDuelView, createStudy } from './view/duel.mjs';
 import { createSound } from './audio.mjs';
 import { createInk } from './ink.mjs';
+import { clearChannel, obscured } from './sim/seamanship.mjs';
 import { muster } from './sim/strait.mjs';
 import { bindGunnery } from './gunnery.mjs';
 import { paint } from './screens.mjs';
@@ -529,7 +530,7 @@ async function main() {
     canBoard() {
       const e = a.nextTarget(),
         q = a.v.ships[a.v.active];
-      return !!e && distance(q, e) <= 11 && (e.sailHp < 0.65 || e.hp < e.maxHp * 0.55);
+      return !!e && distance(q, e) <= 11 && !obscured(a.v,q.x,q.z,e.x,e.z) && (e.sailHp < 0.65 || e.hp < e.maxHp * 0.55);
     },
     interact() {
       const fighting = a.v.roam && a.nextTarget();
@@ -878,6 +879,7 @@ async function main() {
             v.weather.reef,
           );
       }
+      if(a.auto && !x) clearChannel(v,q,order);
       const crates = v.wrecks.length;
       stepVoyage(v, order, dt);
       if (v.wrecks.length < crates) notice(L('战利品已沉入海底', 'Unclaimed cargo sank'));
@@ -903,6 +905,8 @@ async function main() {
           if (v.ships[e.shipIndex].raider) a.offer.raid.defeated = true;
           if (v.ships[e.shipIndex].boss) a.offer.flagshipDown = true;
         }
+        if (e.type === 'hit' && e.stern && e.sourceIndex === v.active)
+          notice(L('纵射命中 · 敌舵受创', 'Stern rake · Rudder hit'));
         if (e.type === 'breach' && c.line.length > 1)
           notice(L('黑帆号装甲已破 · 僚舰可协同击沉', 'Citadel breached · Escorts can finish the job'));
         if (e.type === 'rage') notice(L('黑帆号逼近 · 重炮射程 27 米', 'Black Sail closing · Heavy guns 27 m'));

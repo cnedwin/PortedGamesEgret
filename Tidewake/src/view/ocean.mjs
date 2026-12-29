@@ -1,3 +1,4 @@
+import { createStraitReefs } from './strait-reefs.mjs';
 import { createOpenSea } from './open-sea.mjs';
 import { berths, berthShift } from './berths.mjs';
 import { createEncounter } from './encounter.mjs';
@@ -307,6 +308,9 @@ function flotilla(root, water) {
       boat.pitch = mix(boat.pitch, (motion * (bow - stern)) / (2 * r), k);
       const heel = harbor ? 0 : s.turnRate * s.speed * 0.027 - sin(v.wind - yaw) * s.sail * 0.034;
       const loss = harbor || npc ? 0 : clamp(1 - s.hp / s.maxHp);
+      const boom = s.broadside;
+      const kick = !reduced && !harbor && !surveyHull && boom && v.t-boom.t<0.74 ?
+        Math.sin((v.t-boom.t)*11) * Math.exp(-5*(v.t-boom.t)) * boom.side * boom.weight * 0.096 : 0;
       const lastHit = s.impacts?.at(-1);
       let listMoment = 0, recoil = 0;
       if (lastHit && loss > 0) {
@@ -328,7 +332,7 @@ function flotilla(root, water) {
         .setPosition(x, boat.bob - (s.draft ?? 0) - 0.055 - 0.24 * loss * loss - drop, z)
         .setRotation(0, -yaw, 0)
         .rotateOnAxis(xAxis, boat.pitch + pitch - recoil * (lastHit?.z ?? 0))
-        .rotateOnAxis(zAxis, boat.roll + roll + recoil * (lastHit?.x ?? 0));
+        .rotateOnAxis(zAxis, boat.roll + kick + roll + recoil * (lastHit?.x ?? 0));
       const state = boat.state;
       state.sail = harbor ? 1 : s.sail;
       state.sailAngle = harbor ? undefined : s.sailAngle;
@@ -530,7 +534,7 @@ function gunDirector(root) {
     if (previous) for (const line of previous) line.visible = false;
     if (!sight) return;
     const { spread, yaw, distance: d, valid, ready, ammo, inRange } = sight;
-    const tint = !valid ? 0xff5440 : !ready ? 0x9ab4c5 : !inRange ? 0xff9c36 :
+    const tint = !valid || sight.blocked ? 0xff5440 : !ready ? 0x9ab4c5 : !inRange ? 0xff9c36 :
       ammo === 'grape' || ammo === 'chain' ? cyan : gold;
     if (!patterns.has(spread)) {
       const lines = [curve(ammo, false)];
@@ -709,6 +713,7 @@ export function createOcean(scene, game, sky) {
   const root = scene.addChild(new Object3D());
   root.name = 'Tidewake | ships and signals';
   const sea = createSea(scene, sky),
+    reefs = createStraitReefs(root,sea),
     openSea = createOpenSea(root, sea),
     boats = flotilla(root, sea),
     wreckage = createWreckage(root, sea),
@@ -745,6 +750,7 @@ export function createOcean(scene, game, sky) {
     }
     openSea(harbor ? null : v, portIndex, tick, 65);
     const quiet = harbor || !!options.surveyHull;
+    reefs(quiet ? null : v, tick);
     boats(tick, dt, v, harbor, reduced, options.surveyHull);
     const focus = cameraRig(camera, dt, tick, v, harbor, berths[portIndex], options);
     const combat = focus?.hp > 0 && v.status === 'sailing';
