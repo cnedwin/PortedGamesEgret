@@ -9,8 +9,8 @@ const face = new Set([
   0xab6249, 0xe7a077, 0xc88a6a, 0x9b583f, 0x974b43, 0xc97462, 0x49262a, 0xf0dbbf, 0x412627, 0x241822, 0x19161a, 0x362831,
   0x513834, 0x281f26, 0xf8e2c1, 0x805449,
 ]);
-let livery;
-function swatches() {
+let livery, loom;
+function* swatches() {
   const noise = noiseField(),
     width = 256,
     height = 512,
@@ -20,6 +20,7 @@ function swatches() {
     mr = new Uint8Array(count * 4),
     relief = new Float32Array(count);
   for (let i = 0; i < count; i++) {
+    if (i && !(i % 4096)) yield;
     const x = i % width,
       y = (i >> 8) % 128,
       s = i >> 15;
@@ -62,6 +63,7 @@ function swatches() {
     relief[i] = h;
   }
   for (let i = 0; i < count; i++) {
+    if (i && !(i % 8192)) yield;
     const dx = relief[i % width ? i - 1 : i + 255] - relief[(i + 1) % width ? i + 1 : i - 255];
     const dy = relief[Math.max(i - width, 0)] - relief[Math.min(i + width, count - 1)];
     const n = 127 / Math.hypot(1, dx, dy);
@@ -81,6 +83,21 @@ function swatches() {
     environmentIntensity: 0.69,
   });
 }
+// Share the same fabric atlas between the crew study and the boarding deck.
+export function* weaveFabric() {
+  // A portrait opened mid-build finishes the same atlas as the deck.
+  while (!livery) {
+    loom ??= swatches();
+    const part = loom.next();
+    if (!part.done) yield;
+    else {
+      livery = part.value;
+      loom = null;
+    }
+  }
+  return livery;
+}
+
 export function tailor(b) {
   const geo = b.build(),
     uv = new Float32Array((b.positions.length / 3) * 2);
@@ -128,7 +145,11 @@ export function tailor(b) {
     uv[k + 1] = (s + 0.5 + Math.max(-0.443, Math.min(0.443, scale * (y - mid) + 0.45 * z - 0.17 * x))) / 4;
   }
   geo.setAttribute('uv', new Attribute3D(uv, 2));
-  const obj = new Mesh3D(geo, (livery ??= swatches()));
+  if (!livery) {
+    const fabric = weaveFabric();
+    while (!fabric.next().done) { /* The crew portrait is requested directly. */ }
+  }
+  const obj = new Mesh3D(geo, livery);
   obj.castShadow = true;
   return obj;
 }

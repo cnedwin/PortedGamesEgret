@@ -101,6 +101,12 @@ function skyProbe(size, dusk = false) {
   return { step, finish: () => new CubeTexture3D(faces, { mipmaps: true }) };
 }
 
+export function* skyRows(size) {
+  const sky = skyProbe(size);
+  while (sky.step()) yield;
+  return sky.finish();
+}
+
 export function seaSky(size = 416, dusk = false) {
   const sky = skyProbe(size, dusk);
   while (sky.step()) { /* Small secondary skies build synchronously. */ }

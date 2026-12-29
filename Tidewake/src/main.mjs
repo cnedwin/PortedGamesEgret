@@ -26,7 +26,7 @@ import {
 import { createOcean } from './view/ocean.mjs';
 import { prepareSky } from './view/sea-sky.mjs';
 import { prepareSailingPrograms, prepareWaterProgram } from './view/sea.mjs';
-import { createDuelView, createStudy } from './view/duel.mjs';
+import { buildDeck, prepareDeckPrograms, createStudy } from './view/duel.mjs';
 import { createSound } from './audio.mjs';
 import { createInk } from './ink.mjs';
 import { deckKeys } from './deck-keys.mjs';
@@ -125,6 +125,7 @@ async function main() {
   renderer.shadowsEnabled = true;
   const scene = new Scene3D();
   let deck,
+    deckParts,
     fightingAs = -1,
     shoreView,
     island;
@@ -226,6 +227,10 @@ async function main() {
     gunnery.cancel();
     if (page === 'sea' || page === 'duel') deckInput.cross();
     if (page === 'shore' || page === 'duel') waitForRelease = actions.pressed('interact');
+    if (page === 'briefing') {
+      ui.prepareFaces();
+      if (c.legacy.captain) ui.prepareCompanions();
+    }
     if (page === 'captains') a.signFrom = a.page;
     a.page = page;
     a.inspect = 0;
@@ -361,7 +366,7 @@ async function main() {
     },
     depart(finale = false, roaming = false, strait = null) {
       if (finale && !finalOpen(c)) return;
-      if (a.route === 2) {
+      if (a.route === 2 || roaming) {
         ui.prepareFaces();
         if (c.legacy.captain) ui.prepareCompanions();
       }
@@ -600,12 +605,7 @@ async function main() {
         a.duel.boss = true;
         a.duel.enemyHp += 28;
       }
-      if (fightingAs !== c.legacy.captain) {
-        fightView?.dispose?.();
-        deck = new Scene3D();
-        fightingAs = c.legacy.captain;
-        fightView = createDuelView(deck, fightingAs);
-      }
+      prepareDeck(true);
       go('duel');
       personal('duel', a.duel);
     },
@@ -699,6 +699,38 @@ async function main() {
       } else a.save(wasOpen && c.tales.ending ? r.result : growth);
     },
   };
+  // Keep preparation outside startup and skip routes with no boarding.
+  // An early grapple consumes the remaining pieces of this same build.
+  const parallelDeck = !!renderer.context.getExtension('KHR_parallel_shader_compile');
+  function prepareDeck(needed) {
+    const id = c.legacy.captain;
+    if (id !== fightingAs) {
+      fightView?.dispose();
+      fightView = null;
+      deck = new Scene3D();
+      deckParts = buildDeck(deck, id);
+      fightingAs = id;
+    }
+    if (!deckParts) return;
+    const start = performance.now();
+    do {
+      const part = deckParts.next();
+      if (part.done) {
+        fightView = part.value;
+        deckParts = null;
+        if (!needed && parallelDeck) {
+          // On hosts with no parallel linking, preparePrograms would block
+          // the current battle. Leave link-on-use in place for those hosts.
+          const before = performance.now();
+          void prepareDeckPrograms(renderer, deck).then(
+            () => measure('deckPrograms', before),
+            () => measure('deckProgramRetry', before),
+          );
+        }
+        return;
+      }
+    } while (needed || performance.now() - start < 1.6);
+  }
   const ui = createInk(game, a, fail);
   const gunnery = scope.use(bindGunnery(game, camera, a, ui, overlay.canvas.parentElement));
   const buttons = () => ui.hits.map(({ id, name, x, y, w, h }) => ({ id, name, x, y, w, h }));
@@ -976,6 +1008,8 @@ async function main() {
       bank -= 1 / 60;
     }
     actions.endFrame();
+    if ((a.page === 'briefing' || (a.page === 'sea' && (a.route === 2 || a.v.roam))) &&
+        a.facesReady && (!c.legacy.captain || a.companionsReady)) prepareDeck(false);
     const live = a.page === 'sea' || a.page === 'duel' || a.page === 'shore';
     sound.update(a.v, a.page === 'sea', c.lang);
     const geometry = game.screen,

@@ -10,13 +10,14 @@ import {
   createUnlitMaterial3D,
   createWater3D,
   Texture3D,
+  Water3D,
   linearColor3D,
 } from '@egret/engine/world3d';
 import { loft } from './ship.mjs';
 import { dress, attires } from './sitters.mjs';
 import { sculpt } from './sculpt.mjs';
-import { tailor } from './tailor.mjs';
-import { seaSky, noiseField } from './sea-sky.mjs';
+import { tailor, weaveFabric } from './tailor.mjs';
+import { seaSky, skyRows, noiseField } from './sea-sky.mjs';
 import { tideSurface } from './tide.mjs';
 
 const { sin, cos, PI } = Math;
@@ -56,12 +57,13 @@ function rings(b, x, z, rows, tint, n = 16) {
 
 // Bake the caulking and pegs into a filtered texture. At shallow angles
 // separate subpixel strips would flicker against the top of each board.
-function deckSurface(parent) {
+function* deckSurface(parent) {
   const width = 512,
     height = 256,
     data = new Uint8Array(width * height * 4);
   const sample = noiseField();
   for (let y = 0, i = 0; y < height; y++) {
+    if (y && !(y % 16)) yield;
     const row = y >> 5,
       v = (y % 32) + 0.5;
     for (let x = 0; x < width; x++) {
@@ -934,7 +936,7 @@ function cutlass(b) {
   }
 }
 
-function fencer(parent, foe, close = false, id = 0) {
+function* fencer(parent, foe, close = false, id = 0) {
   const sitter = attires[id];
   const root = parent.addChild(new Object3D());
   root.name = foe ? 'Corsair' : 'Captain';
@@ -942,7 +944,9 @@ function fencer(parent, foe, close = false, id = 0) {
   hips.name = 'Hips';
   costume(hips, (b) => b.oval([0, -0.032, -0.011], 0.166, 0.103, 0.104, trousers(foe), 20, 9));
   const chest = costume(hips, (b) => jacket(b, foe, close, sitter));
+  yield;
   const head = costume(chest, (b) => sculpt(b, foe, close, id)).setPosition(0, 0.687, 0.016);
+  yield;
   if (sitter) head.setScale(sitter.width, sitter.height, 1);
   chest.name = 'Chest';
   head.name = 'Head';
@@ -953,6 +957,7 @@ function fencer(parent, foe, close = false, id = 0) {
     const thigh = costume(hips, (b) => breeches(b, foe)).setPosition(s * 0.086, 0, 0);
     const shin = costume(thigh, (b) => greave(b, s)).setPosition(0, -thighLength, 0);
     const foot = costume(shin, shoe).setPosition(0, -calfLength, 0);
+    yield;
     const arm = costume(chest, (b) => sleeve(b, s, coat, close)).setPosition(s * (foe ? 0.201 : 0.186), 0.445, 0.002);
     const elbow = costume(arm, (b) => vambrace(b, s, coat)).setPosition(0, -0.306, 0);
     const wrist = costume(elbow, (b) => hand(b, s)).setPosition(0, -0.329, 0);
@@ -964,6 +969,7 @@ function fencer(parent, foe, close = false, id = 0) {
     elbow.name = side + 'forearm';
     wrist.name = side + 'hand';
     limbs.push({ s, tail, thigh, shin, foot, arm, elbow, wrist });
+    yield;
   }
   return (f, time, down, bound = 0) => {
     root.setPosition(f.x, 0, f.z).setRotation(0, f.yaw, 0);
@@ -1072,7 +1078,37 @@ function sparks(parent, color) {
   );
 }
 
+export function prepareDeckPrograms(renderer, scene) {
+  const requests = [];
+  scene.traverse((mesh) => {
+    if (!(mesh instanceof Mesh3D)) return;
+    const material = mesh.materialAt(0);
+    const draw = { mesh, material, fog: true, environment: true, receiveShadows: true };
+    if (mesh instanceof Water3D) {
+      requests.push({ ...draw, softDepth: true, transmission: true });
+      return;
+    }
+    requests.push(draw);
+    if (mesh.castShadow) requests.push({ mesh, material, pass: 'shadow' });
+    else if (material.depthWrite && material.alphaMode === 'opaque')
+      requests.push({ mesh, material, pass: 'depth-prepass' });
+  });
+  return renderer.preparePrograms(requests);
+}
+
+function finish(parts) {
+  let part;
+  do part = parts.next(); while (!part.done);
+  return part.value;
+}
+
 export function createDuelView(scene, id = 0) {
+  return finish(buildDeck(scene, id));
+}
+
+// A generator lets a voyage build the actual deck over a number of frames.
+// A very early boarding request finishes this same build synchronously.
+export function* buildDeck(scene, id = 0) {
   const preserved = [...scene.children];
   const previous = {
     background: scene.background,
@@ -1081,7 +1117,7 @@ export function createDuelView(scene, id = 0) {
     backgroundIntensity: scene.backgroundIntensity,
     fog: scene.fog,
   };
-  scene.background = scene.environment = seaSky(144);
+  scene.background = scene.environment = yield* skyRows(144);
   scene.environmentIntensity = 0.48;
   scene.backgroundIntensity = 0.78;
   scene.fog = { kind: 'linear', color: linearColor3D(0x94b9c8), near: 11, far: 85 };
@@ -1091,13 +1127,17 @@ export function createDuelView(scene, id = 0) {
   scene.addChild(sun);
   scene.addChild(createHemisphereLight3D({ color: 0xb5d6fb, groundColor: 0x948681, intensity: 0.66 }));
   scene.addChild(createDirectionalLight3D({ color: 0xffebc4, intensity: 0.48 }).setPosition(4, 3, -7).lookAt(0, 0, 0));
+  yield;
   const sea = horizon(scene);
+  yield;
   const node = scene.addChild(new Object3D());
-  deckSurface(node);
+  yield* deckSurface(node);
   part(node, planking);
+  yield;
   part(node, rigging);
-  const player = fencer(node, false, false, id),
-    pirate = fencer(node, true);
+  yield* weaveFabric();
+  const player = yield* fencer(node, false, false, id);
+  const pirate = yield* fencer(node, true);
   const ember = sparks(node, 0xff9239),
     ice = sparks(node, 0x62e5ff);
   const owned = scene.children.filter((child) => !preserved.includes(child));
@@ -1181,7 +1221,7 @@ export function createStudy(scene, pose, id = 0) {
   scene.addChild(
     createDirectionalLight3D({ color: 0xffd09d, intensity: 1.32 }).setPosition(1.2, 2.3, -2.5).lookAt(0, 1.4, 0),
   );
-  const place = id ? crewStudy(scene, id) : fencer(scene, false, true);
+  const place = id ? crewStudy(scene, id) : finish(fencer(scene, false, true));
   pose.x = pose.z = pose.yaw = 0;
   const render = (camera, t) => {
     const wide = camera.aspect >= 1.12;
