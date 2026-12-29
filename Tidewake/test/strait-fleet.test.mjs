@@ -14,7 +14,12 @@ for (const departEarly of [false, true]) {
     const raiders = () => root.children.filter(node => node.name?.endsWith(' raider'));
     const v = createVoyage([{ kind: 'sloop' }], 7, 'escort');
     muster(v);
-    let ready = ocean.prepareStraitFleet();
+    // A single harbour slice may advance only one section. A redraw at
+    // port must never claim the half-built hull for the player's fleet.
+    let ready = ocean.prepareStraitFleet(0);
+    assert.equal(ready, false);
+    ocean.update(0, 0, createVoyage([{ kind: 'sloop' }], 7, 'trade'), true, 0, eye);
+    assert.ok(raiders().every(ship => !ship.visible));
     if (!departEarly) {
       for (let i = 0; !ready && i < 120; i++) ready = ocean.prepareStraitFleet();
       assert.ok(ready);

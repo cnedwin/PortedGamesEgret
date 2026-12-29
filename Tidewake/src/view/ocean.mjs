@@ -291,7 +291,7 @@ function flotilla(root, water) {
   }
   // The harbour and sea share this pool. Never draw an unfinished hull, or
   // prepare more than the single ship of each class in a Strait encounter.
-  function prepareStraitFleet() {
+  function prepareStraitFleet(budget = 2.5) {
     const start = performance.now();
     do {
       if (!pending) {
@@ -308,7 +308,7 @@ function flotilla(root, water) {
         pool.get(key).push(boat);
         pending = null;
       }
-    } while (performance.now() - start < 2.5);
+    } while (performance.now() - start < budget);
     return false;
   }
   function update(t, dt, v, harbor, reduced, surveyHull) {

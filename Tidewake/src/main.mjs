@@ -1026,6 +1026,7 @@ async function main() {
   let study,
     poseStudy,
     studying = -1;
+  let fleetReady = false, lastSea;
   function frame(seconds) {
     const dt = Math.max(0, Math.min(seconds, 0.1));
     frames++;
@@ -1039,12 +1040,23 @@ async function main() {
     actions.endFrame();
     // Prioritise assets in order of first use. If the player sails at once,
     // the same builders finish inline and the deck can continue at sea.
-    let canStageDeck = a.page === 'sea' && (a.route === 2 || a.v.roam);
+    // A new passage is already submitting water, shadows and the helm.
+    // Let that frame through before touching the boarding scene.
+    const sailing = a.page === 'sea' ? a.v : null;
+    let canStageDeck = sailing && sailing === lastSea && (a.route === 2 || sailing.roam);
+    lastSea = sailing;
+    // Start only after the live harbour is playable. Reuse these invisible
+    // hulls on ordinary patrols too. Never hold the chart or the helm open.
+    if (ready && !fleetReady && a.page === 'home' && !a.dirty) {
+      fleetReady = ocean.prepareStraitFleet(1.6);
+    }
     if (a.page === 'briefing') {
       // The enemy canvas can consume dozens of short slices on a phone.
       // Advance the coast independently so it never waits for the last sail.
       const scenery = ocean.preparePassage(straitPort(), reefs);
-      const ships = ocean.prepareDusk() && ocean.prepareStraitFleet();
+      const skyReady = ocean.prepareDusk();
+      fleetReady = ocean.prepareStraitFleet();
+      const ships = skyReady && fleetReady;
       canStageDeck = scenery && sound.prepareSea() && ships;
     }
     if (canStageDeck && a.facesStaged && (!c.legacy.captain || a.companionsStaged)) prepareDeck(false);
