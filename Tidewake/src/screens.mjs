@@ -1565,10 +1565,13 @@ export function paint(ui, a, screen) {
   function course() {
     const v = a.v,
       pos = bearings(v);
-    const size = Math.min(W - 22, H - 150),
+    const keyH = Math.max(46, Math.ceil(44 / (screen.scale || 1))),
+      keyFont = Math.max(16, Math.ceil(12 / (screen.scale || 1))),
+      frame = 94 + keyH,
+      size = Math.min(W - 22, H - frame - 10),
       ox = X + (W - size) / 2,
-      oy = Y + (H - size - 140) / 2;
-    card(ox - 4, oy, size + 8, size + 140);
+      oy = Y + (H - size - frame) / 2;
+    card(ox - 4, oy, size + 8, size + frame);
     center(
       w.ports[port] + '   →   ' + w.ports[dest] + '    /    ' + v.plan.nm + L(' 海里', ' nm'),
       ox,
@@ -1596,12 +1599,14 @@ export function paint(ui, a, screen) {
         ox + size / 2 + 4,
         oy + size + 80,
         size / 2 - 16,
-        46,
+        keyH,
         () => {
           a.list = 0;
           a.go('redirect');
         },
         2,
+        '',
+        keyFont,
       );
     K(
       'resumeCourse',
@@ -1609,17 +1614,22 @@ export function paint(ui, a, screen) {
       ox + 12,
       oy + size + 80,
       v.roam ? size / 2 - 16 : size - 24,
-      46,
+      keyH,
       a.course,
       1,
+      '',
+      keyFont,
     );
   }
   function modal() {
-    const width = Math.min(W - 22, 390),
+    const hit = Math.max(46, Math.ceil(44 / (screen.scale || 1))),
+      font = Math.max(16, Math.ceil(12 / (screen.scale || 1))),
+      width = Math.min(W - 22, Math.max(390, font * 25)),
+      height = 142 + hit * 2,
       x = X + (W - width) / 2,
-      y = Y + H / 2 - 117,
+      y = Y + (H - height) / 2,
       lose = page === 'lost';
-    card(x, y, width, 234);
+    card(x, y, width, height);
     const risk =
       !lose &&
       (a.v.t > 30 ||
@@ -1658,17 +1668,19 @@ export function paint(ui, a, screen) {
       x + 22,
       y + 106,
       width - 44,
-      46,
+      hit,
       lose ? () => a.depart(!!a.offer?.finale, !!a.v?.roam) : a.pause,
       1,
+      '',
+      font,
     );
     K(
       'return',
       confirm ? L('确认放弃 · 撤回港口', 'Abandon and return') : L('撤回港口', 'Return to port'),
       x + 22,
-      y + 167,
+      y + 121 + hit,
       width - 44,
-      44,
+      hit,
       () => {
         if (risk && !confirm) {
           a.abandonAt = a.epoch;
@@ -1676,6 +1688,8 @@ export function paint(ui, a, screen) {
         } else a.abort();
       },
       confirm ? 3 : 0,
+      '',
+      font,
     );
   }
   if (['scope', 'parley', 'redirect'].includes(page)) paintHelm(ui, a, screen);

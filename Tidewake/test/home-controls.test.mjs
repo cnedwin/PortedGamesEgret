@@ -25,6 +25,9 @@ function atSea(c, battle) {
     dest: 1,
     ammoIndex: 0,
     spotted: 0,
+    list: 0,
+    epoch: 1,
+    visitor: v.roam.contacts.find((v) => v.merchant),
     heading: () => v.goal,
     nearby: () => v.roam.sites[0],
     nextTarget: () => (battle ? { ...v.ships[0], enemy: true } : null),
@@ -47,12 +50,13 @@ test('quay, viewpoint and sailing controls keep 44 CSS px and stay apart in both
   ]) {
     const safe = { x: inset, y: inset, width: width - 2 * inset, height: height - 2 * inset };
     for (const lang of ['zh', 'en'])
-      for (const page of ['home', 'lookout', 'sea', 'engaged']) {
+      for (const page of ['home', 'lookout', 'sea', 'engaged', 'course', 'redirect', 'parley', 'scope', 'pause', 'lost']) {
         const c = newLog();
         c.lang = lang;
         const buttons = [];
         const noop = () => {};
         const ui = {
+          atlasView: { draw: noop },
           begin: noop,
           end: noop,
           text: noop,
@@ -62,9 +66,12 @@ test('quay, viewpoint and sailing controls keep 44 CSS px and stay apart in both
           },
         };
         const afloat = page === 'sea' || page === 'engaged';
-        const a = afloat ? atSea(c, page === 'engaged') : { c, page, look: 0, panorama: true };
+        const a = page === 'home' || page === 'lookout' ? { c, page, look: 0, panorama: true } : atSea(c, page === 'engaged');
+        if (!afloat) a.page = page;
         paint(ui, a, { width, height, scale, safe });
-        assert.ok(buttons.some((b) => b.id === (afloat ? 'anchor' : page === 'home' ? 'roam' : 'changeHeight')));
+        const primary = { home: 'roam', lookout: 'changeHeight', course: 'resumeCourse', redirect: 'closeHelm',
+          parley: 'farewell', scope: 'closeHelm', pause: 'resume', lost: 'resume' };
+        assert.ok(buttons.some((b) => b.id === (primary[page] ?? 'anchor')));
         if (afloat) {
           const ids = new Set(buttons.map((b) => b.id));
           for (const id of ['dock', 'inspectSea', 'collect', 'course', 'pause', 'pilot']) assert.ok(ids.has(id), id);
