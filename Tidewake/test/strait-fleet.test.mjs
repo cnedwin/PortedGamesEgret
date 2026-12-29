@@ -80,3 +80,29 @@ test('briefing keeps port geometry intact and a cancelled or partial passage reu
   assert.deepEqual(lane()[0].geometry.index.data, other.geometry.index.data);
   assert.deepEqual(lane()[0].geometry.getAttribute('position').data, other.geometry.getAttribute('position').data);
 });
+
+test('changing daylight at the same port retains the quay and its uploaded geometry', t => {
+  const scene = new Scene3D(), camera = createPerspectiveCamera3D(), ocean = createOcean(scene);
+  t.after(() => disposeSubtree3D(scene));
+  const port = createVoyage([{ kind: 'sloop' }], 7, 'trade');
+  const dusk = createVoyage([{ kind: 'sloop' }], 7, 'escort');
+  muster(dusk);
+  const draw = (v, index) => ocean.update(0, 0, v, v === port, index, camera);
+  const quays = () => scene.children.filter(n => n.name.includes('Hội An'));
+  draw(port, 3);
+  const [quay] = quays();
+  const geometry = quay.children[0].geometry;
+  const light = scene.background;
+  for (let i = 0; i < 80 && !ocean.preparePassage(3, reefs); i++) {}
+  draw(dusk, 3);
+  assert.notEqual(scene.background, light);
+  assert.equal(quays()[0] === quay, true);
+  draw(port, 3);
+  assert.equal(scene.background === light, true);
+  assert.equal(quays().length, 1);
+  assert.equal(quays()[0] === quay, true);
+  assert.equal(quay.children[0].geometry === geometry, true);
+  draw(port, 0);
+  assert.equal(quays().length, 0);
+  assert.equal(scene.children.filter(n => n.name.includes('Quanzhou')).length, 1);
+});
