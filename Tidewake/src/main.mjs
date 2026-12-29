@@ -764,6 +764,10 @@ async function main() {
   const gunnery = scope.use(bindGunnery(game, camera, a, ui, overlay.canvas.parentElement));
   const buttons = () => ui.hits.map(({ id, name, x, y, w, h }) => ({ id, name, x, y, w, h }));
   globalThis.tidewake = {
+    get helmStatus() {
+      const { atlasPages, atlasPending } = game.getLabelStatus();
+      return { atlasPages, atlasPending, glyphs: ui.readingsReady };
+    },
     get state() {
       return {
         page: a.page,
@@ -1047,11 +1051,12 @@ async function main() {
     lastSea = sailing;
     // Start only after the live harbour is playable. Reuse these invisible
     // hulls on ordinary patrols too. Never hold the chart or the helm open.
-    // Each small batch shares a texture page. Let two raster lanes drain
-    // before issuing more. Sailing never waits for this preparation.
+    // Seven captions per batch keep the title, orders and helm well below
+    // atlas compaction. Wait for both raster lanes before the next batch.
     if (ready && !a.dirty && (a.page === 'home' || a.page === 'briefing') && !ui.pending) {
+      ui.warmReadings();
       firstHelm ??= helmCaptions(a, game.screen);
-      if (firstHelm.length) for (const row of firstHelm.splice(0, 3)) ui.reserveCaption(...row);
+      if (firstHelm.length) for (const row of firstHelm.splice(0, 7)) ui.reserveCaption(...row);
     }
     if (ready && !fleetReady && a.page === 'home' && !a.dirty) {
       fleetReady = ocean.prepareStraitFleet(1.6);

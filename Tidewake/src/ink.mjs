@@ -1,3 +1,4 @@
+import { createReadings } from './helm-readings.mjs';
 import { markFor, plate, lettering, mount } from './brass.mjs';
 import * as levels from './view/atlas-levels.mjs';
 import { createAtlas } from './atlas.mjs';
@@ -25,6 +26,7 @@ export function createInk(game, app, fail) {
     photos = layer(),
     panels = layer(),
     pens = layer();
+  const readings = createReadings(game, pens);
   const atlasView = createAtlas(game, photos, app);
   const fills = [],
     hits = [],
@@ -110,7 +112,7 @@ export function createInk(game, app, fail) {
       .loadTexture(new URL('../assets/crew.jpg', import.meta.url).href)
       .then((tex) => {
         atlas = tex;
-        app.dirty = true;
+        if (app.page !== 'sea') app.dirty = true;
       })
       .catch((e) => console.warn('Portraits', e))
       .finally(() => {
@@ -128,7 +130,7 @@ export function createInk(game, app, fail) {
         apply(copyImageData2DPixels(image), image.width, image.height, small);
         app[staged] = true;
         if (!small) app[ready] = true;
-        app.dirty = true;
+        if (app.page !== 'sea') app.dirty = true;
       } finally {
         tex.release();
       }
@@ -201,8 +203,9 @@ export function createInk(game, app, fail) {
   function place(p) {
     if (!p.label || !p.slot) return;
     const { x, y, w, h, align, size } = p.slot,
-      b = p.label.bounds,
-      d = p.label.display;
+      d = p.label.display,
+      b = p.label.bounds ?? d.getStatus().metrics?.contentBounds;
+    if (!b) return;
     const scale = Math.min(size / p.px, w / Math.max(1, b.width), h / Math.max(1, b.height));
     d.scaleX = d.scaleY = scale;
     d.x = x + (w - b.width * scale) * align - b.x * scale;
@@ -241,7 +244,11 @@ export function createInk(game, app, fail) {
     // Keep prepared captions in their own slots. A reload countdown or
     // translated caption must never replace a label on the compass.
     const face = [px, color, bold].join('-');
-    const key = reserve || fixed.has(value) ? face + ':' + value : face;
+    // Rapidly changing readings must not fill and compact the shared caption
+    // atlas. A TextField uses the same font, colour and layout in its own raster.
+    const moving = !reserve && app.page === 'sea' && !fixed.has(value) && /[0-9]/.test(value);
+    if (moving && bold && !display && readings.draw(String(value), x, y, w, h, size, color, align)) return;
+    const key = moving ? 'meter:' + face : reserve || fixed.has(value) ? face + ':' + value : face;
     if (reserve) {
       fixed.add(value);
       if (labels.has(key)) return;
@@ -255,16 +262,16 @@ export function createInk(game, app, fail) {
     if (!p.start) {
       p.start = true;
       pending++;
-      game
-        .createAtlasLabel({
-          scope,
-          text: p.value,
-          fontSize: px,
-          fontFamily: display ? serif : sans,
-          fontWeight: bold ? 700 : 400,
-          color,
-          locale: app.c.lang,
-        })
+      const create = moving ? game.createLabel : game.createAtlasLabel;
+      create({
+        scope,
+        text: p.value,
+        fontSize: px,
+        fontFamily: display ? serif : sans,
+        fontWeight: bold ? 700 : 400,
+        color,
+        locale: app.c.lang,
+      })
         .then((label) => {
           pending--;
           p.label = label;
@@ -340,6 +347,7 @@ export function createInk(game, app, fail) {
     for (const t of labels.values()) t.used = 0;
   }
   function end() {
+    readings.end();
     for (let i = nf; i < fills.length; i++) fills[i].visible = false;
     for (let i = nh; i < hits.length; i++) {
       const h = hits[i];
@@ -358,6 +366,8 @@ export function createInk(game, app, fail) {
   }
   return {
     gunPlane,
+    warmReadings: readings.warm,
+    get readingsReady() { return readings.ready; },
     // Use the actual atlas and label pool. No temporary controls, visible
     // pixels, extra input targets or invalidations while these settle.
     reserveCaption(value, size, bold = true) {
