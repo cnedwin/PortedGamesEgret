@@ -99,10 +99,16 @@ export function harbourDesk(ui, a, screen) {
     left+half+10,actionY+h1+5,half,h2,go('legacy'),23,font);
 
   const available = c.xp.findIndex((xp, i) => xp>=0 && nextGoal(c,i)?.ready);
+  const plan = a.portPlan;
+  const outfit = plan == null ? L('改装与驻舱','Outfit')
+    : plan === 1 ? L('改装·重炮','Fit guns') : L('改装·新图','New plan');
   const nav = [
     ['portL', L('贸易行','Market'),go('market')],
     ['portR', L('船坞','Shipyard'),go('yard')],
-    ['logR', L('改装与驻舱','Outfit'),go('fit')],
+    ['logR', outfit, () => {
+      if (plan != null) a.mod = plan;
+      a.go('fit');
+    }],
     ['logL', (available < 0 ? L('船员志','Crew') : w.names[available] + L(' · 修习 ↑',' ↑')),() => {
       if (available >= 0) a.person = available;
       a.go('crew');

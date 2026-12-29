@@ -90,12 +90,17 @@ export function paint(ui, a, screen) {
     const result = page === 'result';
     const scale = screen.scale || 1;
     const choice = Math.max(46, Math.ceil(44 / scale));
-    const font = result ? Math.ceil(12 / scale) : 0;
+    const fitting = page === 'fit';
+    const splitFit = fitting && wide && choice > 46;
+    const font = result || fitting ? Math.ceil(12 / scale) : 0;
     const width = result ? Math.min(W - 18, Math.max(424, 415 / scale))
+      : splitFit ? Math.min(W - 24, Math.max(810, 500 / scale))
       : wide ? Math.min(424, W * 0.405) : Math.min(W - 18, 460);
-    const height = result ? Math.min(H - 12, Math.max(490, 338 + 2 * choice)) : 490;
-    const x = wide && !result ? X + 18 : X + (W - width) / 2,
-      y = wide || result ? Y + (H - height) / 2 : Y + H - height - 10;
+    const height = result ? Math.min(H - 12, Math.max(490, 338 + 2 * choice))
+      : splitFit ? Math.min(H - 12, Math.max(440, 216 + 3 * choice))
+      : fitting ? Math.min(H - 12, 260 + 5 * choice) : 490;
+    const x = wide && !result && !splitFit ? X + 18 : X + (W - width) / 2,
+      y = wide || result || (fitting && H - height < 20) ? Y + (H - height) / 2 : Y + H - height - 10;
     const u = x + 18,
       len = width - 36,
       half = (len - 10) / 2;
@@ -107,11 +112,12 @@ export function paint(ui, a, screen) {
       btn(id + 'R', r, dy, fr, style, half + 10, half, h, size);
     };
     const line = (v, dy, size = 15, col = ivory, h = 25, b = false) => T(v, u, y + dy, len, h, Math.max(font, size), col, 0, b);
-    const pick = (key, title, value, count, set, yy) => {
+    const pick = (key, title, value, count, set, yy, left = 0, span = len) => {
       const [l, r] = arrow(key, value, count, set);
-      btn(key + 'Prev', '‹', yy, l, 0, 0, 45, 44, 24);
-      btn(key + 'Next', '›', yy, r, 0, len - 45, 45, 44, 24);
-      center(title, u + 48, y + yy, len - 96, 44, 19, ivory, true);
+      const side = fitting ? choice : 45, h = fitting ? choice : 44;
+      btn(key + 'Prev', '‹', yy, l, 0, left, side, h, 24);
+      btn(key + 'Next', '›', yy, r, 0, left + span - side, side, h, 24);
+      center(title, u + left + side + 3, y + yy, span - 2 * side - 6, h, fitting ? Math.max(19, font) : 19, ivory, true);
     };
     const go = to('home');
     const l = c.legacy,
@@ -176,7 +182,8 @@ export function paint(ui, a, screen) {
       result: L('港口来信', 'Letters ashore'),
     };
     line(headings[page], 13, 26, gold, 38, true);
-    T(w.ports[port] + '   /   ' + c.gold + ' ' + L('银', 'S'), u + len - (result ? len / 2 : 142), y + 17, result ? len / 2 : 142, 29, Math.max(font, 14), mist, 1);
+    const fundsWidth = result || fitting ? len / 2 : 142;
+    T(w.ports[port] + '   /   ' + c.gold + ' ' + L('银', 'S'), u + len - fundsWidth, y + 17, fundsWidth, 29, Math.max(font, 14), mist, 1);
     B(u, y + 57, len, 1, 0x547375, 0);
     if (page === 'captains' && a.signFrom === 'chart') btn('close', L('返回海图', 'Back to chart'), 431, to('chart'));
     else if (page === 'training') btn('backCrew', L('返回船员志', 'Back to crew'), 431, to('crew'));
@@ -187,6 +194,7 @@ export function paint(ui, a, screen) {
       });
     else if (page === 'bulletins') btn('close', L('返回海上势力', 'Fleets'), 431, to('fleets'));
     else if (page === 'records' || page === 'times') btn('close', L('返回航海志', 'Logbook'), 431, to('journal'));
+    else if (fitting) btn('close', L('返回港口', 'Back to port'), height - choice - 14, go, 0, 0, len, choice, Math.max(16, font));
     else if (page !== 'result') btn('close', L('返回港口', 'Back to port'), 431, go);
     function sideMap(from, to, h) {
       const side = wide ? Math.min(H - 36, W - width - 62) : Math.min(W - 20, H - height - 27);
@@ -658,83 +666,60 @@ export function paint(ui, a, screen) {
           buildable(c, i) ? 1 : 0,
         );
     } else if (page === 'fit') {
-      const m = a.mod,
-        active = m === ship.deck || m === ship.room,
-        id = ship.staff[m],
-        tier = ship.tier[m];
-      const pickable = c.xp.map((xp, i) => (xp >= 0 && c.training.away !== i ? i : -1)).filter((i) => i >= 0);
-      pick('mod', w.mods[m] + '  ·  ' + (m < 4 ? L('甲板', 'Deck') : L('舱内', 'Below')), m, 8, (n) => (a.mod = n), 70);
-      line(shipName(f) + '    /    ' + w.mods[ship.deck] + '  +  ' + w.mods[ship.room], 120, 14, mist);
+      // The same two groups sit side by side on short screens, with room
+      // for a full touch target above and below each group of details.
+      const span = splitFit ? half : len, crewX = splitFit ? half + 10 : 0;
+      const titleY = 66, footerH = Math.max(21, font + 8), bottom = height - choice - 22 - footerH;
+      const groupH = splitFit ? bottom - titleY : (bottom - titleY - 8) / 2;
+      const crewY = splitFit ? titleY : titleY + groupH + 8;
+      const lineH = (groupH - choice * 2) / 3, size = Math.max(16, font);
+      const detail = (crew, i, text, color = mist) =>
+        T(text, u + (crew ? crewX : 0), y + (crew ? crewY : titleY) + choice + i * lineH,
+          span, lineH, Math.max(14, font), color);
+      if (splitFit) B(u + half + 5, y + titleY, 1, groupH, 0x547375, 0);
+      const m = a.mod, old = m < 4 ? ship.deck : ship.room;
+      const active = m === old, id = ship.staff[m], tier = ship.tier[m];
+      const learned = c.learned[m], max = active && tier === 2;
       const bonus = (k) => [3.5, 2, 1.5, 7, 2, 2.29, 0.16, 7][m] * k;
       const info = (k) => w.bonuses[m] + ' +' + Number(bonus(k).toFixed(2)) + ['%', '', '', '', '', '°', '', ''][m];
-      line(
-        w.effects[m] +
-          '    ·    ' +
-          (active ? L('生效 ', 'Extra ') + info(power(c, f, m) - 1) : L('替换当前同区配置', 'Replaces this section')),
-        150,
-        15,
-        jade,
-      );
-      const learned = c.learned[m],
-        max = active && tier === 2;
+      pick('mod', w.mods[m] + ' · ' + (m < 4 ? L('甲板', 'Deck') : L('舱内', 'Below')), m, 8,
+        (n) => (a.mod = n), titleY, 0, span);
+      detail(false, 0, shipName(f) + ' / ' + w.mods[ship.deck] + ' + ' + w.mods[ship.room]);
+      detail(false, 1, w.effects[m] + ' · ' + (active ? L('生效 ', 'Extra ') + info(power(c, f, m) - 1)
+        : L('替换', 'Replaces ') + w.mods[old]), jade);
+      const removed = ship.staff[old];
+      if (!learned) detail(false, 2, m === 1 ? L('击沉或夺船，返港领图纸', 'Sink or capture a ship for this plan')
+        : L('出航探索，返港领图纸', 'Explore and return for plans'));
+      else if (active) detail(false, 2, m === 1 ? L('海战换弹选重炮 · 快捷键 4', 'Cycle to Heavy at sea · Key 4')
+        : L('当前配置已生效', 'Fitted on this ship'), gold);
+      else detail(false, 2, removed >= 0 ? w.names[removed] + L('将撤下，需重新派驻', ' will leave this post')
+        : L('只改旗舰，原图纸保留', 'Flagship only · Plans kept'), removed >= 0 ? red : mist);
       btn(
         'install',
-        !learned
-          ? L('图纸未得  ·  出航寻访', 'Plan missing · Sail to find it')
-          : max
-            ? L('已满级', 'Fully upgraded')
-            : active
-              ? L('扩容 ', 'Expand ') + info(1) + '    /    ' + 60 * (tier + 1)
-              : L('换装   25 银', 'Refit   25 S'),
-        184,
+        !learned ? L('图纸未得', 'Plan missing') : max ? L('已满级', 'Fully upgraded')
+          : active ? L('扩容 ', 'Expand ') + info(1) + '    /    ' + 60 * (tier + 1) : L('换装   25 银', 'Refit   25 S'),
+        titleY + groupH - choice,
         () => mut(refit(c, f, m)),
-        learned && !max ? 1 : 0,
+        learned && !max ? 1 : 0, 0, span, choice, size,
       );
-      line(
-        L('驻守   ', 'Station   ') +
-          (id < 0 ? L('空缺', 'Vacant') : w.names[id]) +
-          '    ·    ' +
-          L('扩容 ', 'Tier ') +
-          tier +
-          '/2',
-        239,
-        15,
-        gold,
-      );
+      const pickable = c.xp.map((xp, i) => (xp >= 0 && c.training.away !== i ? i : -1)).filter((i) => i >= 0);
       const who = pickable.includes(a.person) ? a.person : pickable[0];
       const extra = (station[who] === m ? 2 : 1) + Math.min(2, Math.floor(c.xp[who] / 3));
-      pick(
-        'posting',
-        w.names[who] + '   ' + info(extra),
-        pickable.indexOf(who),
-        pickable.length,
-        (n) => (a.person = pickable[n]),
-        272,
-      );
-      line(
-        w.jobs[who] +
-          (station[who] === m ? L('   ·   专精', '   ·   Master') : '') +
-          (active ? '' : L('  /  请先换装', '  /  Fit first')),
-        324,
-        14,
-        mist,
-      );
-      line(
-        L('同职业的被动每船计一次，驻舱加成各自生效', 'One passive per role per hull · stations add up'),
-        347,
-        12,
-        mist,
-        16,
-      );
-      pair(
-        'assign',
-        L('撤下', 'Withdraw'),
-        L('派驻', 'Assign'),
-        370,
-        () => mut(assign(c, f, m, -1)),
-        () => mut(assign(c, f, m, who)),
-        active ? 2 : 0,
-      );
+      pick('posting', w.names[who] + '   ' + info(extra), pickable.indexOf(who), pickable.length,
+        (n) => (a.person = pickable[n]), crewY, crewX, span);
+      detail(true, 0, L('驻守 ', 'Station ') + (id < 0 ? L('空缺', 'Vacant') : w.names[id]) +
+        ' · ' + L('扩容 ', 'Tier ') + tier + '/2', gold);
+      detail(true, 1, w.jobs[who] + (station[who] === m ? L(' · 专精', ' · Master') : ''));
+      detail(true, 2, !active ? L('请先换装', 'Fit first') : id === who ? L('已在此驻守', 'Already stationed here')
+        : id >= 0 ? L('派驻将替换', 'Will replace ') + w.names[id]
+        : c.fleet.some(v => v.staff.includes(who)) ? L('派驻后调离原岗位', 'Will leave the previous post')
+        : L('待命 · 可派驻', 'Ready to assign'));
+      const bw = (span - 10) / 2, actionsY = crewY + groupH - choice;
+      btn('assignL', L('撤下', 'Withdraw'), actionsY, () => mut(assign(c, f, m, -1)), 0, crewX, bw, choice, size);
+      btn('assignR', L('派驻', 'Assign'), actionsY, () => mut(assign(c, f, m, who)), active ? 2 : 0,
+        crewX + bw + 10, bw, choice, size);
+      line(L('同职业的被动每船计一次，驻舱加成各自生效', 'One passive per role per hull · stations add up'),
+        bottom + 4, 12, mist, footerH);
     } else if (page === 'journal') {
       T(storyLine(c, c.lang), u, y + 70, len - 108, 26, 16, gold);
       btn(

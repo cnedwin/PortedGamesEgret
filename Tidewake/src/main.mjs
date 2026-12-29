@@ -237,6 +237,7 @@ async function main() {
       if (c.legacy.captain) ui.prepareCompanions(true);
     }
     if (page === 'captains') a.signFrom = a.page;
+    if (page === 'fit' || page === 'sea') a.portPlan = null;
     a.page = page;
     a.inspect = 0;
     a.surveyHull = null;
@@ -291,6 +292,7 @@ async function main() {
     notice: '',
     focus: -1,
     mod: 0,
+    portPlan: null,
     person: 0,
     keel: 0,
     dest: c.port >= 4 ? c.port ^ 1 : (c.port + 1) % 4,
@@ -530,6 +532,7 @@ async function main() {
         );
     },
     abort() {
+      a.portPlan = null;
       if (a.shore) a.leaveShore();
       a.visitor = a.foe = null;
       a.duel = a.v = a.survey = a.offer = null;
@@ -636,7 +639,9 @@ async function main() {
     },
     round(index) {
       const count = a.v.ships[a.v.active].mods.includes('heavy') ? 4 : 3;
-      if (index >= count) return notice(L('在船厂装配重炮后可用', 'Fit heavy guns at the shipyard'));
+      if (index >= count) return notice(c.learned[1]
+        ? L('返港改装 · 给这艘船装上重炮位', 'Refit this ship in Port → Outfit')
+        : L('击沉或夺船，返港领重炮图纸', 'Sink or capture a ship for the gun plan'));
       a.ammoIndex = index ?? (a.ammoIndex + 1) % count;
       a.dirty = true;
     },
@@ -679,6 +684,8 @@ async function main() {
       ].slice(-8);
       a.dest = c.port >= 4 ? c.port ^ 1 : (c.port + 1) % 4;
       a.abort();
+      // A newly earned plan points to a refit, never an automatic purchase.
+      if (o.strait) a.portPlan = r.finds.blueprints.includes(1) ? 1 : r.learned ?? r.finds.blueprints[0];
       if (o.finale) {
         go('epilogue');
         a.save();
