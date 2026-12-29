@@ -1,5 +1,6 @@
 import { recordSystemHit, stepSystems, helmFactor, batteryFactor, trimResponse } from './ship-systems.mjs';
 import { recordImpact, tornCloth, sailPower, mendHull } from './damage.mjs';
+import { enemyOrders } from './captains.mjs';
 import { rake, obscured, clearChannel } from './seamanship.mjs';
 import { keepClear } from './roaming.mjs';
 import { sinkShip, expireWrecks } from './wrecks.mjs';
@@ -145,6 +146,7 @@ export function patrol(v, risk, name) {
   const hp = 66 + tier * 10 + Math.round((plan?.[2] ?? 0) * 0.45);
   Object.assign(ship, {
     raider: true,
+    elite: tier >= 4,
     hp,
     maxHp: hp,
     volley: 12 + tier + Math.round((plan?.[3] ?? 0) * 0.5),
@@ -548,6 +550,7 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
   transfer(v, input.switchTo);
   if (v.weather) stepWeather(v, dt);
   const live = v.ships.filter(alive);
+  const plans = [];
   for (const ship of live) {
     if (ship.index === v.active) {
       if (input.manualShot) {
@@ -559,7 +562,11 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
         }
       } else if (input.fire === -1 || input.fire === 1) fire(v, ship, input.fire, input.ammo, false);
     } else {
-      if (v.strait && ship.enemy && !onWatch(v,ship)) continue;
+      if (v.strait && ship.enemy && !onWatch(v,ship)) {
+        ship.mode = 'wait';
+        plans[ship.index]={steer:0,sail:-1};
+        continue;
+      }
       if (ship.boss && !ship.phase2 && ship.hp <= ship.maxHp * 0.5) {
         ship.phase2 = true;
         ship.reload = 4;
@@ -569,14 +576,23 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
       }
       // An opening chain volley, then alternate round shot and a heavy close pass.
       const round = ship.boss ? (ship.phase2 ? 'heavy' : ship.salvos % 3 === 0 ? 'chain' : 'solid') : 'heavy';
+      // Keep the first exchange of the introductory passage predictable.
+      const tactical = ship.enemy && (v.strait || ship.privateer || ship.elite ||
+        (v.t >= 7 && (ship.raider || ship.boss || v.roam)) || v.t >= 18);
+      const plan = tactical ? enemyOrders(v,ship) : null;
+      if (plan) {
+        ship.mode = plan.mode;
+        plans[ship.index] = plan;
+        if(plan.hold) continue;
+      }
       const count = v.shots.length;
-      fire(v, ship, -1, round, true);
-      fire(v, ship, 1, round, true);
+      fire(v, ship, -1, plan?.ammo ?? round, true);
+      fire(v, ship, 1, plan?.ammo ?? round, true);
       if (ship.boss && v.shots.length > count) ship.salvos++;
     }
   }
   // Sample helm orders together so a transfer never lets one hull move twice.
-  const orders = live.map((ship) => (ship.index === v.active ? input : v.strait && ship.enemy && !onWatch(v,ship) ? {steer:0,sail:-1} : clearChannel(v,ship,autopilot(v, ship))));
+  const orders = live.map((ship) => (ship.index === v.active ? input : plans[ship.index] ?? clearChannel(v,ship,autopilot(v, ship))));
   for (const [i, ship] of live.entries()) navigate(v, ship, orders[i], dt);
   if (v.roam?.contacts) {
     for (const ship of v.roam.contacts) if (!ship.taken) stepTrim(v, ship, null, dt);
