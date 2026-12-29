@@ -838,7 +838,7 @@ function localCut(b, p, cloth, slot, k, z, h) {
     b.beam(heel, clew, 0.062, spar, 0.046, 6, true);
     b.line(head, peak, 0.015);
     b.line(peak, clew, 0.013);
-    b.line(clew, p.rim(slot ? 0.963 : 0.57, -1, 0.23), 0.016);
+    b.tie(clew, p.rim(slot ? 0.963 : 0.57, -1, 0.23), 0.016);
     cloth.cut(throat, peak, heel, clew, 0.43, k === 1, 'gaff');
     if (id === 0)
       cloth.cut(head, plus(head, -0.04, -0.2, 0.1), plus(throat, 0, 0.15, 0), plus(peak, 0, 0.12, 0), 0.16, false, 'jib');
@@ -853,7 +853,7 @@ function localCut(b, p, cloth, slot, k, z, h) {
     b.beam(foot, tip, 0.058, spar, 0.039, 7, true);
     b.beam(foot, outer, 0.067, spar, 0.048, 7, true);
     b.line(tip, outer, 0.011);
-    b.line(outer, p.rim(0.93, -1, 0.28), 0.017);
+    b.tie(outer, p.rim(0.93, -1, 0.28), 0.017);
     cloth.cut(tip, outer, foot, lerp(foot, outer, 0.032), 0.46, true, 'gaff');
     return true;
   }
@@ -867,7 +867,7 @@ function localCut(b, p, cloth, slot, k, z, h) {
     b.line(head, lerp(tack, peak, 0.51), 0.019);
     b.line(head, peak, 0.014);
     b.line(peak, clew, 0.012);
-    b.line(clew, p.rim(slot || single ? 0.93 : 0.56, -1, 0.27), 0.018);
+    b.tie(clew, p.rim(slot || single ? 0.93 : 0.56, -1, 0.27), 0.018);
     cloth.cut(tack, peak, foot, clew, 0.52, k === 1, 'gaff');
     return true;
   }
@@ -953,8 +953,78 @@ function localFittings(b, p) {
     b.block([X - 0.25 - j * 0.13, H + 0.2, -0.048 * L], 0.116, 0.048, 0.465 * L, j % 2 ? spar : timber);
 }
 
-// A bolt is cut between two spars. Reefing gathers each section towards
-// its own yard, keeping the mast, bowsprit, gaff and standing rigging fixed.
+// Spin a range of packed vertices from its rest pose. Directions rotate about
+// zero, while points use their own mast station (or the stern for the helm).
+function swing(out, src, start, end, c, s, pivot = 0, target = pivot) {
+  if (s === 0 && c === 1 && pivot === target) {
+    if (out !== src) for (let i = start; i < end; i++) out[i] = src[i];
+    return;
+  }
+  for (let i = start; i < end; i += 3) {
+    const x = src[i],
+      z = src[i + 2] - pivot;
+    out[i] = c * x - s * z;
+    out[i + 2] = target + s * x + c * z;
+  }
+}
+
+// All yards, braces and the rudder share one small dynamic mesh. Neither
+// steering nor trimming touches the much larger hull and standing rigging.
+function runningGear(node, p, spars, masts, canvas) {
+  const helm = spars.positions.length,
+    stern = p.L * (p.eastern ? 0.501 : 0.479);
+  rudder(spars, p);
+  const geo = yardGeometry(spars);
+  addMesh(node, geo, yardMaterial(), 'Helm');
+  const pos = geo.getAttribute('position'),
+    normal = geo.getAttribute('normal'),
+    rest = pos.data.slice(),
+    directions = normal.data.slice(),
+    cloth = canvas.data.slice();
+  pos.dynamic = normal.dynamic = canvas.dynamic = true;
+  for (let i = 0; i < masts.length; i++) {
+    const next = masts[i + 1];
+    masts[i].end = next?.start ?? helm;
+    masts[i].to = next?.from ?? cloth.length;
+  }
+  let lastTrim, lastRudder;
+  return (angle, rudderAngle) => {
+    if (angle === lastTrim && rudderAngle === lastRudder) return;
+    if (angle !== lastTrim) {
+      lastTrim = angle;
+      for (const mast of masts) {
+        const delta = angle === undefined ? 0 : angle - mast.rest;
+        const c = cos(delta),
+          s = sin(delta);
+        mast.c = c;
+        mast.s = s;
+        swing(pos.data, rest, mast.start, mast.end, c, s, mast.z);
+        swing(normal.data, directions, mast.start, mast.end, c, s);
+        swing(canvas.data, cloth, mast.from, mast.to, c, s);
+        // A brace pays out from the turning yard to a fixed deck fitting.
+        for (const i of mast.anchors) {
+          pos.data[i] = rest[i];
+          pos.data[i + 2] = rest[i + 2];
+          normal.data[i] = directions[i];
+          normal.data[i + 2] = directions[i + 2];
+        }
+      }
+      canvas.touch();
+    }
+    if (rudderAngle !== lastRudder) {
+      lastRudder = rudderAngle;
+      const c = cos(rudderAngle * 0.62),
+        s = sin(rudderAngle * 0.62);
+      swing(pos.data, rest, helm, rest.length, c, s, 0, stern);
+      swing(normal.data, directions, helm, rest.length, c, s);
+    }
+    pos.touch();
+    normal.touch();
+    geo.invalidateBounds();
+  };
+}
+
+// Reef each panel in its own frame before turning the whole rig about its mast.
 function sailmaker(p) {
   const b = loft(),
     reef = [],
@@ -962,7 +1032,28 @@ function sailmaker(p) {
     phase = [],
     damage = [];
   const panel = p.livery >= 0 ? (nx, ny, fn) => dyedSheet(b, p, nx, ny, fn) : b.sheet;
+  const spars = loft(true),
+    masts = [];
+  let canvasNormals;
+  function mast(z) {
+    const joint = { z, start: spars.positions.length, from: b.positions.length, anchors: [], c: 1, s: 0 };
+    masts.push(joint);
+    return {
+      beam: spars.beam,
+      line: spars.line,
+      tie(a, d, r) {
+        // loft.line interleaves one vertex from each end of the rope.
+        const start = spars.positions.length;
+        spars.line(a, d, r);
+        for (let i = start + 3; i < spars.positions.length; i += 6) joint.anchors.push(i);
+      },
+    };
+  }
   function cut(a, c, d, e, depth, crest = false, style = 'square') {
+    // The bowsprit's headsails precede the first mast. Each main yard
+    // defines the original sweep in plan, modulo a half turn for gaffs.
+    const joint = masts.at(-1);
+    if (joint && joint.rest === undefined) joint.rest = Math.atan((c[2] - a[2]) / (c[0] - a[0]));
     const eastern = style === 'batten',
       triangle = style === 'jib';
     const nx = crest ? 36 : 18,
@@ -1022,29 +1113,33 @@ function sailmaker(p) {
       pos = attr.data,
       rest = pos.slice();
     attr.dynamic = true;
+    canvasNormals = geo.getAttribute('normal');
     const mesh = addMesh(node, geo, fabric(p.enemy), 'Running canvas');
     let previous = 0;
-    return (t, opening, hp, force, wind, mods, sailId) => {
+    return (t, opening, hp, force, wind, mods, sailId, angle) => {
       const cloth = mods.includes('canvas');
       const id = !p.enemy && Number.isInteger(sailId) && clothDyes[sailId] ? sailId : 0;
       const key = 2 * id + Number(cloth);
       const furl = 1 - (0.045 + 0.955 * opening) * (0.43 + 0.57 * hp);
       const pressure = (0.26 * force - 0.12 + 0.14 * cos(wind)) * (1 - furl);
+      const trimmed = angle === undefined ? pressure : (0.26 * force - 0.12 + 0.14 * cos(wind - angle)) * (1 - furl);
+      const headsails = masts[0].from;
       if (previous !== key) {
         previous = key;
         mesh.material = fabric(p.enemy, cloth, id);
       }
       for (let i = 0, k = 0; i < phase.length; i++, k += 3) {
-        const blow = pressure + 0.049 * sin(t * 3.1 + phase[i]) * (1 - furl);
+        const blow = (k < headsails ? pressure : trimmed) + 0.049 * sin(t * 3.1 + phase[i]) * (1 - furl);
         pos[k] = rest[k] + reef[k] * furl + bend[2 * i] * blow;
         pos[k + 1] = rest[k + 1] + reef[k + 1] * furl + damage[i] * (1 - hp) * 0.38;
         pos[k + 2] = rest[k + 2] + reef[k + 2] * furl + bend[2 * i + 1] * blow;
       }
+      for (const m of masts) swing(pos, pos, m.from, m.to, m.c, m.s, m.z);
       attr.touch();
       mesh.geometry.invalidateBounds();
     };
   }
-  return { cut, finish };
+  return { cut, mast, finish, gear: (node) => runningGear(node, p, spars, masts, canvasNormals) };
 }
 
 function rig(b, p, cloth) {
@@ -1147,7 +1242,8 @@ function rig(b, p, cloth) {
         }
       } else cloth.cut(lerp(peak, jibEnd, 0.055), plus(peak, 0, -0.28, 0.036), tack, clew, 0.45, false, 'jib');
     }
-    if (p.livery >= 0 && localCut(b, p, cloth, slot, k, z, h)) continue;
+    const moving = cloth.mast(z);
+    if (p.livery >= 0 && localCut(moving, p, cloth, slot, k, z, h)) continue;
     if (sloop || (!eastern && slot === 2)) {
       const dx = sloop ? -2.19 : -1.13,
         dz = sloop ? 3.8 : 2.95;
@@ -1156,12 +1252,12 @@ function rig(b, p, cloth) {
       const peak = plus(throat, dx * 0.84, h * 0.933 - throat[1], dz * 0.84);
       const clew = plus(heel, dx, 0.26, dz);
       const start = sloop ? throat : plus(throat, -dx * 0.42, 0, -dz * 0.42);
-      b.beam(start, peak, 0.059, spar, 0.044, 7, true);
-      b.beam(heel, clew, 0.065, spar, 0.048, 7, true);
-      b.line(peak, head);
-      b.line(peak, clew, 0.011);
-      b.line(head, clew, 0.013);
-      b.line(clew, rim(0.94, 1, 0.16), 0.016);
+      moving.beam(start, peak, 0.059, spar, 0.044, 7, true);
+      moving.beam(heel, clew, 0.065, spar, 0.048, 7, true);
+      moving.line(peak, head);
+      moving.line(peak, clew, 0.011);
+      moving.line(head, clew, 0.013);
+      moving.tie(clew, rim(0.94, 1, 0.16), 0.016);
       cloth.cut(start, peak, heel, clew, 0.57, sloop, 'gaff');
       if (sloop)
         cloth.cut(
@@ -1182,8 +1278,8 @@ function rig(b, p, cloth) {
         c = yard(0.43, h * 0.94);
       const d = yard(-0.42, y0),
         e = yard(0.58, y0 + 0.67);
-      b.beam(a, c, 0.052, timber, 0.042, 6);
-      b.line(c, head, 0.02);
+      moving.beam(a, c, 0.052, timber, 0.042, 6);
+      moving.line(c, head, 0.02);
       cloth.cut(a, c, d, e, 0.47, k === 1, 'batten');
     } else {
       const levels = big ? 3 : 2;
@@ -1199,10 +1295,10 @@ function rig(b, p, cloth) {
           c = yard(0.455, y, w),
           d = yard(-0.503, base, w),
           e = yard(0.503, base, w);
-        b.beam(yard(-0.52, y, w), yard(0.52, y, w), 0.052, spar, 0.052, 7, true);
+        moving.beam(yard(-0.52, y, w), yard(0.52, y, w), 0.052, spar, 0.052, 7, true);
         for (const s of sides) {
-          b.line(yard(s * 0.485, y, w), [0, Math.min(h, y + 1.08), z], 0.014);
-          b.line(yard(s * 0.477, y, w), rim(Math.min(0.98, f + 0.19), s, 0.2), 0.012);
+          moving.line(yard(s * 0.485, y, w), [0, Math.min(h, y + 1.08), z], 0.014);
+          moving.tie(yard(s * 0.477, y, w), rim(Math.min(0.98, f + 0.19), s, 0.2), 0.012);
         }
         cloth.cut(a, c, d, e, 0.162 * w, k === 1 && i === 0);
       }
@@ -1318,17 +1414,18 @@ export function createShip(kind = 'brig', enemy = false, livery = -1) {
   addMesh(node, yardGeometry(b), yardMaterial(), 'Hull, spars and standing rigging');
   const sail = cloth.finish(node),
     flag = pennant(node, head, p);
-  const helm = rudder(node, p),
+  const gear = cloth.gear(node),
     row = p.turtle ? oars(node, p) : null,
     refit = outfitting(node, p);
   function update(
     t,
-    { sail: opening = 1, sailHp = 1, speed = 0, rudder: angle = 0, windAngle = 0.85, mods = [], sailId = 0 } = {},
+    { sail: opening = 1, sailHp = 1, speed = 0, rudder = 0, windAngle = 0.85, mods = [], sailId = 0, sailAngle } = {},
   ) {
     const force = clamp(Math.abs(speed) * 0.085);
-    sail(t, clamp(opening), clamp(sailHp), force, windAngle, mods, sailId);
+    const trim = Number.isFinite(sailAngle) ? Math.max(-pi / 3, Math.min(pi / 3, sailAngle)) : undefined;
+    gear(trim, rudder);
+    sail(t, clamp(opening), clamp(sailHp), force, windAngle, mods, sailId, trim);
     flag(t, windAngle, force);
-    helm.setRotation(0, -angle * 0.62, 0);
     if (row) row(t, force);
     refit(mods);
   }
@@ -1765,8 +1862,7 @@ function dragon(b, p) {
   sailor(b, [0, deck(0.972) + 0.02, L * 0.481], 0, navy, 1);
 }
 
-function rudder(node, p) {
-  const b = loft(true);
+function rudder(b, p) {
   b.beam([0, -0.44, 0], [0, p.H * 0.94, 0], 0.072, pitch);
   // A tapered heel, brass pintles and a rounded trailing edge.
   const foil = (s, u, v) => {
@@ -1781,9 +1877,6 @@ function rudder(node, p) {
     b.block(lerp(a, end, 0.5), 0.116, 0.042, end[2] - a[2] + 0.013, gold);
     b.beam(plus(a, 0, 0, -0.25), a, 0.053, steel, 0.053);
   }
-  const m = addMesh(node, yardGeometry(b), yardMaterial(), 'Helm');
-  m.setPosition(0, 0, p.L * (p.eastern ? 0.501 : 0.479));
-  return m;
 }
 
 function oars(node, p) {

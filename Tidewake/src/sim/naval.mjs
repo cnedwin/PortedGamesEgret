@@ -1,5 +1,6 @@
 import { keepClear } from './roaming.mjs';
 import { stepWeather } from './weather.mjs';
+import { preferredAngle, stepTrim, trimFactor } from './trim.mjs';
 
 // Metres, seconds and radians. A positive turn brings the bow from -Z towards +X.
 // All state lives in the voyage, including the fleet order and rounds in flight.
@@ -58,6 +59,8 @@ export function makeShip({ kind, name, mods = [], crew = [] }, index, flank = 0)
     yaw: 0,
     speed: enemy ? 1 : 1.6,
     sail: enemy ? 0.3 : 0.73,
+    sailAngle: 0,
+    trimManual: false,
     rudder: 0,
     turnRate: 0,
     windFactor: 1,
@@ -84,6 +87,8 @@ export function createVoyage(fleet, seed = 7, mission = 'escort') {
     if (fleet.length > 1) ships.push(makeShip({ kind: 'brig', name: 'Kestrel' }, ships.length, -1));
   }
   const phase = ((Math.imul(seed, 2654435761) >>> 0) / 4294967296) * 2 * PI;
+  const wind = 0.87 * Math.cos(phase);
+  for (const ship of ships) ship.sailAngle = preferredAngle({ wind }, ship);
   return {
     ships,
     active: 0,
@@ -91,7 +96,7 @@ export function createVoyage(fleet, seed = 7, mission = 'escort') {
     seed,
     phase,
     mission,
-    wind: 0.87 * Math.cos(phase),
+    wind,
     goal: { x: 0, z: -180, radius: 12 },
     requireClear: mission === 'escort',
     status: 'sailing',
@@ -330,10 +335,12 @@ function navigate(v, ship, orders, dt) {
   const rate = ship.helm * ship.rudder * (0.48 + 0.65 * Math.sqrt(way)) * (1 - 0.22 * ship.sail);
   ship.turnRate += (rate - ship.turnRate) * (1 - Math.exp(-4.8 * dt));
   ship.yaw += ship.turnRate * dt;
+  const player = ship.index === v.active && !ship.enemy && (v.braceOwner == null || v.braceOwner === ship.index);
+  stepTrim(v, ship, player ? orders : null, dt);
   const wind = Math.cos(v.wind - ship.yaw);
   // Best pace on a broad reach. The last 35 degrees into the wind luff the sails.
   ship.windFactor = clamp((wind + 0.82) * 1.23, 0, 1) * (1 - 0.13 * (wind - 0.35) ** 2);
-  const pull = (0.2 + 0.8 * ship.sailHp) * ship.windFactor;
+  const pull = (0.2 + 0.8 * ship.sailHp) * ship.windFactor * trimFactor(v, ship);
   const drive = ship.kind === 'turtle' ? Math.max(0.48, pull) : pull;
   const surge = !ship.enemy && (v.race?.burstUntil > v.t || v.roam?.boostUntil > v.t) ? 1.36 : 1;
   const target =
@@ -399,6 +406,8 @@ function separate(a, b, fixed = false) {
 function transfer(v, index) {
   const ship = v.ships[index];
   if (!Number.isInteger(index) || index === v.active || !ship || ship.enemy || !alive(ship)) return;
+  v.ships[v.active].trimManual = false;
+  if (v.braceOwner != null) v.braceOwner = -1;
   v.active = index;
   event(v, 'switch', ship);
 }
@@ -409,6 +418,11 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
   if (v.status !== 'sailing') return v;
   if (!v.weather) v.wind += 0.019 * Math.cos(v.phase + v.t * 0.15) * dt;
   v.t += dt;
+  // A held line belongs to the helm that took it. A manual transfer or
+  // a sinking releases it until the player lifts and presses again.
+  if ((Number.isFinite(input.brace) && input.brace !== 0) || input.lockTrim) {
+    v.braceOwner ??= v.active;
+  } else if (v.braceOwner != null) delete v.braceOwner;
   transfer(v, input.switchTo);
   if (v.weather) stepWeather(v, dt);
   const live = v.ships.filter(alive);
@@ -434,6 +448,9 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
   // Sample helm orders together so a transfer never lets one hull move twice.
   const orders = live.map((ship) => (ship.index === v.active ? input : autopilot(v, ship)));
   for (const [i, ship] of live.entries()) navigate(v, ship, orders[i], dt);
+  if (v.roam?.contacts) {
+    for (const ship of v.roam.contacts) if (!ship.taken) stepTrim(v, ship, null, dt);
+  }
   for (let i = 0; i < live.length; i++) {
     for (let j = 0; j < i; j++) separate(live[i], live[j]);
   }

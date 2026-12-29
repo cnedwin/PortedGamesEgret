@@ -2,6 +2,12 @@
 
 **风把谁带回家 · Who comes home on the wind?**
 
+### 读风与旋帆 · Reading the wind
+
+舵改变航向，升降帆改变受风面积，旋帆调整帆面迎风的角度。默认由水手照管帆角，沿用原航速。手动时每秒转 60°，两侧止于 60°。风从正侧面吹来时，帆角对准同侧 45°，完好的帆最多多得 8% 风力推进。调得过偏最多损失 48%。读数表示风帆推力的变化，实际航速还要看载重、帆损、水流和惯性。迎头逆风时调帆无效，要先转舵斜航。
+
+The helm changes the heading, hoisting changes exposed canvas and bracing changes the angle of the working sails. The crew preserves the original sailing speeds in Auto. Manual trim turns at 60°/s up to 60° either side. With a beam wind, match the suggested 45° for up to 8% extra wind drive on intact sails. Poor trim can cost up to 48%. The gauge shows the change in sail drive. Cargo, damage, currents and inertia still affect speed. In a headwind, change tack first.
+
 《航海世家》是基于白鹭引擎 7.6.0 的原创单人航海 RPG，工程名 Tidewake。沈砚要证明父亲没有刻错灯线。阿玛妮想找回从账簿上消失的救船人。两人同去马六甲，想从一张旧渔网里找到的答案却不同。
 
 House of Sails is an original single-player sailing RPG built with Egret 7.6.0. Shen Yan wants to clear his father’s name. Amani wants credit for the rescuers the ledger left out. The same fishing net in Melaka might give both of them an answer.

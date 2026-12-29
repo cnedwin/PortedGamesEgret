@@ -73,7 +73,7 @@ function graphOf(build, base, out) {
 // The old vendor paths still forward every binding. Keep the exports of private
 // modules available via a lazy compatibility entry, without loading hundreds of
 // tiny files on each launch or keeping a second copy of their implementations.
-async function compile(base, files, aliases) {
+async function compile(base, files, aliases, profiles) {
   const api = esbuild('esbuild');
   if (api.version !== '0.28.2') throw Error('Unexpected Pages esbuild version');
   const out = join(base, '_out');
@@ -118,8 +118,14 @@ async function compile(base, files, aliases) {
   const entries = [...roots].sort();
   if (redirects.size) entries.push(bridge);
   files.set(bridge, Buffer.from(exports.join('\n')));
+  for (const { path, source } of profiles.values()) {
+    entries.push(path);
+    files.set(path, Buffer.from(source));
+  }
   config.plugins.unshift({ name: 'compatibility', setup(builder) {
-    builder.onResolve({ filter: /^compat\.js$/ }, () => ({ path: join(base, bridge) }));
+    builder.onResolve({ filter: /^(compat|tidewake-[\w-]+)\.js$/ }, ({ path, kind }) => {
+      if (kind === 'entry-point' && files.has(path)) return { path: join(base, path) };
+    });
   }});
   const build = await api.build({ ...config, entryPoints: entries });
   if (build.warnings.length) throw Error('Review engine bundle warning: ' + build.warnings[0].text);
@@ -165,12 +171,71 @@ async function tidewakeEntry(page) {
   const entry = 'src/launch-' + createHash('sha256').update(bytes).digest('hex').slice(0, 20) + '.mjs';
   writeFileSync(join(folder, entry), bytes, { flag: 'wx' });
   page.html = page.html.replace(tag, tag.replace('src/main.mjs', entry));
-  return { entry, entries };
+  return { entry, entries, text: result.outputFiles[0].text };
+}
+
+// The reviewed barrels only re-export bindings. Their unused siblings initialise
+// module-local data (physics, loaders, skins), not registrations needed at boot.
+// Revisit that assumption on *either* a snapshot or a binding change. Never set
+// sideEffects:false on the engine or copy implementations into a second build.
+function tidewakeProfiles(page, files, aliases) {
+  const full = new Map();
+  if (!page || fingerprint !== '77fd9fec4fc328d48655f3041e08023caee18f27379e707284d8b21efa3f3378') return full;
+  const reviewed = {
+    '@egret/engine/world3d': 'Attribute3D CubeTexture3D Geometry3D Mesh3D Object3D Scene3D Texture3D Water3D ' +
+      'createAmbientLight3D createCustomShader3D createDirectionalLight3D createGeometry3D createHemisphereLight3D ' +
+      'createLambertMaterial3D createPerspectiveCamera3D createSphereGeometry3D createStandardMaterial3D ' +
+      'createUnlitMaterial3D createWater3D disposeSubtree3D linearColor3D setColor3D',
+    '@egret/engine/web/kit': 'bindBrowserInputActions browserSaveStorage',
+    '@egret/engine/webgl2/world3d': 'createWebGL2Renderer3D createWorld3DHost createWorld3DOverlay createWorld3DView startWorld3DLoop',
+  };
+  // Inspect only the pinned bundler's canonical named imports. Match every
+  // external edge in order. Namespace/default imports take the original path.
+  const { text, entries, entry } = page.launch;
+  const clauses = [...text.matchAll(/\bimport\{([\w$, ]+)\}from"(@egret\/[\w/]+)"/g)];
+  if (clauses.length !== entries.length || clauses.some((m, i) => m[2] !== entries[i])) return full;
+  const profiles = new Map();
+  for (const [name, expected] of Object.entries(reviewed)) {
+    const names = new Set(clauses.filter(m => m[2] === name).flatMap(m => m[1].split(',').map(item => item.split(' as ')[0])));
+    if ([...names].sort().join(' ') !== expected) return full;
+    const barrel = aliases.get(name);
+    if (!files.has(barrel)) return full;
+    const targets = [barrel];
+    if (name === '@egret/engine/webgl2/world3d') {
+      if (!files.get(barrel).toString().includes("export * from './shared3D.js';")) return full;
+      targets.push(posix.join(posix.dirname(barrel), 'shared3D.js'));
+    }
+    const lines = [];
+    for (const key of targets) {
+      if (!files.has(key)) return full;
+      for (const [, list, rel] of files.get(key).toString().matchAll(/^export \{ ([\w, ]+) \} from '(\.\/[\w./-]+\.js)';$/gm)) {
+        const selected = list.split(', ').filter(symbol => names.has(symbol));
+        if (!selected.length) continue;
+        const target = posix.join(posix.dirname(key), rel);
+        if (!files.has(target)) return full;
+        lines.push("export {" + selected.join(',') + "} from './" + target + "';");
+        for (const symbol of selected) names.delete(symbol);
+      }
+    }
+    if (names.size) return full;
+    const path = 'tidewake-' + name.slice('@egret/engine/'.length).replaceAll('/', '-') + '.js';
+    if (files.has(path)) return full;
+    profiles.set(name, { path, source: lines.join('\n') });
+  }
+  // Scope to the hashed launch module alone. Source pages, other games and
+  // lazy engine imports must retain every original public export and URL.
+  const scoped = Object.fromEntries([...profiles].map(([name, { path }]) => [name, '../' + shared + path]));
+  const map = /(<script\s+type=["']importmap["']\s*>)([\s\S]*?)(<\/script>)/i.exec(page.html);
+  const data = JSON.parse(map[2]);
+  if (data.scopes) return full;
+  data.scopes = { ['./' + entry]: scoped };
+  page.html = page.html.replace(map[0], () => map[1] + JSON.stringify(data, null, 2) + map[3]);
+  return profiles;
 }
 
 // Warm large, statically used chunks only. Lazy renderers and feature imports
 // remain under each game's control.
-async function warm(page, aliases, graph, output) {
+async function warm(page, aliases, graph, output, profiles) {
   if (page.game === 'JY') return;
   const source = join(dirname(page.file), 'src/main.mjs');
   if (!existsSync(source)) return;
@@ -180,9 +245,9 @@ async function warm(page, aliases, graph, output) {
     seen.add(key);
     for (const dep of graph.get(key).static) visit(dep);
   }
-  const launch = page.game === 'Tidewake' ? await tidewakeEntry(page) : null;
+  const launch = page.launch;
   if (launch) {
-    for (const name of launch.entries) visit(aliases.get(name));
+    for (const name of launch.entries) visit(profiles.get(name)?.path ?? aliases.get(name));
     // These are dynamic in the engine but mandatory for the very first menu.
     for (const name of ['webgl2', 'hover', 'input/BrowserHoverInput', 'text']) {
       visit('engine/dist/web/' + name + '.js');
@@ -263,7 +328,10 @@ export async function bundlePagesModules(directory) {
     ...pages.map(({ game }) => workerRedirect(root, game, aliases)),
     ...[TEMPLATE, MANAGEMENT_TEMPLATE].map(folder => previewRedirect(root, folder, aliases)),
   ].filter(Boolean);
-  const { graph, output } = await compile(base, files, aliases);
+  const tidewake = pages.find(page => page.game === 'Tidewake' && existsSync(join(dirname(page.file), 'src/main.mjs')));
+  if (tidewake) tidewake.launch = await tidewakeEntry(tidewake);
+  const profiles = tidewakeProfiles(tidewake, files, aliases);
+  const { graph, output } = await compile(base, files, aliases, profiles);
   let bytes = 0, chunks = 0;
   for (const [k, data] of output) {
     const file = join(base, k);
@@ -273,7 +341,7 @@ export async function bundlePagesModules(directory) {
     if (k.startsWith('chunks/')) chunks++;
   }
   for (const redirect of redirects) redirect();
-  for (const page of pages) await warm(page, aliases, graph, output);
+  for (const page of pages) await warm(page, aliases, graph, output, profiles);
   if (pages.some(page => page.game === 'JY')) {
     const { finalizeJyClient } = await import('./pages-jy.mjs');
     await finalizeJyClient(root, revision, graph);

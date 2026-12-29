@@ -78,7 +78,7 @@ test('quay, viewpoint and sailing controls keep 44 CSS px and stay apart in both
         assert.ok(buttons.some((b) => b.id === (primary[page] ?? 'anchor')));
         if (afloat) {
           const ids = new Set(buttons.map((b) => b.id));
-          for (const id of ['dock', 'inspectSea', 'collect', 'course', 'pause', 'pilot']) assert.ok(ids.has(id), id);
+          for (const id of ['dock', 'inspectSea', 'collect', 'course', 'pause', 'pilot', 'braceLeft', 'braceRight', 'braceMode']) assert.ok(ids.has(id), id);
           if (page === 'engaged') assert.ok(ids.has('switch') && ids.has('starboard'));
         }
         for (const b of buttons) {

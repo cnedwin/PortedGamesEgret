@@ -59,6 +59,7 @@ Choose one of eight founding captains. Amani improves steering, while Inés shor
 | --- | --- |
 | 港口 · Port | 点按按钮，或用方向键选取、Enter 确认 · Tap, or use arrow keys and Enter |
 | 航行 · Sailing | W / S 升降帆，A / D 转舵，P 领航，M 查看海图，C 切舰 · Set sail, steer, toggle pilot, open chart, switch ships |
+| 旋帆 · Sail trim | 按住左旋 / 右旋（J / L，手柄右摇杆左右），松开保持帆角。锁角 / 自动（K，右摇杆回中再上推）切换模式。右摇杆轻推可微调。白针指当前帆角，青标指建议角。 · Hold Port / Stbd (J / L or right stick left / right), release to hold. Lock / Auto (K or centre then push up) switches modes. A light push trims slowly. Match the pale pointer to the jade notch. |
 | 远航 · Open sea | N 瞭望，X 抛锚，G 互动，H 入港。手柄按右摇杆、左摇杆、左扳机、右扳机 · Lookout, anchor, interact, dock via R3, L3, LT, RT |
 | 通商 · Trade | 风带内看准金色区，按 F、手柄 A 或点「借风」提速 · Press F, gamepad A or tap the boost as the needle enters gold |
 | 海战 · Gunnery | Q / E 左右舷开火，R 换弹，F 逼近或抛钩 · Port / starboard broadside, cycle ammunition, close or grapple |

@@ -33,6 +33,51 @@ try {
   await hit('anchor');
   const open = await get();
   checks.push([open.sea.roam.anchored && open.sea.goal.z < -700, 'Open sailing and manual anchoring']);
+  await page.keyboard.down('KeyJ');
+  await until(page, () => {
+    const v = window.tidewake.state.sea;
+    return v.ships[v.active].trimManual && v.ships[v.active].sailAngle < -0.2;
+  }, 5);
+  await page.keyboard.up('KeyJ');
+  await page.waitForTimeout(100);
+  const yard = async () => {
+    const { sea } = await get();
+    return sea.ships[sea.active];
+  };
+  const locked = await yard();
+  await page.waitForTimeout(180);
+  checks.push([locked.trimManual && (await yard()).sailAngle === locked.sailAngle, 'Yard holds its angle on release']);
+  await hit('braceMode');
+  checks.push([!(await yard()).trimManual, 'On-screen Auto hands sail trim back to the crew']);
+  // Emulate only the browser's standard gamepad, exercising the real
+  // mapping and input poller without changing the voyage.
+  const stick = (x, y) => page.evaluate(([x, y]) => {
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true, value: () => [{ connected: true, mapping: 'standard', buttons: [], axes: [0, 0, x, y] }],
+    });
+  }, [x, y]);
+  await stick(0.44, 0);
+  await page.waitForTimeout(140);
+  const startFine = await get();
+  await page.waitForTimeout(320);
+  const endFine = await get();
+  const fineRate = (endFine.sea.ships[endFine.sea.active].sailAngle -
+    startFine.sea.ships[startFine.sea.active].sailAngle) / (endFine.sea.t - startFine.sea.t);
+  checks.push([fineRate > 0.1 && fineRate < 0.6, 'A light stick push adjusts more slowly than full throw']);
+  const beforeStick = (await yard()).sailAngle;
+  await stick(1, 0);
+  await page.waitForTimeout(460);
+  const moved = await yard();
+  checks.push([moved.trimManual && moved.sailAngle > beforeStick + 0.12, 'Standard right stick braces the yard']);
+  await stick(0.1, -0.92);
+  await page.waitForTimeout(240);
+  checks.push([(await yard()).trimManual, 'Rolling through a diagonal does not switch modes']);
+  await stick(0, 0);
+  await page.waitForTimeout(150);
+  await stick(0, -1);
+  await page.waitForTimeout(380);
+  checks.push([!(await yard()).trimManual, 'Held stick up toggles trim only once']);
+  await page.evaluate(() => { delete navigator.getGamepads; });
   await hit('signals');
   await hit('signal0');
   await hit('pilot');

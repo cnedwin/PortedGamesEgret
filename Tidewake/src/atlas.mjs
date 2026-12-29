@@ -4,6 +4,20 @@ import { ports, route, locate, lanes } from './sim/routes.mjs';
 
 // Same equirectangular projection as the Natural Earth chart (95...140 E, 5 S...40 N).
 const project = ([lon, lat], size) => [((lon - 95) * size) / 45, ((40 - lat) * size) / 45];
+// The route and port controls use local coordinates. Keep them live over a
+// plotting grid until the optional coastline texture replaces the paper.
+function plottingGrid(g, width, height) {
+  g.lineStyle(0).beginFill(0x103442).drawRect(0, 0, width, height).endFill();
+  const step = width / 12;
+  for (let i = 1; i < 12; ++i) {
+    const offset = step * i;
+    g.lineStyle(1, 0x83afad, i % 3 ? 0.16 : 0.36);
+    g.moveTo(offset, 0).lineTo(offset, height);
+    if (offset < height) g.moveTo(0, offset).lineTo(width, offset);
+  }
+  g.lineStyle(0.9, 0xf0cf89, 0.68).drawRect(0, 0, width, height).lineStyle(0);
+}
+
 export function createAtlas(game, layer, app) {
   const earth = createEarth(game, layer, app);
   const group = layer.addChild(game.scope.use(new DisplayObjectContainer()));
@@ -33,19 +47,19 @@ export function createAtlas(game, layer, app) {
     if (overview || from >= 4 || to >= 4)
       return earth.draw(ui, x, y, size, from, to, fraction, labels, world, focus, overview, choose, desk);
     prepare();
-    if (!printed) return;
     group.visible = true;
     group.x = x;
     group.y = y;
-    printed.scaleX = printed.scaleY = size / 1200;
+    if (printed) printed.scaleX = printed.scaleY = size / 1200;
     const path = route(from, to),
       small = size < 315;
-    const key = [from, to, size, fraction, world?.day, focus?.id, focus?.pirate, desk, mapWidth].join(':');
+    const key = [from, to, size, fraction, world?.day, focus?.id, focus?.pirate, desk, mapWidth, !!printed].join(':');
     const g = symbols.graphics;
     const mark = (cx, cy, r, color) => g.beginFill(color).drawCircle(cx, cy, r).endFill();
     if (last !== key) {
       last = key;
       g.clear();
+      if (!printed) plottingGrid(g, size, size);
       for (const [width, color] of [
         [5, 0x332c30],
         [2.3, 0xffcb66],
@@ -192,7 +206,6 @@ function createEarth(game, layer, app) {
           console.warn('World chart unavailable', err);
           app.inform(app.c.lang === 'zh' ? '海图载入失败，仍可从列表选港' : 'Chart unavailable. Select a port below.');
         });
-      return;
     }
     const path = route(from, to),
       m = projection(path, size, overview);
@@ -203,7 +216,7 @@ function createEarth(game, layer, app) {
     group.visible = true;
     group.x = x;
     group.y = y + (size - h) * 0.5;
-    const key = [size, from, to, fraction, world?.day, focus?.id, focus?.pirate, overview, desk].join('/');
+    const key = [size, from, to, fraction, world?.day, focus?.id, focus?.pirate, overview, desk, !!parts].join('/');
     const g = graphics;
     const dot = (x, y, r, col) => g.lineStyle(0).beginFill(col).drawCircle(x, y, r).endFill();
     const inside = ([x, y], pad = 0) => x >= pad && y >= pad && x <= size - pad && y <= h - pad;
@@ -213,7 +226,7 @@ function createEarth(game, layer, app) {
         offset = Math.round((arc(m.left) + 180) * unit) % 2304,
         sw = Math.round(m.width * unit),
         first = Math.min(2304 - offset, sw);
-      for (const [i, p] of parts.entries()) {
+      for (const [i, p] of (parts ?? []).entries()) {
         const w = i ? sw - first : first;
         p.visible = w > 0;
         if (!w) continue;
@@ -228,6 +241,7 @@ function createEarth(game, layer, app) {
         p.x = i ? first * p.scaleX : 0;
       }
       g.clear();
+      if (!parts) plottingGrid(g, size, h);
       g.lineStyle(1.2, 0xe0bd7b).drawRect(0, 0, size, h).lineStyle(0);
       for (const top of [-band, h]) g.beginFill(0x062635, 0.98).drawRect(0, top, size, band).endFill();
       if (overview) {
