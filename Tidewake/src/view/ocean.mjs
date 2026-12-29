@@ -597,8 +597,9 @@ export function createOcean(scene, game) {
   function update(t, dt, v, harbor, portIndex, camera, renderer, options = {}) {
     const { ammo = 'solid', survey = null, reduced = false } = options;
     const tick = reduced ? 0 : t;
-    sea.update(tick, v, harbor, portIndex, camera.aspect);
-    if (harbor && options.lookout != null && options.panorama) {
+    const panorama = harbor && options.lookout != null && options.panorama;
+    sea.update(tick, v, harbor, portIndex, camera.aspect, panorama);
+    if (panorama) {
       scene.fog.near = 31;
       scene.fog.far = 352;
     }
