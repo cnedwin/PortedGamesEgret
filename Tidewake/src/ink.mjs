@@ -52,7 +52,7 @@ export function createInk(game, app, fail) {
         wide || dark
           ? [
               { offset: 0, color: 0x031926, alpha: 0.99 },
-              { offset: 0.54, color: 0x052234, alpha: 0.83 },
+              { offset: wide ? 0.68 : 0.54, color: 0x052234, alpha: 0.83 },
               { offset: 1, color: 0x0a2736, alpha: 0 },
             ]
           : [
@@ -60,7 +60,7 @@ export function createInk(game, app, fail) {
               { offset: 1, color: 0x061d2e, alpha: 0.97 },
             ];
       if (!wide && !dark) g.lineStyle(1, 0xf9d797, 0.36);
-      g.beginLinearGradientFill(0, dark ? h : 0, wide ? w : 0, dark ? 0 : h, stops)
+      g.beginLinearGradientFill(0, dark ? h : 0, wide ? w : 0, wide || dark ? 0 : h, stops)
         .drawRoundRect(0, 0, w, h, radius, radius)
         .endFill();
     }

@@ -1,6 +1,9 @@
 // Pairs follow the voyage chart. The quay, offshore rocks and seabed sample
 // one palette, but each settlement has its own skyline and waterfront.
 import { porter, sampan } from './port-towns.mjs';
+import { buildEast } from './east-quays.mjs';
+import { buildAtlantic } from './atlantic-quays.mjs';
+import { buildPacific } from './pacific-quays.mjs';
 const zones = [
   // Cliff, sand, distant ridge, leaf, shoots, roof, timber, lime.
   [0x665347, 0xedd7a0, 0x2b6560, 0x25643b, 0xa3bf51, 0xb75131, 0x7b3923, 0xffe6af],
@@ -352,104 +355,27 @@ function yard(b, x, y, z, frame) {
   }
 }
 
-// The central clear space is the approach behind the player's masts. A
-// second landmark to port keeps the street legible on a wide viewport.
+// Reuse masonry, rigging and vegetation, never a complete waterfront.
+// Only the active city's recipe writes vertices into the two quay meshes.
 export function buildForeignTown(b, p, tree, crag) {
-  const region = foreignRegions[p - 4];
-  const [rock, sand, , leaf, tip, tile, frame, plaster] = region;
-  const dry = p === 8 || p === 9 || p === 23;
-  const style = [5, 6, 25, 27].includes(p)
-    ? 'stilt'
-    : [8, 9, 10, 11, 17].includes(p)
-      ? 'flat'
-      : p === 15
-        ? 'gables'
-        : [4, 7, 13, 14, 16, 18, 19, 20, 21, 24].includes(p)
-          ? 'arcade'
-          : 'stone';
-  const y = 1.44,
-    z = -21.24,
-    x = p === 17 || p === 26 ? 3.64 : 4.54;
-  const slope = p === 22 || p === 20;
-  const escarpment = [12, 21, 23, 25, 26, 27].includes(p);
-  if (escarpment) skyline(b, p, p === 27 ? 0 : 6, -0.85, -41, 57, p === 27 ? 19 : 14, rock, leaf);
-  for (let i = -7; i <= 7; i++) {
-    const a = i * 5.45,
-      h = 1.64 + b.rand() * harbours[p - 4][1] * (escarpment ? 2 : 4);
-    crag(b, a, -1, -34, 8, h + 2, 8, rock, dry ? sand : leaf);
-    if (slope) {
-      for (let j = 0; j < 3; j++) {
-        const top = 3.5 + j * 3.26 + b.rand() * 2;
-        b.block(a, 1.32, -28 - j * 4.3, 5.46, top - 1.31, 4.3, rock);
-        if (p === 22 && (i === 1 || i === 0) && j < 2) continue;
-        quayHouse(b, a, top, -28 - j * 4.3, 4.72, 3.58, 7 + i + j, region, style, false);
-      }
-    } else if (!dry && i % 2) tree(b, a, 1.38, -28, 6 + b.rand() * 4, p);
-    else if (!escarpment && !(p === 9 && (i === 0 || i === 1))) {
-      b.block(a, 1.36, -29.8, 5.27, h, 5.5, rock);
-      quayHouse(b, a, h + 1.36, -29.8, 4.81, 3.5 + b.rand() * 2.1, i + 7, region, style, false);
-    }
-    if ((a > -0.8 && a < 10) || (a > -16 && a < -7)) continue;
-    if (style === 'gables')
-      for (const s of [-1, 1])
-        quayHouse(
-          b,
-          a + s * 1.355,
-          y,
-          -21,
-          2.685,
-          4.97 + b.rand() * 2,
-          i + 7 + (s === 1 ? 1 : 0),
-          region,
-          style,
-          Math.abs(i) < 4,
-        );
-    else quayHouse(b, a, y, -21 - b.rand() * 1.42, 4.81, 3.46 + b.rand() * 2.28, i + 7, region, style, Math.abs(i) < 4);
-    if (Math.abs(i) % 2 === 1 && !dry) tree(b, a + 2.45, y, -18.46, 4.6 + b.rand() * 3, p);
-  }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 6; i++)
-      crag(
-        b,
-        side * (40 + i * 1.1),
-        -0.86,
-        -16.21 + sin(i * 14) * 0.77,
-        2 + i * 0.54,
-        2.15 + b.rand() * 2.46,
-        2.33,
-        rock,
-        dry ? sand : leaf,
-      );
-  }
-  addLandmark(b, p, crag, x, y, z);
-  if ([5, 6, 20, 22, 25, 27].includes(p)) yard(b, -10.2, y, -20.8, frame);
-  else beacon(b, p, -10.97, y, -21.8, plaster, tile);
-  if (!dry) for (const a of [-14, -7.41, -0.84, 9.57]) tree(b, a, y, -19.6, 3.67 + b.rand() * 3.72, p);
-  if (p === 8 || p === 9) for (const a of [-14.46, -7.22, -4.17, 9.65]) tree(b, a, y, -18.74, 4.24 + b.rand() * 1.9, p);
-  // Street market, pennants and luggage. Break the continuous wall with
-  // narrow alternating canopies; leave the signal steps clear.
-  for (const a of [-13.61, -5, 14.52]) {
-    for (const s of [-1, 1]) b.column(a + s * 1.51, y, -17.76, 0.063, 2.01, oak);
-    for (let i = 0; i < 8; i++) {
-      const u = a - 1.68 + i * 0.42;
-      b.face(
-        [
-          [u, y + 1.81, -17.46],
-          [u, y + 2.36, -19.61],
-          [u + 0.42, y + 2.36, -19.61],
-          [u + 0.42, y + 1.81, -17.46],
-        ],
-        i % 2 ? cream : tile,
-      );
-      b.block(u + 0.21, y + 1.61, -17.46, 0.42, 0.21, 0.036, i % 2 ? cream : tile);
-      b.column(u + 0.21, y, -18.15, 0.218, 0.58, oak, 0.21, 6);
-      b.column(u + 0.21, y + 0.58, -18.15, 0.18, 0.19, i % 3 ? tip : brass, 0.14, 7);
-    }
-  }
-  porter(b, -5.82, 0.87, -10.84, tile, -1, false);
-  porter(b, 16.69, 0.87, -11.28, frame, 1, false);
-  porter(b, 3.72, 1.54, -17.65, frame, 1, false);
-  sampan(b, -10.49, -12.14, frame, p === 5 || p === 6);
+  const kit = {
+    tree,
+    crag,
+    region: foreignRegions[p - 4],
+    hip,
+    arches,
+    turret,
+    light,
+    mill,
+    quayHouse,
+    skyline,
+    yard,
+    porter,
+    sampan,
+    addLandmark,
+  };
+  const build = p < 12 ? buildEast : p < 20 ? buildAtlantic : buildPacific;
+  build(b, p, kit);
 }
 
 // Shore excursions only need the identifying structure, with no seawall,

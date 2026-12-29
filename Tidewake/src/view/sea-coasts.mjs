@@ -1,5 +1,5 @@
-// The quay and the islands each cost a single draw. Irregular courses, eaves,
-// vegetation and the submerged slopes share the same indexed colour surface.
+// Batch masonry and roofs separately from foliage. Reuse both materials
+// across ports, rebuilding only the current waterfront and sailing lane.
 import { createGeometry3D, linearColor3D, Mesh3D } from '@egret/engine/world3d';
 
 import { buildPortTown } from './port-towns.mjs';
@@ -544,183 +544,13 @@ export function buildHarbourIcon(port, material) {
 
 export function buildQuay(port, material, leafMaterial) {
   const b = builder(73 + port, material, port, true, leafMaterial);
-  const [rock, sand, , leaf, , , frame] = regions[port];
-  const piles = port === 3;
-  const X = port === 1 ? 2.62 : 10;
-  b.block(0, -3, piles ? -38 : -34, 90, 4.44, piles ? 26 : 34, rock);
-  for (let i = 0; i < 38; i++) {
-    const x = (i - 19) * 2.28;
-    if (piles) {
-      b.block(x, 1.36, -21, 2.23, 0.21, 8, timber);
-      b.column(x, -1, -17, 0.154, 3.17, timber, 0.13);
-      b.column(x, -0.1, -17, 0.085, 1.46, timber, 0.073, 4, 2.28);
-      b.block(x + 1.14, 2.05, -17, 2.32, 0.086, 0.18, timber);
-      if (i % 5 === 0 && (x < 0 || x > 14)) tree(b, x, -0.15, -16.62, 2.3 + b.rand() * 2.11, 3);
-      continue;
-    }
-    b.block(x, -0.8, -17, 2.276, 2.26, 0.58, rock, 0.51);
-    b.spray(
-      [
-        [x - 1.22, -0.14, -16.554],
-        [x - 1.22, 0.73, -16.554],
-        [x + 1.22, 0.73, -16.554],
-        [x + 1.22, -0.14, -16.554],
-      ],
-      7,
-      0x7d885c,
-    );
-    if (i % 3 && Math.abs(x - X) > 2) b.grass(x - 0.31, 1.53, -16.81, 1.04, 0.53 + 0.2 * sin(i * 88), 5, 0xacaf54);
-    for (let j = 0; j < 4; j++) {
-      const a = x + ((j % 2) - 0.5) * 0.44,
-        y = j * 0.376 - 0.04;
-      const k = 0.53 + 0.14 * j;
-      b.block(a - 0.56, y, -16.71, 1.109, 0.354, 0.13, rock, k * (0.88 + b.rand() * 0.66));
-      b.block(a + 0.56, y, -16.71, 1.105, 0.354, 0.13, rock, k * (0.88 + b.rand() * 0.66));
-    }
-    b.block(x, 1.41, -17, 2.23, 0.24, 0.84, sand);
-    if (i % 3 === 0) crag(b, Math.abs(x - X) < 2 ? X + 3.5 : x, -0.46, -16.3, 1.7, 0.9 + b.rand(), 1.4, rock, sand);
-    if (i % 8 === 4 || i % 8 === 5) {
-      for (let j = 0; j < 4; j++) {
-        const radius = 0.65 + 0.26 * sin(j * 7 + x);
-        crag(
-          b,
-          x + j * 0.76 - 1,
-          -0.32,
-          -16.41 + 0.67 * sin(i + j * 0.69),
-          radius,
-          0.76 + 0.45 * cos(j * 1.4),
-          radius * 1.3,
-          rock,
-          sand,
-          6,
-        );
-      }
-      b.grass(x - 1, -0.16, -15.94, 1.5, 0.91, 6, 0x819248);
-      b.grass(x + 0.32, -0.16, -15.72, 1.7, 1.17, 5, 0x839345);
-    }
-    // Stop both handrails at the staircase, leaving the landing open.
-    if (Math.abs(x - X) < 1.8) continue;
-    b.column(x, 1.45, -16.85, 0.092, 0.84, timber);
-    if (i % 2) b.column(x, 2.21, -16.85, 0.108, 0.094, gold, 0.082);
-    if (i % 8 === 0) tern(b, x, 2.29, -16.85, i % 16 === 0 ? 1 : -1);
-    const span = x < X ? Math.min(2.28, X - 1.8 - x) : 2.28;
-    b.block(x + span / 2, 2.14, -16.85, span, 0.075, 0.07, timber);
-    if (x > X + 1.8 && x - 2.28 < X + 1.8) b.block((x + X + 1.8) / 2, 2.14, -16.85, x - X - 1.8, 0.075, 0.07, timber);
+  if (port >= 4) {
+    buildForeignTown(b, port, tree, crag);
+    return b.mesh(harbours[port - 4][0]);
   }
-  if (port >= 4) buildForeignTown(b, port, tree, crag);
-  else {
-    // Keep sight lines open through the rows to the inlet and port skyline.
-    for (let i = 0; i < 16; ++i) {
-      const x = i * 5.25 - 40;
-      const y = 2 + b.rand() * 3,
-        z = -31 - b.rand() * 5;
-      crag(b, x, -1, z, 10, y * 1.12 + 1.5, 9, rock, leaf);
-      if (i % 4 === 0) {
-        floor(b, x, y, z, 4.5, 3.8, 2.5, port);
-        floor(b, x, y + 2.5, z, 3.36, 3.21, 1.91, port);
-        roof(b, x, y + 4.41, z, 4.5, 4.25, 1.35, port);
-      } else if (i % 4 !== 2) {
-        floor(b, x, y, z, 4.5, 3.8, 2.5, port);
-        roof(b, x, y + 2.5, z, 5.7, 5.16, 1.6, port);
-      } else {
-        tree(b, x, y, z, 3.5 + b.rand() * 4.9, port);
-      }
-      tree(b, x + 2.46, y, z + 2, 2 + b.rand() * 4, port);
-      if ((x > 4 && x < 15) || Math.abs(x) < 3 || (port === 1 && x === -3.25)) continue;
-      if ((i + port) % 6 === 2) {
-        tree(b, x, 1.44, -20, 5.4, port);
-        b.block(x, 1.44, -18.8, 2.89, 0.33, 1.34, sand);
-        for (let j = 0; j < 5; j++) b.grass(x - 1.35 + j * 0.62, 1.73, -18.8, 1.47, 0.79 + 0.37 * sin(j * 84), 2, 0x7f9a42);
-        continue;
-      }
-      const w = 3.81 + b.rand(),
-        h = 2.31 + b.rand() * 2.17,
-        u = -20.9 - b.rand() * 3;
-      floor(b, x, 1.44, u, w, 4, h, port, true);
-      // Timber lintel, suspended harbour lights and a faded awning face the quay.
-      const front = u + 2.12,
-        sill = 1.44 + 0.73 * h;
-      b.block(x, 1.46, front, w + 0.1, 0.27, 0.28, timber);
-      b.block(x, sill, front, w + 0.35, 0.16, 0.32, frame, 0.84);
-      if (i % 3) {
-        const c = port === 0 ? 0x8d311d : port === 1 ? 0xe7b250 : 0x694968;
-        b.face(
-          [
-            [x - w * 0.39, sill, front],
-            [x + w * 0.39, sill, front],
-            [x + w * 0.39, sill - 0.45, front + 1.16],
-            [x - w * 0.39, sill - 0.45, front + 1.16],
-          ],
-          c,
-        );
-        b.block(x, sill - 0.55, front + 1.12, w * 0.78, 0.15, 0.1, c);
-      }
-      for (let s = -1; s <= 1; s += 2) {
-        const tx = x + s * w * 0.435;
-        b.column(tx, sill - 0.52, front + 0.3, 0.021, 0.51, dark);
-        b.column(tx, sill - 0.74, front + 0.3, 0.154, 0.29, port === 0 ? 0xff5219 : lamp, 0.146, 6, 0, 0, 2.3);
-        b.column(tx, sill - 0.81, front + 0.3, 0.077, 0.072, gold);
-      }
-      if (i % 5 === 1) {
-        const v = 1.44 + h;
-        b.block(x, v, u, w + 0.51, 0.19, 4.72, timber);
-        floor(b, x, v + 0.17, u, w * 0.94, 3.85, 1.64, port);
-        roof(b, x, v + 1.81, u, w + 1.02, 4.96, 1.34, port);
-      } else roof(b, x, 1.44 + h, u, w + 1.13, 5.28, 1.31, port);
-      if (i % 2) tree(b, x + 2.42, 1.36, u + 1, 2.6 + b.rand() * 3, port);
-    }
-    buildPortTown(b, port, roof);
-  }
-  // The signal stair and the crane leave gaps in the repetitive seawall.
-  if (!piles && port !== 2) {
-    for (let i = 0; i < 10; i++) b.block(X, 0.207 * i - 0.056, -13.63 - 0.43 * i, 3.52 - i * 0.082, 0.27, 0.52, sand);
-    for (const s of [-1, 1]) {
-      b.block(X + s * 1.8, 1.45, -16.85, 0.22, 0.84, 0.22, rock);
-      b.block(X + s * 1.8, 2.29, -16.85, 0.28, 0.1, 0.28, sand);
-    }
-  }
-  for (const x of [-16, -6, 17]) {
-    for (let i = 0; i < 21; ++i) {
-      const z = -17.1 + i * 0.42;
-      b.block(x, 0.69, z, 2.58, 0.18, 0.406, timber, 0.8 + 0.66 * b.rand());
-      if (i % 5 === 0)
-        for (const s of [-1, 1]) {
-          b.column(x + s * 1.18, -0.47, z, 0.13, 1.97, timber, 0.13, 6);
-          b.column(x + s * 1.18, 1.3, z, 0.14, 0.089, 0xe3b476, 0.14, 6);
-        }
-    }
-    for (let i = 0; i < 5; i++) {
-      const u = x - 1 + b.rand() * 1.6,
-        z = -16 + b.rand() * 3;
-      b.block(u, 0.87, z, 0.72, 0.68, 0.74, 0xb97845);
-      b.block(u, 1.09, z, 0.75, 0.075, 0.76, timber);
-    }
-    if (x !== 17) {
-      tern(b, x - 1.18, 1.5, -8.7, 1);
-      tern(b, x - 0.46, 0.86, -9.47, -1);
-    }
-    if (x === -6) {
-      b.column(x - 0.34, 0.65, -10.85, 0.143, 4.56, timber, 0.102);
-      b.column(x - 0.34, 1.98, -10.85, 0.089, 2.31, timber, 0.088, 6, 2.55);
-      b.block(x + 0.75, 4.23, -10.85, 3.5, 0.17, 0.17, timber);
-      b.column(x + 2.28, 2.36, -10.85, 0.028, 1.9, dark);
-      b.column(x + 2.28, 1.61, -10.85, 0.42, 0.8, timber, 0.42, 9);
-      for (const y of [1.76, 2.24]) b.column(x + 2.28, y, -10.85, 0.43, 0.076, dark, 0.43, 9);
-    }
-    b.column(x + 1.15, 0.6, -10, 0.063, 4.35, timber);
-    b.face(
-      [
-        [x + 1.15, 4.92, -10],
-        [x + 2.86, 4.68, -10.24],
-        [x + 2.7, 4.03, -10.2],
-        [x + 1.15, 4.16, -10],
-      ],
-      port === 3 ? 0xc25858 : frame,
-    );
-  }
+  buildPortTown(b, port, { roof, floor, tree, crag, tern, palette: regions[port] });
   return b.mesh(
-    ['Quanzhou • twin towers', 'Melaka • harbour gate', 'Nagasaki • copper quay', 'Hội An • covered bridge'][port] ??
-      harbours[port - 4][0],
+    ['Quanzhou • twin towers', 'Melaka • harbour gate', 'Nagasaki • copper quay', 'Hội An • covered bridge'][port],
   );
 }
 

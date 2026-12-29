@@ -163,6 +163,7 @@ async function main() {
     if (page === 'captains') a.signFrom = a.page;
     a.page = page;
     a.inspect = 0;
+    a.look = 0;
     a.epoch++;
     a.focus = -1;
     a.dirty = true;
@@ -544,6 +545,12 @@ async function main() {
       else if (just('ammo')) a.round();
       else if (just('swap')) a.transfer();
       else if (just('pilot')) a.pilot();
+    } else if (a.page === 'lookout') {
+      if (just('confirm')) go('home');
+      else if (just('left') || just('right')) {
+        a.look = Math.max(-1, Math.min(1, a.look + (just('left') ? -1 : 1)));
+        a.dirty = true;
+      }
     } else if (a.page !== 'duel' && a.page !== 'shore') {
       const n = ui.hits.length;
       if (n && (just('up') || just('left') || just('right') || just('down'))) {
@@ -727,6 +734,7 @@ async function main() {
         reduced,
         wide: camera.aspect >= 1.12,
         preview: a.page === 'home',
+        lookout: a.page === 'lookout' ? a.look : null,
         inspect: a.page === 'yard' ? a.inspect : 0,
       });
     }

@@ -27,6 +27,18 @@ try {
   await page.waitForTimeout(650);
   const shot = await matchBaseline(page, game, 'harbour');
   checks.push([shot.passed || shot.written, 'Harbour baseline ' + (shot.share * 100).toFixed(2) + '%']);
+  const initial = JSON.stringify((await get()).log);
+  await hit('lookout');
+  await hit('panLeft');
+  const left = await get();
+  checks.push([left.page === 'lookout' && !left.buttons.some((h) => h.id === 'panLeft'), 'Left waterfront stop']);
+  await page.keyboard.press('ArrowRight');
+  await until(page, () => window.tidewake.state.buttons.some((h) => h.id === 'panLeft'));
+  await hit('panRight');
+  checks.push([!(await get()).buttons.some((h) => h.id === 'panRight'), 'Right waterfront stop']);
+  await page.keyboard.press('Escape');
+  await until(page, () => window.tidewake.state.page === 'home');
+  checks.push([JSON.stringify((await get()).log) === initial, 'Lookout leaves captain, route and cargo untouched']);
   await hit('globe');
   const panels = (await get()).buttons;
   checks.push([

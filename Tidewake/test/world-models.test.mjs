@@ -120,3 +120,45 @@ test('changing a brig refit retires geometry, preserves cached materials and nev
   }
   disposeSubtree3D(scene, { keep: prev.children.map((m) => m.material) });
 });
+
+test('docked cameras frame every starter mast and clear the menu in both orientations', async () => {
+  const { berths, berthShift } = await import('../src/view/berths.mjs');
+  assert.equal(berths.length, count);
+  const scene = new Scene3D(),
+    ocean = createOcean(scene),
+    camera = createPerspectiveCamera3D();
+  const v = createVoyage([{ kind: 'sloop' }], 7, 'trade');
+  const options = { preview: true, reduced: true };
+  const project = (x, y, z) => camera.worldToScreenPoint(new Float32Array(3), [x, y, z]);
+  for (let i = 0; i < count; i++) {
+    const { right, back, quay } = berths[i];
+    for (const aspect of [16 / 9, 390 / 844]) {
+      camera.aspect = aspect;
+      ocean.update(0, 1 / 60, v, true, i, camera, null, options);
+      const wide = aspect > 1;
+      for (const height of [0, 7.3]) {
+        const [x, y, z] = project(0, height, 0);
+        assert.ok(Math.abs(z) < 1 && Math.abs(y) < 0.93 && Math.abs(x) < 0.9, 'ship visible ' + i);
+        assert.ok(wide ? x > 0 : y > -0.14, 'mast clears menu ' + i);
+      }
+      const shift = berthShift(aspect);
+      const [x, y, z] = project(
+        8 * Math.cos(quay) - 21 * Math.sin(quay) + shift * right,
+        7,
+        -8 * Math.sin(quay) - 21 * Math.cos(quay) - shift * back,
+      );
+      assert.ok(
+        Math.abs(z) < 1 && x > 0 && x < 0.94 && Math.abs(y) < 0.87,
+        'quay visible ' + i + ' ' + aspect + ' ' + [x, y, z],
+      );
+      ocean.update(0, 1 / 60, v, true, i, camera, null, { lookout: 0, reduced: true });
+      const [u, , d] = project(
+        8 * Math.cos(quay) - 21 * Math.sin(quay) + shift * right,
+        7,
+        -8 * Math.sin(quay) - 21 * Math.cos(quay) - shift * back,
+      );
+      assert.ok(Math.abs(d) < 1 && Math.abs(u) < 0.1, 'lookout centred ' + i);
+    }
+  }
+  disposeSubtree3D(scene);
+});
