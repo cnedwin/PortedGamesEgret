@@ -1,5 +1,13 @@
 # 航海世家 · Quality
 
+## 竖屏交战视野 · Portrait combat framing (2026-12-29)
+
+- 公开版 `10bb2f0b`，Fold7 外屏、Android 17、Chrome 159。873×269 横屏实测马六甲护航四次受击，暂停、换舷、切船和恢复通过。411×757 竖屏实测长崎两发链弹，敌帆降至 0%。两段帧间隔 P95 均为 16.7 ms，横屏有 3 次回调间隔超过 50 ms，竖屏为 0 次。仅为短测。
+- 同版 Windows Edge 实测，护航第 1–17 秒无截图采样，更新前后帧间隔 P95 均为 9.7 ms。公网冷启动有一次超过 60 秒的等待，重试至可操作约 39 秒，入口文件请求占约 28.4 秒。加载耗时与游戏内帧率分别记录。
+- 真机竖屏发现船尾与帆角尺相切。后续构图调整按航向旗与帆角尺的实际间距取景，高机位复用海雾高度修正。在本地 411×757 雨战窗口重拍，并为 411×757、393×852 增加水线投影和横屏回归测试。
+
+On release `10bb2f0b`, Galaxy Z Fold7 (Android 17, Chrome 159) verified four hits, side and ship changes and resume in landscape, plus two chain hits in portrait. Both short runs recorded 16.7 ms p95 frame intervals, with three callbacks over 50 ms in landscape and none in portrait. Edge on Windows recorded 9.7 ms p95 before and after damage effects, without screenshots during seconds 1–17. One public start exceeded 60 s. Retry took 39 s including a 28.4 s entry request. A subsequent framing adjustment clears the trim scale and corrects high-camera fog. Desktop portrait replay and waterline tests cover the new framing.
+
 ## 炮击与帆损 · Battle damage (2026-12-29)
 
 - Windows、Edge 159、RTX 5090 Laptop。229 项单测、37 项实机浏览器检查、引擎 GPU 启动验证通过。静态检查 0 错误，1 条仓库浏览器测试辅助文件未扫描的提示。原港口基线未改。

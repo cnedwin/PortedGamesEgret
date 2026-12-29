@@ -54,4 +54,5 @@ export function braceControls(ui, a, box) {
   const mode = hand ? (zh?'自动':'Auto') : (zh?'锁角':'Lock');
   button('braceMode',mode+(keys?' K':''),x+side+gap,mid,a.toggleBrace,hand?1:2,'');
   button('braceRight', (zh?'右旋':'Stbd') + (keys?' L':''),x+width-side,side,null,0,'braceRight');
+  return dial;
 }

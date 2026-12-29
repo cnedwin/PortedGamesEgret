@@ -929,6 +929,7 @@ async function main() {
         lookout: a.page === 'lookout' ? a.look : null,
         panorama: a.panorama,
         surveyHull: a.surveyHull,
+        gunneryFrame: a.gunneryFrame,
         inspect: a.page === 'yard' ? a.inspect : 0,
       });
     }
