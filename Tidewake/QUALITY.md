@@ -2,11 +2,14 @@
 
 ## 旋帆与海图 · Sail trim and charts (2026-12-29)
 
-- Windows / Edge 159 / RTX 5090 Laptop。216 项单测、29 项浏览器操作和 GPU 启动检查通过。7 种船 × 5 种天气，自动旋帆与改造前的 42,000 帧航行结果一致。7 种基础船和 12 种改装进港时保持原姿态。
+- Windows / Edge 159 / RTX 5090 Laptop。216 项单测、33 项浏览器操作和 GPU 启动检查通过。7 种船 × 5 种天气，自动旋帆与改造前的 42,000 帧航行结果一致。7 种基础船和 12 种改装进港时保持原姿态。
 - 按住 J、松手锁角、K 恢复自动，三指同时转舵、收帆、旋帆，暂停后继续。1360×800、393×852、873×269、768×1024、852×393、390×750 六个浏览器窗口通过。阻塞海岸图请求时，海图先显示航线和可选港口，底图到达后保留选择。
 - 仅在已核对的共享快照和导入项上缩减首屏模块。压缩包 738,101 → 473,654 字节。正常、截断、无合包三种本地发布路径均能进港、出航。上轮公开页手机测试中，3 次启动包传输耗时为 11.68、13.29、20.77 秒。体积降幅不能直接换算成首屏提速。
 
-Windows / Edge 159 on an RTX 5090 Laptop passed 216 unit tests, 29 browser checks and the GPU smoke test. Automatic trim matched the previous sailing simulation across 42,000 frames, seven hulls and five weather patterns. Dock poses were unchanged for seven hulls and twelve refits. Six browser sizes covered keyboard trim, locking, three concurrent touch inputs and pause. Ports and routes remain available while the chart image loads. The pinned startup archive shrank from 738,101 to 473,654 bytes. Local production builds passed with a complete archive, truncation and individual modules. These desktop checks do not predict phone network timings.
+Windows / Edge 159 on an RTX 5090 Laptop passed 216 unit tests, 33 browser checks and the GPU smoke test. Automatic trim matched the previous sailing simulation across 42,000 frames, seven hulls and five weather patterns. Dock poses were unchanged for seven hulls and twelve refits. Six browser sizes covered keyboard trim, locking, three concurrent touch inputs and pause. Ports and routes remain available while the chart image loads. The pinned startup archive shrank from 738,101 to 473,654 bytes. Local production builds passed with a complete archive, truncation and individual modules. These desktop checks do not predict phone network timings.
+
+- 浏览器模拟标准手柄。右摇杆轻推可微调，从右侧扫过正上方仍保持手动，回中再上推只切换一次。未测物理手柄。
+- A simulated standard gamepad verified partial throw, diagonal travel and one toggle per centred upstroke. Physical controllers were not tested.
 
 ## 测量环境 · Environment
 

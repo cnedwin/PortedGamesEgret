@@ -81,9 +81,9 @@ const binds = {
   starboard: ['KeyE', 'Space', 'Pad:rightShoulder'],
   interact: ['KeyF', 'Pad:a'],
   ammo: ['KeyR', 'Pad:x'],
-  braceLeft: ['KeyJ', 'Pad:rightStickX-'],
-  braceRight: ['KeyL', 'Pad:rightStickX+'],
-  braceMode: ['KeyK', 'Pad:rightStickY-'],
+  braceLeft: ['KeyJ'],
+  braceRight: ['KeyL'],
+  braceMode: ['KeyK'],
   pilot: ['KeyP', 'Pad:y'],
   swap: ['KeyC', 'Pad:b'],
   map: ['KeyM', 'Pad:select'],
@@ -172,11 +172,12 @@ async function main() {
   if (['en', 'zh'].includes(params.get('lang'))) c.lang = params.get('lang');
   document.documentElement.lang = c.lang;
   const L = (cn, en) => (c.lang === 'zh' ? cn : en);
-  const actions = createInputActions(
-    Object.fromEntries(
+  const actions = createInputActions({
+    yardStick: { kind: 'vector', sticks: ['Pad:rightStick'], deadZone: 0.22 },
+    ...Object.fromEntries(
       Object.entries(binds).map(([n, keys]) => [n, { bindings: keys.map((k) => (k.includes(':') ? k : 'Key:' + k)) }]),
     ),
-  );
+  });
   const browser = scope.use(
     bindBrowserInputActions(actions, { keyTarget: window, skipPrevented: true, passKeys: ['Tab', 'F5', 'F11', 'F12'] }),
   );
@@ -197,7 +198,8 @@ async function main() {
     a.dirty = true;
   };
   let waitForRelease = false, waitForBrace = false;
-  const braceHeld = () => pressed('braceLeft') || pressed('braceRight');
+  let padBrace = 0, stickArmed = true;
+  const braceHeld = () => pressed('braceLeft') || pressed('braceRight') || padBrace !== 0;
   function releaseYard() {
     taps.delete('braceMode');
     waitForBrace = braceHeld();
@@ -663,6 +665,13 @@ async function main() {
   }
   function handle() {
     browser.poll();
+    // Use the horizontal throw for fine trim. Require a centred stick
+    // between gestures so crossing a diagonal cannot toggle Auto.
+    const stick = actions.vector('yardStick');
+    const upTrim = stickArmed && stick.y < -0.64 && Math.abs(stick.x) < 0.28;
+    padBrace = Math.abs(stick.x) > Math.abs(stick.y) ? stick.x : 0;
+    if (!stick.x && !stick.y) stickArmed = true;
+    else if (upTrim || padBrace) stickArmed = false;
     if (!actions.pressed('interact')) waitForRelease = false;
     const just = (k) => actions.justPressed(k);
     if (just('back')) {
@@ -688,7 +697,7 @@ async function main() {
         if (!waitForBrace) {
           for (const key of ['braceLeft','braceRight']) if (just(key)) taps.add(key);
         }
-        if (just('braceMode') && !braceHeld()) a.toggleBrace();
+        if ((just('braceMode') || upTrim) && !braceHeld()) a.toggleBrace();
       }
     } else if (a.page === 'lookout') {
       if (just('confirm')) go('home');
@@ -752,7 +761,7 @@ async function main() {
       if (waitForBrace && !braceHeld()) waitForBrace = false;
       const mode = taps.has('braceMode');
       const order = {
-        brace: mode || waitForBrace ? 0 : +pressed('braceRight') - pressed('braceLeft'),
+        brace: mode || waitForBrace ? 0 : (+pressed('braceRight') - pressed('braceLeft')) || padBrace,
         autoTrim: mode && q.trimManual,
         lockTrim: mode && !q.trimManual,
         steer: x,
