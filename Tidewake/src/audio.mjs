@@ -9,15 +9,28 @@ export function createSound(scope) {
   let onAttack = false;
   let contact = -Infinity, nextCall = 0, intensity = 0, announced = false;
   const report = cause => console.warn('Tidewake audio', cause);
+  // Only fetch bytes after the harbour is interactive. The first user
+  // gesture still unlocks audio, and a muted session skips these requests.
+  const primed = new Map();
+  async function fetchTrack(key, priority = 'auto') {
+    const response = await fetch(new URL('../assets/' + key + '.m4a', import.meta.url), { priority });
+    if (!response.ok) throw Error('Missing track ' + key);
+    return response.arrayBuffer();
+  }
+  function prime(lang) {
+    for (const key of [lang + '-post', 'battery', lang + '-sunk', lang + '-hold']) {
+      if (primed.has(key) || decoded.has(key)) continue;
+      // A missed speculative request must not silence the rest of the voyage.
+      primed.set(key, fetchTrack(key, 'low').catch(() => null));
+    }
+  }
   function need(key) {
     if (decoded.has(key)) return decoded.get(key);
     decoded.set(key, null);
-    fetch(new URL('../assets/' + key + '.m4a', import.meta.url))
-      .then(response => {
-        if (!response.ok) throw Error('Missing track ' + key);
-        return response.arrayBuffer();
-      })
-      .then(data => mixer.decode(data))
+    const pending = primed.get(key);
+    primed.delete(key);
+    const audio = pending ? pending.then(data => data ?? fetchTrack(key)) : fetchTrack(key);
+    audio.then(data => mixer.decode(data))
       .then(sound => decoded.set(key, sound))
       .catch(report);
   }
@@ -64,6 +77,11 @@ export function createSound(scope) {
     sea?.stop();
   }
   return {
+    prime,
+    brief(lang) {
+      if (!enabled || !mixer) return;
+      for (const key of [lang + '-post', 'battery', lang + '-sunk', lang + '-hold', 'strait']) need(key);
+    },
     set(on) {
       enabled = on;
       if (!on) {
