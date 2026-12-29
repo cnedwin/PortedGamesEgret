@@ -12,19 +12,18 @@ export function createSound(scope) {
   const report = cause => console.warn('Tidewake audio', cause);
   const trackUrl = key => new URL('../assets/' + key + '.m4a', import.meta.url).href;
   async function fetchTrack(key) {
-    // One order in the selected language and the first gun are already
-    // available even if every media request is still waiting for bytes.
-    if (Object.hasOwn(opening, key))
-      return Uint8Array.from(atob(opening[key]), c => c.charCodeAt(0)).buffer;
+    // Decode only the cues the player needs. Keep the first phrase and
+    // blade in the launch bundle even if the media queue is saturated.
+    if (Object.hasOwn(opening, key)) {
+      const data = opening[key];
+      if (Uint8Array.fromBase64) return Uint8Array.fromBase64(data).buffer;
+      const raw = atob(data), bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < bytes.length; i++) bytes[i] = raw.charCodeAt(i);
+      return bytes.buffer;
+    }
     const response = await fetch(trackUrl(key));
     if (!response.ok) throw Error('Missing track ' + key);
     return response.arrayBuffer();
-  }
-  // Fetch only the first phrase while shaders link. There is no playback
-  // before the first gesture. A slow or failed lead cannot hold up the score.
-  let lead;
-  function prefetch() {
-    lead ??= fetchTrack('strait-lead').catch(() => null);
   }
   function loadingScore(v) {
     return enabled && mixer && v?.strait && v.t < 3 &&
@@ -33,8 +32,7 @@ export function createSound(scope) {
   function need(key) {
     if (decoded.has(key)) return decoded.get(key);
     decoded.set(key, null);
-    const bytes = key === 'strait-lead' && lead ? lead : fetchTrack(key);
-    bytes.then(data => data && mixer.decode(data))
+    fetchTrack(key).then(data => mixer.decode(data))
       .then(sound => decoded.set(key, sound)).catch(report);
   }
   function score(key, volume) {
@@ -88,11 +86,10 @@ export function createSound(scope) {
     sea?.stop();
   }
   return {
-    prefetch,
     loadingScore,
     brief(lang) {
       if (!enabled || !mixer) return;
-      for (const key of ['strait-lead', 'strait', lang + '-post', 'battery']) need(key);
+      for (const key of ['strait-lead', 'strait', lang + '-post', 'battery', 'steel']) need(key);
     },
     set(on) {
       enabled = on;

@@ -83,10 +83,10 @@ test('the same deck and both head materials survive late full portrait delivery'
   deck.dispose();
 });
 
-test('resident orders and broadside are the original audio samples', async () => {
+test('resident orders, broadside, blade and first phrase are the original audio samples', async () => {
   const { readFileSync } = await import('node:fs');
   const { opening } = await import('../src/opening-cues.mjs');
-  for (const key of ['zh-post', 'en-post', 'battery']) {
+  for (const key of ['zh-post', 'en-post', 'battery', 'steel', 'strait-lead']) {
     const original = readFileSync(new URL('../assets/' + key + '.m4a', import.meta.url));
     assert.deepEqual(Buffer.from(opening[key], 'base64'), original);
   }
