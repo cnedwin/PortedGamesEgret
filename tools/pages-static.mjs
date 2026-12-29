@@ -1,6 +1,6 @@
 // Protect native module and image requests that never pass through window.fetch.
 // No navigation handling, persistent asset cache, game data or save routes.
-import { gzipSync } from 'node:zlib';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -62,10 +62,20 @@ export function packTidewake(root, html, files) {
     return bytes;
   });
   if (length > 5 * 1024 * 1024) throw Error('Review Tidewake startup graph size');
-  const data = gzipSync(Buffer.concat(parts), { level: 9 });
+  const raw = Buffer.concat(parts);
+  const data = gzipSync(raw, { level: 9 });
   const name = 'Tidewake/engine-' + createHash('sha256').update(data).digest('hex').slice(0, 20) + '.pack';
   writeFileSync(join(root, name), data, { flag: 'wx' });
-  return { name, offsets, length, size: data.length, integrity: 'sha256-' + digest(data) };
+  // Optional HTTP representations, scoped to the two hashed startup files.
+  // An ordinary static host still serves exactly the original ESM and gzip.
+  const entry = html.match(/<script type="module" src="(src\/launch-[a-f0-9]{20}\.mjs)">/)?.[1];
+  if (entry) {
+    const script = join(root, 'Tidewake', entry);
+    writeFileSync(script + '.br', brotliCompressSync(readFileSync(script)), { flag: 'wx' });
+    writeFileSync(join(root, name + '.br'), brotliCompressSync(raw), { flag: 'wx' });
+  }
+  return { name, offsets, length, size: data.length, integrity: 'sha256-' + digest(data),
+    sourceIntegrity: 'sha256-' + digest(raw) };
 }
 
 // Serialized only into Tidewake's worker. A single cancelled import must
@@ -88,9 +98,13 @@ export function engineTransport(scope, pack) {
       const response = await scope.fetch(new URL('/Demo/' + pack.name, scope.location.origin), {
         mode: 'same-origin', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
         signal: controller.signal, priority: 'high',
+        headers: { Accept: 'application/vnd.egret.modules, application/octet-stream' },
       });
       if (response.status !== 200 || !response.body) return;
-      const data = new Uint8Array(pack.size);
+      // Only the negotiated representation is already decoded by the HTTP
+      // stack. Authenticate the exact bytes in either case before slicing.
+      const plain = response.headers.get('Content-Type') === 'application/vnd.egret.modules';
+      const data = new Uint8Array(plain ? pack.length : pack.size);
       const reader = response.body.getReader();
       let offset = 0;
       while (true) {
@@ -106,7 +120,9 @@ export function engineTransport(scope, pack) {
       }
       if (offset !== data.length) return;
       const hash = await crypto.subtle.digest('SHA-256', data);
-      if ('sha256-' + btoa(String.fromCharCode(...new Uint8Array(hash))) !== pack.integrity) return;
+      const expected = plain ? pack.sourceIntegrity : pack.integrity;
+      if ('sha256-' + btoa(String.fromCharCode(...new Uint8Array(hash))) !== expected) return;
+      if (plain) return data.buffer;
       const stream = new Response(data).body.pipeThrough(new DecompressionStream('gzip'));
       const bytes = await new Response(stream).arrayBuffer();
       if (bytes.byteLength === pack.length) return bytes;

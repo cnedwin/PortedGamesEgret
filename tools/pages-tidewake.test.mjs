@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { gzipSync } from 'node:zlib';
+import { brotliDecompressSync, gzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -69,6 +69,9 @@ test('Tidewake keeps Egret external and delivers every launch module at its orig
   const worker = read(join(dir, 'demo-static.js'));
   const pack = JSON.parse(worker.match(/\(self,(\{"name":"Tidewake\/engine-.+?\})\)\);/)[1]);
   const bytes = readFileSync(join(root, pack.name));
+  assert.deepEqual(brotliDecompressSync(readFileSync(join(dir, entry + '.br'))), readFileSync(join(dir, entry)));
+  const source = brotliDecompressSync(readFileSync(join(root, pack.name + '.br')));
+  assert.equal(source.length, pack.length);
   assert.ok(bytes.length < 520000, 'startup unexpectedly includes the full engine');
   for (const target of Object.values(scoped)) assert.ok(Object.hasOwn(pack.offsets, target.slice(3)));
   assert.equal('sha256-' + createHash('sha256').update(bytes).digest('base64'), pack.integrity);
@@ -92,6 +95,22 @@ test('Tidewake keeps Egret external and delivers every launch module at its orig
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), file);
   }));
   assert.equal(calls, 1);
+  const plain = (body, metadata = pack) => engineTransport({
+    location: { origin },
+    fetch(url, opts) {
+      assert.equal(opts.headers.Accept, 'application/vnd.egret.modules, application/octet-stream');
+      return new Response(body, { headers: { 'Content-Type': 'application/vnd.egret.modules' } });
+    },
+  }, metadata);
+  const transfer = plain(source);
+  for (const name of names) {
+    const file = readFileSync(join(root, name));
+    const response = await transfer(new Request(site + name), name, [file.length]);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), file);
+  }
+  for (const refused of [plain(source.subarray(1)), plain(source, { ...pack, sourceIntegrity: 'wrong' })]) {
+    assert.equal(await refused(new Request(site + names[0]), names[0], [1]), undefined);
+  }
 });
 
 test('Tidewake falls back to full entries for new imports without narrowing the public map', async t => {
