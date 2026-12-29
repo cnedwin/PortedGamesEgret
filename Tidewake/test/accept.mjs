@@ -227,9 +227,15 @@ try {
     'Resume the damaged ship with her scars intact']);
   await hit('pause');
   await hit('return');
+  const started = [];
+  page.on('request', req => started.push(new URL(req.url()).pathname.split('/').pop()));
   await page.reload();
   await until(page, () => window.egretGame?.ready);
   const fresh = await get();
+  if (fresh.log.sound) {
+    const calls = started.filter(name => name.endsWith('-post.m4a'));
+    checks.push([calls.length === 1 && calls[0] === fresh.log.lang + '-post.m4a', 'First call prefetched only for the selected language']);
+  }
   checks.push([
     fresh.page === 'home' &&
       fresh.log.cargo[0] === 1 &&
@@ -250,6 +256,9 @@ try {
   await hit('contract0');
   await hit('station1');
   await hit('engage');
+  const assets = started;
+  checks.push([assets.includes('crew.jpg') && assets.filter(name => name === 'battery.m4a').length <= 1,
+    'Receipt atlas in transit before docking, no duplicated first salvo']);
   await until(page, () => window.tidewake.state.sea?.t > 0.1);
   const passage = (await get()).sea;
   checks.push([passage.ships.filter(s => s.enemy).length === 3 && passage.strait.station === 1 &&

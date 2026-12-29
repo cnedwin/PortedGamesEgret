@@ -229,6 +229,7 @@ async function main() {
     if (page === 'sea' || page === 'duel') deckInput.cross();
     if (page === 'shore' || page === 'duel') waitForRelease = actions.pressed('interact');
     if (page === 'briefing') {
+      sound.brief(c.lang);
       ui.prepareFaces();
       if (c.legacy.captain) ui.prepareCompanions();
     }
@@ -384,7 +385,12 @@ async function main() {
         o.finale = true;
         challenge(a.v, c.legacy.victories);
       }
-      if (strait != null) o.strait = true;
+      if (strait != null) {
+        o.strait = true;
+        // The two strait destinations both use the crew atlas. Keep it off
+        // the critical harbour path and give it the crossing to arrive.
+        ui.preloadCrew();
+      }
       beginTraffic(c, o);
       if (!a.route) {
         a.v.race = race(c, o);
@@ -1097,6 +1103,7 @@ async function main() {
       progress(100);
       loading.style.display = 'none';
       globalThis.egretLaunch?.ready();
+      if (c.sound) sound.prime(c.lang);
       if (problem) notice(L('存档已隔离或无法写入', 'Save unavailable or set aside'));
     }
   }
