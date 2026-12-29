@@ -247,7 +247,13 @@ try {
   // Continue from the same port save. Orders and deck fittings belong to the
   // voyage. Neither backing out of the chart nor testing a shot saves them.
   await page.waitForTimeout(650);
+  const quietHarbour = !started.includes('strait.m4a');
+  const score = fresh.log.sound && page.waitForRequest('**/strait.m4a', { timeout: 5000 });
   await hit('strait');
+  if (score) {
+    await score;
+    checks.push([quietHarbour && started.includes('strait.m4a'), 'Battle music opens in the briefing, not at the port']);
+  }
   await hit('contract1');
   await hit('station2');
   await hit('close');

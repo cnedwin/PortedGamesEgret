@@ -12,8 +12,9 @@ export function createSound(scope) {
   // Only fetch bytes after the harbour is interactive. The first user
   // gesture still unlocks audio, and a muted session skips these requests.
   const primed = new Map();
+  const trackUrl = key => new URL('../assets/' + key + '.m4a', import.meta.url).href;
   async function fetchTrack(key, priority = 'auto') {
-    const response = await fetch(new URL('../assets/' + key + '.m4a', import.meta.url), { priority });
+    const response = await fetch(trackUrl(key), { priority });
     if (!response.ok) throw Error('Missing track ' + key);
     return response.arrayBuffer();
   }
@@ -29,10 +30,11 @@ export function createSound(scope) {
     decoded.set(key, null);
     const pending = primed.get(key);
     primed.delete(key);
-    const audio = pending ? pending.then(data => data ?? fetchTrack(key)) : fetchTrack(key);
-    audio.then(data => mixer.decode(data))
-      .then(sound => decoded.set(key, sound))
-      .catch(report);
+    const decode = async () => mixer.decode((await pending) ?? await fetchTrack(key));
+    // The first broadside can arrive within a second of leaving the harbour.
+    // Open the fast-start score in the briefing. Keep short cues sample-triggered.
+    const ready = key === 'strait' ? mixer.stream(trackUrl(key)).catch(decode) : decode();
+    ready.then(sound => decoded.set(key, sound)).catch(report);
   }
   function score(key, volume) {
     const sound = need(key);
