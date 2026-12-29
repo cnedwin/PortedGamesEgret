@@ -30,7 +30,8 @@ import { createDuelView, createStudy } from './view/duel.mjs';
 import { createSound } from './audio.mjs';
 import { createInk } from './ink.mjs';
 import { deckKeys } from './deck-keys.mjs';
-import { clearChannel, obscured } from './sim/seamanship.mjs';
+import { boardingTarget, hookRange, hookState, inContact } from './sim/boarding.mjs';
+import { clearChannel } from './sim/seamanship.mjs';
 import { muster } from './sim/strait.mjs';
 import { bindGunnery } from './gunnery.mjs';
 import { paint } from './screens.mjs';
@@ -538,17 +539,7 @@ async function main() {
       else if (['sea', 'duel'].includes(a.page)) go('pause');
     },
     nextTarget() {
-      const q = a.v.ships[a.v.active];
-      let best = null;
-      for (const e of a.v.ships)
-        if (e.enemy && e.hp > 0 && (!a.v.roam || near(a.v, e, 65)) && (!best || distance(e, q) < distance(best, q)))
-          best = e;
-      return best;
-    },
-    canBoard() {
-      const e = a.nextTarget(),
-        q = a.v.ships[a.v.active];
-      return !!e && distance(q, e) <= (q.grapnels ? 13 : 11) && !obscured(a.v,q.x,q.z,e.x,e.z) && (e.sailHp < 0.65 || e.hp < e.maxHp * 0.55);
+      return boardingTarget(a.v, a.hunt);
     },
     interact() {
       const fighting = a.v.roam && a.nextTarget();
@@ -590,15 +581,17 @@ async function main() {
       if (!fighting && a.route !== 2) return;
       const mark = a.nextTarget();
       if (!mark) return;
-      if (!a.canBoard() && (mark.sailHp < 0.65 || mark.hp < mark.maxHp * 0.55)) {
+      const hook = hookState(a.v.ships[a.v.active], mark, a.v);
+      if (hook === 'close' || hook === 'blocked') {
         a.recovery = null;
         a.auto = true;
-        a.hunt = true;
-        const range = a.v.ships[a.v.active].grapnels ? 13 : 11;
+        a.hunt = mark;
+        const range = hookRange(a.v.ships[a.v.active]);
+        if (hook === 'blocked') return notice(L('礁石挡钩 · 绕到侧面', 'Reef in the way · Go around'));
         return notice(L('逼近敌舰，' + range + ' 米内接舷', 'Closing in · Board inside ' + range + ' m'));
       }
-      if (!a.canBoard()) return notice(L('先用霰弹破帆或重创船体，再逼近', 'Tear sails or damage hull, then close in'));
-      a.foe = a.nextTarget();
+      if (hook !== 'ready') return notice(L('先用霰弹破帆或重创船体，再逼近', 'Tear sails or damage hull, then close in'));
+      a.foe = mark;
       a.recovery = null;
       a.duel = createDuel(1 - a.foe.sailHp);
       a.auto = false;
@@ -623,7 +616,7 @@ async function main() {
         if (v.ships[j].hp > 0) {
           if (a.v.roam?.anchored) anchorage(a.v, false);
           a.switchTo = j;
-          a.auto = false;
+          a.auto = a.hunt = false;
           a.ammoIndex = 0;
           return;
         }
@@ -884,15 +877,12 @@ async function main() {
           if (turn === 'intercept') notice(L('海盗来袭 · 用侧舷对敌开炮', 'Pirates! Bring guns to bear'));
         }
       }
-      if (a.hunt && !a.nextTarget()) {
-        a.hunt = false;
-        if (v.roam) a.auto = false;
-      }
+      if (a.hunt && !inContact(v, a.hunt)) a.hunt = a.auto = false;
       const rescue = rescueTarget(v);
       if (a.auto && (a.recovery || (rescue && !a.hunt)) && !v.roam) {
         Object.assign(order, salvagePilot(v, a.recovery ?? rescue));
       } else if (a.auto && (!v.roam || a.hunt)) {
-        const target = a.hunt ? a.nextTarget() : (a.survey ?? v.goal);
+        const target = a.hunt || (a.survey ?? v.goal);
         const err = Math.atan2(target.x - q.x, q.z - target.z) - q.yaw;
         order.steer = clip(2.3 * Math.atan2(Math.sin(err), Math.cos(err)) - 0.75 * q.turnRate);
         if (!z)
@@ -906,6 +896,7 @@ async function main() {
       if(a.auto && !x) clearChannel(v,q,order);
       const crates = v.wrecks.length;
       stepVoyage(v, order, dt);
+      if (a.hunt && !inContact(v, a.hunt)) a.auto = a.hunt = false;
       if (v.wrecks.length < crates) notice(L('战利品已沉入海底', 'Unclaimed cargo sank'));
       if (a.recovery && (!v.wrecks.includes(a.recovery) || (!v.roam && q.sail === 0 && near(v, a.recovery, 10)))) {
         a.auto = false;
@@ -938,7 +929,8 @@ async function main() {
         if (e.type === 'rage') notice(L('黑帆号逼近 · 重炮射程 27 米', 'Black Sail closing · Heavy guns 27 m'));
         if (e.type === 'switch') {
           gunnery.cancel();
-          if (a.recovery) a.auto = false;
+          if (a.recovery || a.hunt) a.auto = false;
+          a.hunt = false;
           a.recovery = null;
           releaseYard();
           a.ammoIndex = 0;

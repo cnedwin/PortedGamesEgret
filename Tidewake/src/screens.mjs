@@ -1,3 +1,4 @@
+import { hookRange, hookState } from './sim/boarding.mjs';
 import { brief } from './strait-ui.mjs';
 import { rescueTarget } from './sim/commissions.mjs';
 import { straitReceipt } from './strait-receipt.mjs';
@@ -927,7 +928,10 @@ export function paint(ui, a, screen) {
       hw = wide ? 312 : W - 24;
     const panel = wide ? Math.min(296, hint - left - 6) : W - 24 - cap - gap - (battle ? 0 : chart + gap);
     const rescue = rescueTarget(v);
-    const tgt = battle ? null : a.recovery ?? rescue ?? (r ? a.heading() : a.survey && q.z > a.survey.z - 15 ? a.survey : v.goal);
+    const hook = hookState(q, target, v);
+    const ready = hook === 'ready';
+    const chase = a.hunt && target === a.hunt;
+    const tgt = battle ? null : chase ? target : a.recovery ?? rescue ?? (r ? a.heading() : a.survey && q.z > a.survey.z - 15 ? a.survey : v.goal);
     const t = a.offer.talent;
     const tag = t ? (t.used ? '✓ ' : '◇ ') + w.names[t.id] + ' · ' + talentText(t.id, c.lang, t.rank).name : '';
     const k = Math.max(wide ? 58 : 48, hit),
@@ -980,7 +984,7 @@ export function paint(ui, a, screen) {
       const turn = Math.round((Math.abs(angle) * 180) / Math.PI);
       const head = turn < 5 ? '↑' : angle > 0 ? L('右 ', 'R ') : L('左 ', 'L ');
       const leftToBeat = v.strait && v.ships.filter(s=>s.enemy && s.hp>0).length;
-      const mark = a.recovery ? L('战利品', 'Salvage') :
+      const mark = chase ? target.name || L('追击', 'Pursuit') : a.recovery ? L('战利品', 'Salvage') :
         rescue ? L('救援','Rescue') :
         v.strait?.style === 2 && v.t <= 68 ? L('突围 ', 'Run ') + Math.ceil(68-v.t) + 's' :
         v.strait?.style === 0 && leftToBeat > 0 ? L('海峡 ', 'Foes ') + leftToBeat + '/3' : r ? chartName(a, tgt) : tgt === v.goal ? w.ports[dest] : w.wonders[dest];
@@ -988,9 +992,9 @@ export function paint(ui, a, screen) {
       center(mark, hint + 80, hy + 5, hw - 160, 26, 18, gold, true);
       T(distance(tgt) + ' m', hint + hw - 79, hy + 6, 61, 25, 16, ivory, 1, true);
       const info = target
-        ? target.boss && !target.breached && target.phase2 && !a.canBoard()
+        ? target.boss && !target.breached && target.phase2 && !ready
           ? L('黑帆装甲 · 亲自开炮或按追击接舷', 'Citadel · Fire a broadside or close to board')
-          : a.canBoard()
+          : ready
             ? wide
               ? a.mouseAim ? L('可抛钩！按 F 接舷', 'Grapple now! Press F') : L('已到钩距 · 点接舷', 'In range · Tap Board')
               : L('点「接舷」抛钩！', 'Tap Board!')
@@ -1032,8 +1036,11 @@ export function paint(ui, a, screen) {
             : tgt === v.goal
               ? L('驶入金色航标  ·  可用领航', 'Reach gold beacon · Pilot available')
               : L('靠近青色航标后收帆', 'Approach teal beacon, reduce sail');
-      const update = !a.sight && a.notice;
-      center(update || info, hint + 12, hy + 30, hw - 24, 21, Math.max(14, caption), update || near || (target && a.canBoard()) ? jade : ivory);
+      const closing = hook === 'blocked'
+        ? L('礁石挡钩 · 绕到侧面', 'Reef blocks hook · Go around')
+        : L('追击 · ', 'Closing · ') + hookRange(q) + L(' 米内抛钩', ' m hook range');
+      const update = !a.sight && !ready && (chase ? closing : a.notice);
+      center(update || info, hint + 12, hy + 30, hw - 24, 21, Math.max(14, caption), update || near || (target && ready) ? jade : ivory);
     }
     if (!battle) {
       b('course', L('海图 M', 'Map M'), right - cap - gap - chart, top, chart, Math.max(45, hit), a.course, 2, '', 14);
@@ -1106,7 +1113,7 @@ export function paint(ui, a, screen) {
           a.ammo === 'solid' ? L('破舰', ' · Hull') : '') + ' R', rx, low - k - pad, rw, k, a.round, 0, '', 14);
         if (target) b(
           'grapple',
-          !a.canBoard() && (target.sailHp < 0.65 || target.hp < target.maxHp * 0.55)
+          hook === 'close' || hook === 'blocked'
             ? L('追击 F', 'Close F')
             : L('接舷 F', 'Board F'),
           right - rw,
@@ -1114,7 +1121,7 @@ export function paint(ui, a, screen) {
           rw,
           k,
           a.interact,
-          a.canBoard() ? 1 : 0,
+          ready ? 1 : 0,
           '',
           14,
         );
@@ -1154,7 +1161,7 @@ export function paint(ui, a, screen) {
       const ey = wide ? top + Math.max(48, hit) + gap : low - k - pad - step;
       b(
         'pilot',
-        a.auto ? L('领航中', 'Pilot on') : L('领航 P', 'Pilot P'),
+        chase ? L('停追 P', 'Cancel P') : a.auto ? L('领航中', 'Pilot on') : L('领航 P', 'Pilot P'),
         extra,
         ey,
         wide ? rail : rw,
