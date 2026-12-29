@@ -1155,7 +1155,7 @@ export function paint(ui, a, screen) {
       const bearing = Math.atan2(wreck.x - q.x, q.z - wreck.z) - q.yaw;
       const dir = ['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(4 * bearing / Math.PI) % 8 + 8) % 8];
       const task = inReach
-        ? L('打捞 +' + wreck.silver + ' 银', 'Loot +' + wreck.silver + ' S') + (wide ? ' G' : '')
+        ? L('打捞 +' + wreck.silver + ' 银', 'Loot +' + wreck.silver + ' S') + (wide && a.mouseAim ? ' G' : '')
         : (a.recovery ? L('取消驶近', 'Cancel') : L('驶向战利品', 'To loot')) + ' ' + dir + distance(wreck) + 'm';
       b('salvage' + wreck.id, task + '  ·  ' + time, px, actionY(), pw, actionH,
         () => a.salvagePrize(wreck), inReach ? 1 : 2);
