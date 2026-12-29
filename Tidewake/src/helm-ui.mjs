@@ -76,22 +76,25 @@ export function paintHelm(ui, a, screen) {
     rect = screen.safe ?? screen;
   const parley = a.page === 'parley',
     redirect = a.page === 'redirect';
-  const width = Math.min(parley ? 432 : 504, rect.width - 18);
-  const height = parley ? 402 : Math.max(340, Math.min(594, rect.height - 18));
-  const scale = Math.min(1, (rect.height - 18) / height);
+  // Use wider rows and fewer destinations per page before shrinking touch targets.
+  const hit = Math.max(44, Math.ceil(44 / (screen.scale || 1)));
+  const type = Math.ceil(12 / (screen.scale || 1));
+  const split = !parley && !redirect && rect.width >= 880 && hit > 48;
+  const width = Math.min(Math.max(parley ? 432 : 504, hit * (split ? 19 : 9)), rect.width - 18);
+  const height = Math.min(parley ? 270 + hit * 3 : 594, rect.height - 18);
   const x = (rect.x || 0) + (rect.width - width) / 2,
-    y = (rect.y || 0) + (rect.height - height * scale) / 2;
+    y = (rect.y || 0) + (rect.height - height) / 2;
   const L = (zh, en) => (a.c.lang === 'zh' ? zh : en);
   const wds = words(a.c.lang),
     w = width - 32,
     half = (w - 8) / 2;
   const label = (t, dy, col = mist, size = 14, left = 0, len = w, align = 0, h = 24) =>
-    ui.text(t, x + 16 + left, y + dy * scale, len, h * scale, size, col, align, true);
-  const btn = (id, t, dy, fn, style = 0, left = 0, len = w, h = 44, size = 15) =>
-    ui.button(id, t, x + 16 + left, y + dy * scale, len, h * scale, fn, style, '', size);
+    ui.text(t, x + 16 + left, y + dy, len, h, Math.max(size, type), col, align, true);
+  const btn = (id, t, dy, fn, style = 0, left = 0, len = w, h = hit, size = 15) =>
+    ui.button(id, t, x + 16 + left, y + dy, len, h, fn, style, '', Math.max(size, type));
   const distance = (t) => Math.round(Math.hypot(q.x - t.x, q.z - t.z));
   const back = () => a.go('sea');
-  ui.block(x, y, width, height * scale);
+  ui.block(x, y, width, height);
   ui.block(x + 17, y + 1, 73, 2, gold, 1);
   if (parley) {
     const n = a.visitor,
@@ -110,43 +113,45 @@ export function paintHelm(ui, a, screen) {
       a.hail(key);
     }
     label(chartName(a, n), 13, gold, 22, 0, w, 0, 30);
-    ui.block(x + 16, y + 54 * scale, w, 65 * scale, sea, 8);
+    ui.block(x + 16, y + 54, w, 65, sea, 8);
     const stats = [
       [L('航次余银', 'Silver'), r.silver, gold],
       [L('船体', 'Hull'), hull, ivory],
       [L('船帆', 'Sails'), sails, jade],
     ];
     stats.forEach(([name, value, color], i) => {
-      if (i) ui.block(x + 16 + (i * w) / 3, y + 67 * scale, 1, 39 * scale, edge, 0);
+      if (i) ui.block(x + 16 + (i * w) / 3, y + 67, 1, 39, edge, 0);
       label(name, 60, mist, 13, (i * w) / 3, w / 3, 0.5);
       label(value, 83, color, 19, (i * w) / 3, w / 3, 0.5);
     });
+    const supplies = 140 + hit,
+      last = height - 14 - hit;
     if (!n.hailed) btn('greet', L('交换见闻     +12 银', 'Exchange news     +12 silver'), 132, () => action('greet'), 1);
-    else label(L('已交换见闻，收到 12 银', 'News exchanged · 12 silver received'), 132, jade, 15, 0, w, 0.5, 44);
+    else label(L('已交换见闻，收到 12 银', 'News exchanged · 12 silver received'), 132, jade, 15, 0, w, 0.5, hit);
     if (!n.traded)
       btn(
         'supply',
         reason ? L('补给 · ', 'Supplies · ') + reason : L('修补船只     −10 银', 'Repair ship     −10 silver'),
-        184,
+        supplies,
         () => action('supply'),
         reason ? 5 : 2,
       );
-    else label(L('已完成补给', 'Supplies aboard'), 184, jade, 15, 0, w, 0.5, 44);
+    else label(L('已完成补给', 'Supplies aboard'), supplies, jade, 15, 0, w, 0.5, hit);
     label(
       L('一次补给最多修复 30 点船体、35% 船帆', 'One repair restores up to 30 hull and 35% sails'),
-      232,
+      supplies + hit + 3,
       mist,
       13,
       0,
       w,
       0.5,
     );
-    ui.block(x + 16, y + 271 * scale, w, 1, edge, 0);
+    ui.block(x + 16, y + supplies + hit + 30, w, 1, edge, 0);
     label(
       confirm
         ? L('对方会还击。再次点按确认，或告别离开。', 'They will return fire. Confirm or leave peacefully.')
         : L('劫掠会开战，抵港时声望 −2', 'A raid starts a fight and costs 2 standing on arrival'),
-      284,
+      last - 40,
       confirm ? red : mist,
       14,
       0,
@@ -157,7 +162,7 @@ export function paintHelm(ui, a, screen) {
     btn(
       'raid',
       confirm ? L('确认劫掠 · 声望 −2', 'Confirm raid · −2') : L('劫掠商船', 'Raid trader'),
-      339,
+      last,
       () => {
         if (confirm) return action('raid');
         a.raidPrompt = { epoch: a.epoch, ship: n.index };
@@ -165,9 +170,9 @@ export function paintHelm(ui, a, screen) {
       confirm ? 3 : 0,
       0,
       half,
-      46,
+      hit,
     );
-    btn('farewell', L('告别 · 继续航行', 'Resume sailing'), 339, back, 2, half + 8, half, 46);
+    btn('farewell', L('告别 · 继续航行', 'Resume sailing'), last, back, 2, half + 8, half, hit);
     return;
   }
 
@@ -181,21 +186,32 @@ export function paintHelm(ui, a, screen) {
   ];
   const selected = a.filterEpoch === a.epoch ? (a.signalFilter ?? 0) : 0;
   const list = redirect ? wds.ports.map((_, i) => i).filter((i) => i !== a.c.port && i !== a.dest) : filters[selected][2];
-  const top = redirect ? 108 : 174,
-    bottom = height - 111;
-  const rows = Math.max(1, Math.floor((bottom - top) / 45)) * (redirect ? 2 : 1);
-  const step = (bottom - top) / (redirect ? rows / 2 : rows);
+  const stride = hit + 6;
+  const compact = !split && (w >= 540 || height < 5 * stride + 90);
+  // In short landscape, give the filters a side rail and use both columns for targets.
+  const rail = split ? Math.floor(w * 0.35) : w;
+  const railHalf = (rail - 8) / 2;
+  const listX = split ? rail + 16 : 0;
+  const top = split ? 12 : redirect ? 108 : 76 + 2 * stride;
+  const footer = height - hit - 12;
+  const bottom = compact || split ? footer : footer - stride;
+  const lines = Math.max(1, Math.floor((bottom - top) / stride));
+  const cols = redirect || split ? 2 : 1;
+  const rows = lines * cols;
+  const step = (bottom - top) / lines;
   const pages = Math.max(1, Math.ceil(list.length / rows)),
     page = Math.min(a.list, pages - 1);
   const visible = list.slice(rows * page, rows * (page + 1));
-  label(redirect ? L('改换目的港', 'Change port') : L('海上瞭望', 'Lookout'), 12, gold, 23, 0, half, 0, 31);
+  const title = redirect ? L('改换目的港', 'Change port') : L('海上瞭望', 'Lookout');
+  const counter = page + 1 + ' / ' + pages;
+  label(title + (compact && pages > 1 ? '   ' + counter : ''), 12, gold, 23, 0, railHalf, 0, 31);
   label(
     redirect ? L('原定 ', 'Bound for ') + wds.ports[a.dest] : L('目标 ', 'Target ') + chartName(a, heading),
     16,
     jade,
     14,
-    half + 8,
-    half,
+    railHalf + 8,
+    railHalf,
     1,
   );
   if (redirect) {
@@ -221,8 +237,8 @@ export function paintHelm(ui, a, screen) {
       L('靠近至 30 米内，可招呼商船、交换补给。', 'Come within 30 m to hail a trader or buy repairs.'),
       L('海盗会在 35 米内发起追击。', 'Pirates give chase within 35 m.'),
     ];
-    label(hint[selected], 45);
-    const pick = (id, t, dy, left = 0, len = w, h = 44) => {
+    label(hint[selected], 45, mist, 14, 0, rail);
+    const pick = (id, t, dy, left = 0, len = w, h = hit) => {
       const head = Math.atan2(t.x - q.x, q.z - t.z) - q.yaw;
       const arrow = bearings[((Math.round((head * 4) / Math.PI) % 8) + 8) % 8];
       const style = heading === t ? 1 : t.enemy ? 3 : t.merchant || t === v.goal ? 0 : 2;
@@ -231,55 +247,65 @@ export function paintHelm(ui, a, screen) {
       if (id.startsWith('mark'))
         return btn(id, arrow + '  ' + name + '  ' + range, dy, () => a.choose(t), style, left, len, h);
       const benefit = t.patrol ? '' : L(['加速', '修帆', '45 银', '修船'], ['Boost', 'Sails', '45 S', 'Hull'])[t.kind];
-      btn(id, benefit ? name + ' · ' + benefit : name, dy, () => a.choose(t), style, left, len, h, w < 307 ? 13 : 15);
+      const caption = benefit ? name + ' · ' + benefit : name;
+      if (split)
+        return btn(id, arrow + '   ' + caption + '    ' + range, dy, () => a.choose(t), style, left, len, h);
+      btn(id, caption, dy, () => a.choose(t), style, left, len, h, w < 307 ? 13 : 15);
       const accent = style === 1 ? 0x422d16 : ivory;
       label(arrow, dy, accent, 20, 9, 27, 0.5, h);
       label(range, dy, accent, 14, w - 71, 60, 1, h);
     };
-    pick('markPort', v.goal, 76, 0, a.survey ? half : w);
-    if (a.survey) pick('markSurvey', a.survey, 76, half + 8, half);
-    const cell = (w - 15) / 4;
+    const markY = split ? (76 + footer - 3 * stride) / 2 : 76;
+    pick('markPort', v.goal, markY, 0, a.survey ? railHalf : rail);
+    if (a.survey) pick('markSurvey', a.survey, markY, railHalf + 8, railHalf);
+    const tabs = split ? 2 : 4;
+    const cell = (rail + 5) / tabs - 5;
     filters.forEach(([key, title, entries], i) => {
       btn(
         'filter' + key,
         title + ' ' + entries.length,
-        128,
+        markY + stride * (1 + Math.floor(i / tabs)),
         () => {
           a.filterEpoch = a.epoch;
           a.signalFilter = i;
           a.list = 0;
         },
         selected === i ? 1 : 0,
-        i * (cell + 5),
+        (i % tabs) * (cell + 5),
         cell,
-        38,
+        hit,
         14,
       );
     });
-    visible.forEach((t, i) => pick('signal' + i, t, top + i * step, 0, w, step - 6));
+    const span = (w - listX + 8) / cols;
+    visible.forEach((t, i) =>
+      pick('signal' + i, t, top + Math.floor(i / cols) * step, listX + (i % cols) * span, span - 8, step - 6),
+    );
     if (!visible.length)
-      label(L('此类目标已全部处理', 'No remaining targets in this group'), (top + bottom) / 2 - 12, mist, 15, 0, w, 0.5);
+      label(L('此类目标已全部处理', 'No remaining targets in this group'), (top + bottom) / 2 - 12, mist, 15, listX, w - listX, 0.5);
   }
   if (pages > 1) {
     const turn = (d) => {
       a.list = (page + d + pages) % pages;
     };
-    btn('signalsPrev', L('‹ 上页', '‹ Prev'), bottom + 3, () => turn(-1), 0, 0, 84, 39);
-    label(page + 1 + '  /  ' + pages, bottom + 10, ivory, 15, 84, w - 168, 0.5);
-    btn('signalsNext', L('下页 ›', 'Next ›'), bottom + 3, () => turn(1), 0, w - 84, 84, 39);
+    const arrowW = split ? hit * 2 : Math.max(84, hit);
+    btn('signalsPrev', compact ? '‹' : L('‹ 上页', '‹ Prev'), bottom, () => turn(-1), 0, listX, arrowW, hit, compact ? 32 : 15);
+    if (!compact) label(counter, bottom, ivory, 15, listX + arrowW, w - listX - arrowW * 2, 0.5, hit);
+    btn('signalsNext', compact ? '›' : L('下页 ›', 'Next ›'), bottom, () => turn(1), 0, w - arrowW, arrowW, hit, compact ? 32 : 15);
   }
-  btn('closeHelm', L('继续掌舵', 'Resume'), height - 58, back, 0, 0, redirect ? w : half);
+  const gutter = compact && pages > 1 ? Math.max(84, hit) + 6 : 0;
+  btn('closeHelm', L('继续掌舵', 'Resume'), footer, back, 0, gutter, redirect ? w - 2 * gutter : railHalf - gutter);
   if (!redirect)
     btn(
       'redirect',
       L('更改目的港', 'Change port'),
-      height - 58,
+      footer,
       () => {
         a.list = 0;
         a.go('redirect');
       },
       2,
-      half + 8,
-      half,
+      railHalf + 8,
+      railHalf - gutter,
     );
 }
