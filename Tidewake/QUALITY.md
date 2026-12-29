@@ -4,6 +4,28 @@
 
 2026-12-29，macOS arm64，Apple M4 Pro，Node v26.7.0。Edge 使用 ANGLE Metal，白鹭自动核验另用无头 Chromium。浏览器在隔离上下文运行，不使用玩家存档。测试结束关闭上下文和临时服务器。
 
+## 泉州街市与 28 港复测 · Market streets and 28 ports
+
+2026-12-29 · 美术对照 a3e5d60b → 90c48d29，港口触控另行复测。以上一轮港城为对照，早期记录保留在下方。 / Compared with the preceding city build. The subsequent touch pass is recorded separately.
+
+- PC · Windows、Edge 159、ANGLE D3D11、RTX 5090 Laptop、1600×900、DPR 1。28 港定点检查码头近景和全景。泉州、会安、哈瓦那、里斯本、檀香山各测船边、全景、码头，每处 480 帧，每版 7,200 帧。下表的帧间隔是浏览器回调，切港计时为直接切换时的首帧引擎更新，包含建模，不代表 GPU 呈现时间或逐港驾船。
+- Inspected both camera heights at 28 ports. Measured berth, panorama and quayside at five ports, 480 samples per view per build. Timings describe browser callbacks and the engine update on a forced port change. Neither measures GPU presentation.
+
+| 指标 · Metric | 旧版 · Before | 新版 · After |
+| --- | ---: | ---: |
+| 稳态帧间隔 P95 · Steady rAF P95 | 4.3 ms | 4.3 ms |
+| 3D 平均绘制次数 · Mean draws per frame | 38.11 | 41.44 |
+| 25 次切港首帧更新中位数 · Median first update | 33.7 ms | 22.0 ms |
+| 切港首帧更新 P95 · First update P95 | 40.6 ms | 32.1 ms |
+| 切港首帧更新最长 · Longest first update | 42.3 ms | 37.1 ms |
+
+- 每港静态建筑、植被仍各一个网格，最大 33,698 个三角形、主网格 62,658 顶点。另一个动态网格收纳当港行人，泉州 2,780 个三角形，最高每秒更新 30 次，离港即停。新增工艺图集 92,138 字节，不增加独立材质。 / The static quay and foliage retain two meshes. A single additional mesh animates the local street crew at up to 30 Hz and sleeps at sea. The 92,138-byte sheet reuses the quay material.
+- Fold7 · Galaxy Z Fold7 SM-F966U1，Android 17、Chrome 159。Mac USB 连接，独立访客会话。官网旧版 5 段和本地候选版 14 段泉州短测，首次 ADB 导航超时后重连。新版英文竖屏和中文横屏分别实触，停泊、全景、近景、左移、返回全景、返船、自由远航各约 5.5 秒，60.32–60.69 FPS，P95 16.7 ms，无超过 50 ms 的采样。两张材质均到达，挑夫脚步、倒影与视角切换可见。 / After reconnecting, the device completed seven short segments per orientation at Quanzhou, with both textures present and moving porters. The old public build and candidate used different networks, so load times are not compared.
+- 港口首页 · 在 852×393 下，自由远航点击高度由 33.48 增至 44.39 CSS px。短屏将海上势力移入底栏。Fold7 首次横屏复测发现观港宽度只有 42.41 CSS px，增加了随屏宽扩展的侧栏和工具栏下的超矮屏用例。Edge 在 320×568、393×852、640×360、852×393、873×325、873×269、768×1024、960×540、1600×900 上切换中英文，每种均检查首页点击区，最短边至少 44 CSS px，无相交或越界。 / The short layout puts Fleets in the footer, with a side rail when the browser toolbar leaves very little height. All home targets passed both languages across nine desktop viewport sizes. The desktop touch path reached Open sea after changing camera height and returning aboard.
+- 最终触控版 414a3751 在同一台 Fold7 保留浏览器工具栏复测，873×269 横屏观港为 92.80×44.39，竖屏 84.88×44.86。两种方向首页各 14 个控件均达标，无交叠，均可切近景、返船和出航。该结论限于港口，航海 HUD 仍有小按钮。 / The final Fold7 pass covered both orientations with browser chrome visible. All 14 home controls met 44 px, with no overlap. Some sailing HUD targets remain smaller.
+- 本轮 Node 200 项、Edge 硬件浏览器验收 27 项通过。截图差异 2.30% 来自街市、门窗和倒影，另一次 4.65% 来自首页按钮加高和重排。两次均先检查图像和差异图，再更新同一张港口基线。保持原 2% 阈值，最终独立复跑差异 0.00%。白鹭 check 零错误，保留一条未扫描仓库级验收辅助模块的提示。默认 SwiftShader 在输入截图处超过 30 秒，改用 Edge 的硬件渲染运行原 verifyGame 的 8 项检查。 / All 200 Node tests and 27 browser checks passed. The reviewed artwork and touch layout changes were recorded at the original tolerance. The software capture timed out. The same eight verification checks ran with hardware rendering.
+- 未覆盖其余 27 港手机逐港航行、长时间热稳定、实体手柄、Safari、Firefox。 / No phone voyage through every port, sustained thermal test, physical gamepad, Safari or Firefox run.
+
 ## 港城纵深与近海细节 · Port districts and sea encounters
 
 2026-12-29 · Windows，Node 24.24.0，Edge 159 无头，WebGL2 ANGLE D3D11，RTX 5090 Laptop。比较基准为 `91db1b5be`。使用独立浏览器数据，未连接手机。

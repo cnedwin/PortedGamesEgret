@@ -26,9 +26,9 @@ Press **G** to search wrecks, investigate arches or visit repair stations within
 
 靠岸后点 **观港**，从桅顶高度看港城全景。点左上角 **码头近景** 下到水边，再点 **港城全景** 升高。左右箭头沿岸切换三个机位。键盘和手柄用上下切换高度，左右切换机位。点 **返回船上** 或按 Esc 回到港口菜单。观港不消耗航行日，不改变货物、船员或委托进度。
 
-试着沿同一条航路找三处细节。从泉州双塔下的石阶启航，停靠长崎看出岛扇形铜仓和吊货架，再把檀香山设为终点，看火山口内凹的山脊。要在一座城市观港，请选它作这一程的终点。
+试着沿同一条航路找三处细节。在泉州双塔下，先切到码头近景，沿街找找布行的彩绸、瓷铺的釉罐和过街的挑夫。从石阶旁启航，停靠长崎看出岛扇形铜仓和吊货架，再把檀香山设为终点，看火山口内凹的山脊。要在一座城市观港，请选它作这一程的终点。
 
-Choose **Harbour** while docked to see the city from mast height. Tap **Quayside** for a closer look or **City view** to rise again. Use the on-screen arrows to move between three stops. Arrow keys and the D-pad change height vertically and move along the quay horizontally. Choose **Back aboard** or press Esc to return. Try a stop at Nagasaki on your way from Quanzhou to Honolulu. Look for the twin pagodas, the fan of copper warehouses and the low rim of the crater. Make each port your destination to see it up close.
+Choose **Harbour** while docked to see the city from mast height. Tap **Quayside** for a closer look or **City view** to rise again. Use the on-screen arrows to move between three stops. Arrow keys and the D-pad change height vertically and move along the quay horizontally. Choose **Back aboard** or press Esc to return. At Quanzhou, switch to Quayside and look for silk bolts, glazed jars and the porters below the twin towers. Try a stop at Nagasaki on your way from Quanzhou to Honolulu. Look for the twin pagodas, the fan of copper warehouses and the low rim of the crater. Make each port your destination to see it up close.
 
 自由远航时留意船头伴游的海豚。遇到鲸群时，可以观察母鲸与幼鲸先后浮出海面。海豚不占瞭望目标。
 
@@ -121,7 +121,8 @@ Compare sail plans under **Shipyard → Rigging**. Try Swallow for a light run, 
 | 能力 · Feature | 游戏中的用途 · Use | 文件 · File |
 | --- | --- | --- |
 | World3D / WebGL2 | 海面、船坞、接舷与登岛场景 · Sea, shipyard, duels and islands | [main](src/main.mjs), [ocean](src/view/ocean.mjs), [shore](src/view/shore.mjs) |
-| Geometry3D / Mesh3D | 程序化船体、人物与港镇 · Procedural hulls, characters and ports | [ship](src/view/ship.mjs), [sculpt](src/view/sculpt.mjs), [port towns](src/view/port-towns.mjs) |
+| Geometry3D / Mesh3D | 程序化船体、人物与港镇 · Procedural hulls, characters and ports | [ship](src/view/ship.mjs), [sculpt](src/view/sculpt.mjs), [port towns](src/view/port-towns.mjs), [districts](src/view/city-depth.mjs) |
+| Texture3D / Geometry3D | 商铺与瓦面共享材质，街市人物复用动态网格 · Shared storefront and roof atlas, animated dock workers in one mesh | [materials](src/view/sea-pigments.mjs), [craft](src/view/quay-craft.mjs), [crowds](src/view/quay-life.mjs) |
 | UI / Overlay | 双语面板、海图、触控 · Bilingual menus, chart and touch targets | [ink](src/ink.mjs), [atlas](src/atlas.mjs), [screens](src/screens.mjs) |
 | Kit / Web | 输入映射、存档迁移与校验 · Input actions and save migration | [main](src/main.mjs), [saves](src/saves.mjs) |
 | BrowserAudio | 航行配乐、炮响与兵刃声 · Sailing music, guns and blades | [audio](src/audio.mjs) |
