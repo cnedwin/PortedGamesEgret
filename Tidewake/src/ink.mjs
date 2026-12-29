@@ -29,6 +29,7 @@ export function createInk(game, app, fail) {
   const fills = [],
     hits = [],
     labels = new Map(),
+    fixed = new Set(),
     icons = [];
   let nf = 0,
     nh = 0,
@@ -232,18 +233,25 @@ export function createInk(game, app, fail) {
       })
       .catch(fail);
   }
-  function text(value, x, y, w, h, size = 16, color = ivory, align = 0, bold = false) {
+  function text(value, x, y, w, h, size = 16, color = ivory, align = 0, bold = false, reserve = false) {
     // On the short harbour layout even a 25-unit caption can be only
     // 12 CSS pixels tall. Reserve the fine serif face for readable titles.
     const display = size >= 24 && size * game.screen.scale >= 17;
     const px = display ? 60 : size <= 14 ? 26 : 36;
-    const key = [px, color, bold].join('-');
+    // Keep prepared captions in their own slots. A reload countdown or
+    // translated caption must never replace a label on the compass.
+    const face = [px, color, bold].join('-');
+    const key = reserve || fixed.has(value) ? face + ':' + value : face;
+    if (reserve) {
+      fixed.add(value);
+      if (labels.has(key)) return;
+    }
     if (!labels.has(key)) labels.set(key, { used: 0, list: [] });
     const type = labels.get(key),
-      index = type.used++,
+      index = reserve ? 0 : type.used++,
       p = (type.list[index] ??= { px });
     p.value = String(value);
-    p.slot = { x, y, w, h, size, align };
+    p.slot = reserve ? null : { x, y, w, h, size, align };
     if (!p.start) {
       p.start = true;
       pending++;
@@ -350,6 +358,11 @@ export function createInk(game, app, fail) {
   }
   return {
     gunPlane,
+    // Use the actual atlas and label pool. No temporary controls, visible
+    // pixels, extra input targets or invalidations while these settle.
+    reserveCaption(value, size, bold = true) {
+      text(value, 0, 0, 0, 0, size, ivory, 0, bold, true);
+    },
     prepareFaces,
     prepareCompanions,
     atlasView,

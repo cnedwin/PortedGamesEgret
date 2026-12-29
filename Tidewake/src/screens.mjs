@@ -44,6 +44,35 @@ import { sailPower } from './sim/damage.mjs';
 import { nearestWreck, RECOVER_RADIUS, spoils } from './sim/wrecks.mjs';
 import { aim, hullStats } from './sim/naval.mjs';
 import { words } from './i18n.mjs';
+const helmKey = (name, keys) => keys ? name : name.replace(/ +[QEFGRMPCNHX]$/, '');
+function fireHint(zh, mouse) {
+  if (!mouse) return zh ? '拖海面瞄准 · 点左右舷速射 · 点弹种切换' : 'Drag to aim · Tap a side to fire or ammo to switch';
+  return zh ? '左键拖炮线 · 松开发炮   1 火炮弹   2 霰弹   R 换弹' : 'Drag to aim · Release to fire   1 Solid   2 Grape   R Cycle';
+}
+
+// Only the bounded first fitting of the helm. Distances, reloads and
+// other live readings always use the ordinary recycling pool.
+export function helmCaptions(a, screen) {
+  const { width, height } = screen.safe ?? screen;
+  const wide = width >= 660 && width >= height * 1.12;
+  const zh = a.c.lang === 'zh', keys = wide && a.mouseAim;
+  const unit = Math.max(1, 1 / (screen.scale || 1));
+  const caption = Math.ceil(12 * unit);
+  const rows = [
+    ['Ⅱ', 19], [zh ? '海图 M' : 'Map M', 14],
+    [zh ? '升帆' : 'Raise', 15], [zh ? '收帆' : 'Reef', 15], ['◀', 15], ['▶', 15],
+    [zh ? '左舷 Q' : 'Port Q', 15], [zh ? '右舷 E' : 'Stbd E', 15],
+    [words(a.c.lang).ammo[0] + (zh ? '破舰 R' : ' · Hull R'), 14],
+    [zh ? '接舷 F' : 'Board F', 14], [zh ? '领航 P' : 'Pilot P', 14],
+  ].map(([name, size]) => [helmKey(name, keys), Math.max(size, caption)]);
+  if (wide) rows.unshift([fireHint(zh, a.mouseAim), Math.max(13, caption), false]);
+  const yardKeys = keys && (width / 2 - 178) / unit >= 178;
+  const yards = zh ? ['左旋', '锁角', '右旋'] : ['Port', 'Lock', 'Stbd'];
+  for (const [i, name] of yards.entries())
+    rows.push([name + (yardKeys ? ' ' + 'JKL'[i] : ''), (yardKeys ? 15 : 13) * unit]);
+  return rows;
+}
+
 export function paint(ui, a, screen) {
   ui.begin();
   const { text: T, block: B, button: K, portrait: P } = ui;
@@ -912,7 +941,7 @@ export function paint(ui, a, screen) {
       split = wide && hit > 48,
       rail = split ? Math.min(152, Math.floor((W / 2 - 185) / 2)) : 139;
     const b = (id, t, x, y, w, h, fn, style = 0, hold = '', size = 15) =>
-      K(id, wide && a.mouseAim ? t : t.replace(/ +[QEFGRMPCNHX]$/, ''), x, y, w, h, fn, style, hold, Math.max(size, caption));
+      K(id, helmKey(t, wide && a.mouseAim), x, y, w, h, fn, style, hold, Math.max(size, caption));
     const target = battle ? null : a.nextTarget(),
       inReach = !battle && nearestWreck(v, RECOVER_RADIUS),
       wreck = inReach || (!battle && (a.recovery ?? nearestWreck(v))),
@@ -1278,7 +1307,7 @@ export function paint(ui, a, screen) {
             : target
               ? a.sight
                 ? L('松手开炮 · 滑到按钮上取消', 'Release to fire · Slide over a button to cancel')
-                : L('拖海面瞄准 · 点左右舷速射 · 点弹种切换', 'Drag to aim · Tap a side to fire or ammo to switch')
+                : fireHint(zh, false)
               : r ? L('点瞭望看四周 · 靠近港口后点入港', 'Tap Lookout to scout · Dock near port')
                 : L('左手掌舵升降帆 · 点领航自动驶向目标', 'Steer and trim on the left · Tap Pilot for help')
           : battle
@@ -1286,7 +1315,7 @@ export function paint(ui, a, screen) {
           : target && a.mouseAim
             ? a.sight
               ? L('1 破舰  2 破帆  3 链弹  4 重炮   右键取消', '1–4 Ammo · Right click to cancel')
-              : L('左键拖炮线 · 松开发炮   1 火炮弹   2 霰弹   R 换弹', 'Drag to aim · Release to fire   1 Solid   2 Grape   R Cycle')
+              : fireHint(zh, true)
           : r && !target
             ? L('A D 转向   W S 帆量   N 瞭望   G 互动', 'A D steer   W S sails   N lookout   G interact')
             : m === 0

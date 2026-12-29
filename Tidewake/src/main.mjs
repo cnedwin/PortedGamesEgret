@@ -34,7 +34,7 @@ import { boardingTarget, hookRange, hookState, inContact } from './sim/boarding.
 import { clearChannel } from './sim/seamanship.mjs';
 import { muster, reefs } from './sim/strait.mjs';
 import { bindGunnery } from './gunnery.mjs';
-import { paint } from './screens.mjs';
+import { helmCaptions, paint } from './screens.mjs';
 import { words } from './i18n.mjs';
 import { openSave } from './saves.mjs';
 import { challenge, assistSail, createVoyage, stepVoyage } from './sim/naval.mjs';
@@ -1026,7 +1026,7 @@ async function main() {
   let study,
     poseStudy,
     studying = -1;
-  let fleetReady = false, lastSea;
+  let fleetReady = false, lastSea, firstHelm;
   function frame(seconds) {
     const dt = Math.max(0, Math.min(seconds, 0.1));
     frames++;
@@ -1047,6 +1047,12 @@ async function main() {
     lastSea = sailing;
     // Start only after the live harbour is playable. Reuse these invisible
     // hulls on ordinary patrols too. Never hold the chart or the helm open.
+    // Each small batch shares a texture page. Let two raster lanes drain
+    // before issuing more. Sailing never waits for this preparation.
+    if (ready && !a.dirty && (a.page === 'home' || a.page === 'briefing') && !ui.pending) {
+      firstHelm ??= helmCaptions(a, game.screen);
+      if (firstHelm.length) for (const row of firstHelm.splice(0, 3)) ui.reserveCaption(...row);
+    }
     if (ready && !fleetReady && a.page === 'home' && !a.dirty) {
       fleetReady = ocean.prepareStraitFleet(1.6);
     }
