@@ -50,7 +50,7 @@ test('quay, viewpoint and sailing controls keep 44 CSS px and stay apart in both
   ]) {
     const safe = { x: inset, y: inset, width: width - 2 * inset, height: height - 2 * inset };
     for (const lang of ['zh', 'en'])
-      for (const page of ['home', 'lookout', 'sea', 'engaged', 'course', 'redirect', 'parley', 'scope', 'pause', 'lost']) {
+      for (const page of ['home', 'market', 'chart', 'lookout', 'sea', 'engaged', 'course', 'redirect', 'parley', 'scope', 'pause', 'lost']) {
         const c = newLog();
         c.lang = lang;
         const buttons = [];
@@ -60,6 +60,8 @@ test('quay, viewpoint and sailing controls keep 44 CSS px and stay apart in both
           begin: noop,
           end: noop,
           text: noop,
+          ornament: noop,
+          masthead: () => false,
           block: noop,
           button(id, _name, x, y, w, h) {
             buttons.push({ id, x, y, w, h });
@@ -67,9 +69,11 @@ test('quay, viewpoint and sailing controls keep 44 CSS px and stay apart in both
         };
         const afloat = page === 'sea' || page === 'engaged';
         const a = page === 'home' || page === 'lookout' ? { c, page, look: 0, panorama: true } : atSea(c, page === 'engaged');
+        if (page === 'chart' || page === 'market')
+          Object.assign(a, { stock: [...c.cargo.keys()], stockPage: 0, route: 0, companion: 0, forecast: () => 'fair' });
         if (!afloat) a.page = page;
         paint(ui, a, { width, height, scale, safe });
-        const primary = { home: 'roam', lookout: 'changeHeight', course: 'resumeCourse', redirect: 'closeHelm',
+        const primary = { home: 'roam', market: 'buy0', chart: 'depart', lookout: 'changeHeight', course: 'resumeCourse', redirect: 'closeHelm',
           parley: 'farewell', scope: 'closeHelm', pause: 'resume', lost: 'resume' };
         assert.ok(buttons.some((b) => b.id === (primary[page] ?? 'anchor')));
         if (afloat) {

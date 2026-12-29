@@ -14,6 +14,13 @@
 
 Cold navigation to the first actionable Free Sail button on production `ac621122` took 36.83/13.67/16.36 s on Fold7 and 7.91/7.68/5.89 s on PC. The game entry stays separate from the shared engine. The official mirror can deliver its verified modules together, with same-origin individual requests on failure. The browser still resolves each native module at its original URL. On a local PC stage with 95 ms added per request, the first departure took 511 ms with transport changes alone and 101 ms after prewarming. These local checks do not measure public network speed. Inspect overlapping `Tidewake/` User Timing spans separately, then steer for five seconds. They include CPU and scheduling time. Browsers without parallel shader compilation can still block during preparation.
 
+## 首航与海图台 · Harbour and chart room
+
+- 官网 `56a75324` 在 Fold7 三轮分别用 31.36、25.35、59.29 秒放行。三次均在 5 秒处取消仍有进度的 738,101 字节传输，接着重取 92 个模块。现在每次收到数据重置 12 秒停滞计时，总时限 60 秒。先检查压缩长度和 SHA-256，再解压。PC 本地模拟持续 9 秒的传输只取两份脚本载荷，截断包则安全切回逐文件加载。该路径只用于官网。
+- PC 在 960×540、393×852、873×269 下测中文，768×1024、852×393、390×750 下测英文。靠港、贸易行、航海图、自由远航和暂停共 30 个画面，操作区均不小于 44 CSS 像素，无重叠或越界。对照旧图后重录泉州首页，保留港城视角，改用题字、海印、事务栏和两枚出发按钮。正常验收重跑 27 项通过。游戏测试 204 项和发布工具测试 117 项通过。
+- All three Fold7 cold starts on `56a75324` discarded the ongoing engine transfer after five seconds. A rolling 12 s stall timer and a 60 s deadline now bound the compressed download. Its length and SHA-256 are checked before inflation. A nine-second local transfer stayed on the packed path. A truncated payload fell back to verified modules.
+- On the PC, 30 views across six sizes passed the 44 CSS px, bounds and overlap checks. The reviewed Quanzhou baseline reflects the new brush title, seal, actions and lower rail over the same harbour. The regular GPU run passed 27 checks, alongside 204 game tests and 117 publishing tests. These viewport checks are independent of phone measurements.
+
 ## 泉州街市与 28 港复测 · Market streets and 28 ports
 
 2026-12-29 · 美术对照 a3e5d60b → 90c48d29，港口触控另行复测。以上一轮港城为对照，早期记录保留在下方。 / Compared with the preceding city build. The subsequent touch pass is recorded separately.

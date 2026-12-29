@@ -1,13 +1,13 @@
+import { passageDesk } from './passage-desk.mjs';
 import { paintHelm, radar, chartName } from './helm-ui.mjs';
 import { worldDesk } from './world-ui.mjs';
-import { extraFreight, vesselName } from './sim/overseas.mjs';
-import { windGauge, allLegs, legNumber } from './sim/regatta.mjs';
+import { vesselName } from './sim/overseas.mjs';
+import { windGauge, allLegs } from './sim/regatta.mjs';
 import { paintFolio } from './ports-ui.mjs';
-import { pirateRisk } from './sim/world.mjs';
-import { speedReport, cargoWeights } from './sim/sailing.mjs';
-import { underwriting } from './sim/traffic.mjs';
+import { harbourDesk } from './harbour-desk.mjs';
+import { exchangeDesk } from './exchange-desk.mjs';
 import { describeFind } from './sim/discoveries.mjs';
-import { makePassage, bearings } from './sim/passage.mjs';
+import { bearings } from './sim/passage.mjs';
 import { canCommand, finalOpen, legacyLine, finalLetter, islandReward, seals, shipOrders } from './sim/legacy.mjs';
 import { paintShore } from './shore-ui.mjs';
 import { talentText, surveyRadius, surveySail } from './sim/talents.mjs';
@@ -16,10 +16,6 @@ import { storyLine, storyProgress, letter, errand, reopenStory } from './sim/tal
 import { gold, ivory, mist, jade, red } from './ink.mjs';
 import {
   tonnage,
-  capacity,
-  occupied,
-  quote,
-  exchange,
   buildable,
   build,
   promote,
@@ -95,11 +91,8 @@ export function paint(ui, a, screen) {
     }
   };
   function harbor() {
-    const initial = page === 'home',
-      width = wide ? Math.min(424, W * 0.405) : Math.min(W - 18, 460);
-    const target = Math.max(38, Math.ceil(44 / (screen.scale || 1)));
-    const compact = initial && wide && (target > 46 || H < 520);
-    const height = initial ? (wide ? 484 : 365 + (target - 38) * 5) : 490;
+    const width = wide ? Math.min(424, W * 0.405) : Math.min(W - 18, 460);
+    const height = 490;
     const x = wide ? X + 18 : X + (W - width) / 2,
       y = wide ? Y + (H - height) / 2 : Y + H - height - 10;
     const u = x + 18,
@@ -108,7 +101,7 @@ export function paint(ui, a, screen) {
     const btn = (k, t, dy, fn, style = 0, left = 0, bw = len, h = 42, size = 16) =>
       K(k, t, u + left, y + dy, bw, h, fn, style, '', size);
     const pair = (id, l, r, dy, fl, fr, style = 0, size = 16) => {
-      const h = initial ? Math.max(42, target) : 42;
+      const h = 42;
       btn(id + 'L', l, dy, fl, 0, 0, half, h, size);
       btn(id + 'R', r, dy, fr, style, half + 10, half, h, size);
     };
@@ -162,165 +155,6 @@ export function paint(ui, a, screen) {
       K('close', L('返回船上', 'Back aboard'), x - halfReturn, y, halfReturn * 2, target, go, 1, '', font);
       return;
     }
-    if (initial) {
-      if (wide) B(0, 0, screen.width * 0.49, screen.height, 'wash', 0);
-      else B(0, y - 56, screen.width, screen.height - y + 56, 'fade', 0);
-      // Keep the entire city side of the screen open. On short landscape
-      // screens the fleet link joins the footer and frees a row for touch.
-      const foot = wide ? Y + H - target - 11 : Y + 9;
-      const primary = Math.max(46, target),
-        second = Math.max(40, target);
-      const gap = compact ? 5 : 6;
-      // Browser toolbars can leave less than 300 CSS px of height. Use
-      // the free sea margin for the secondary links instead of squeezing
-      // the title and the quest clue into the top few pixels.
-      const rail = compact && H < 5 * target + 151;
-      const railWidth = 2 * target + 8;
-      const railX = X + W - 9 - railWidth;
-      const stride = (H - 20 - target) / 4;
-      const row1 = compact
-        ? (rail ? foot + target + gap : foot) - y - primary - second - 2 * Math.max(42, target) - 4 * gap
-        : 155 + (wide ? 74 : 0) + target - 38;
-      const row2 = row1 + primary + gap,
-        row3 = row2 + second + gap;
-      const row4 = row3 + Math.max(42, target) + gap;
-      const type = compact ? Math.ceil(12.5 / (screen.scale || 1)) : 16;
-      const small = Math.max(14, Math.ceil(12 / (screen.scale || 1)));
-      const chapter = c.tales.ending
-        ? L('卷二   /   四海归帆', 'BOOK II    /    The homecoming')
-        : L('卷一   /   双灯疑云', 'BOOK I    /    The twin lights');
-      const title = L('航海世家', 'House of Sails');
-      const lineInfo = w.ports[port] + '  ·  ' + shipName(f) + '  /  ' + c.gold + L(' 银', ' S');
-      if (compact) {
-        const room = y + row1 - Y - 6,
-          unit = Math.min(31, room / 4.8);
-        const top = Y + (room - unit * 4.8) / 2;
-        T(title, u, top, len, unit * 1.8, unit * 1.48, ivory, 0, true);
-        T(chapter, u, top + unit * 1.8, len, unit, type, gold, 0, true);
-        T(storyLine(c, c.lang), u, top + unit * 2.8, len, unit, type, ivory, 0, true);
-        T(lineInfo, u, top + unit * 3.8, len, unit, type, jade, 0, true);
-      } else {
-        const j = wide ? 74 : 0;
-        T(zh ? 'H O U S E   O F   S A I L S' : '航  海  世  家', u, y + 3, len, 24, 14, gold, 0, true);
-        T(title, u - 2, y + 26, len, wide ? 81 : 56, wide ? 62 : 44, ivory, 0, true);
-        if (wide) {
-          B(u, y + 123, 54, 2, gold, 1);
-          T(chapter, u, y + 128, len, 30, 18, gold, 0, true);
-        }
-        line(storyLine(c, c.lang), 85 + j, 16, ivory, 29);
-        T(lineInfo, u, y + 117 + j, len - 100, 27, 15, jade, 0, true);
-      }
-      const fleetX = rail ? railX : compact ? X + 291 : u + len - 94;
-      K(
-        'fleets',
-        L('海上势力', 'Fleets'),
-        fleetX,
-        rail ? foot - stride : compact ? foot : y + 110 + (wide ? 74 : 0),
-        rail ? railWidth : compact ? 122 : 94,
-        target,
-        to('fleets'),
-        2,
-        '',
-        compact ? type : 14,
-      );
-      btn('roam', L('自由远航', 'Open sea'), row1, a.roam, 1, 0, half, primary, Math.max(18, type));
-      btn('chart', L('展开海图', 'Set course'), row1, to('chart'), 2, half + 10, half, primary, Math.max(17, type));
-      btn('globe', L('环球志', 'World'), row2, to('globe'), 2, 0, half, second, type);
-      btn(
-        'legacy',
-        finalOpen(c) ? L('决战黑帆', 'Black Sail') : L('四岛远征', 'Expedition'),
-        row2,
-        to('legacy'),
-        finalOpen(c) ? 3 : 2,
-        half + 10,
-        half,
-        second,
-        type,
-      );
-      pair('port', L('贸易行', 'Market'), L('船坞', 'Shipyard'), row3, to('market'), to('yard'), 0, type);
-      const readyId = c.xp.findIndex((xp, id) => xp >= 0 && nextGoal(c, id)?.ready);
-      const rosterLabel =
-        readyId < 0 ? L('船员志', 'Crew') : L('船员志 · ', 'Crew · ') + w.names[readyId] + L('可提升', ' ↑');
-      pair(
-        'log',
-        rosterLabel,
-        L('改装与驻舱', 'Outfit'),
-        row4,
-        () => {
-          if (readyId >= 0) a.person = readyId;
-          a.go('crew');
-        },
-        to('fit'),
-        0,
-        type,
-      );
-      K(
-        'captains',
-        l.signed ? L('船长 ', 'Capt. ') + w.names[l.captain] : L('选择船长', 'Captain'),
-        rail ? railX : X + 123,
-        rail ? foot - 2 * stride : foot,
-        rail ? railWidth : wide ? 160 : Math.min(W - 270, 148),
-        target,
-        to('captains'),
-        l.signed ? 0 : 2,
-        '',
-        small,
-      );
-      K(
-        'journal',
-        L('航海志', 'Logbook'),
-        rail ? railX : X + 12,
-        rail ? foot - 3 * stride : foot,
-        rail ? railWidth : 103,
-        target,
-        to('journal'),
-        0,
-        '',
-        small,
-      );
-      K(
-        'locale',
-        zh ? 'EN' : '中文',
-        X + W - Math.max(66, target) - Math.max(57, target) - 17,
-        Y + 9,
-        Math.max(57, target),
-        target,
-        () => {
-          c.lang = zh ? 'en' : 'zh';
-          a.save();
-        },
-        0,
-        '',
-        small,
-      );
-
-      const lookoutWidth = rail ? railWidth : Math.max(85, target);
-      K(
-        'lookout',
-        L('观港', 'Harbour'),
-        rail ? railX : wide ? X + W - 10 - lookoutWidth : u + len - lookoutWidth,
-        wide ? foot : y - 8 - target,
-        lookoutWidth,
-        target,
-        to('lookout'),
-        0,
-        '',
-        small,
-      );
-      K(
-        'sound',
-        c.sound ? L('有声', 'Sound') : L('静音', 'Muted'),
-        X + W - 9 - Math.max(66, target),
-        Y + 9,
-        Math.max(66, target),
-        target,
-        a.toggleSound,
-        0,
-        '',
-        compact ? small : 13,
-      );
-      return;
-    }
     card(x, y, width, height);
     const headings = {
       globe: L('环球志', 'World atlas'),
@@ -334,8 +168,6 @@ export function paint(ui, a, screen) {
       legacy: L('四岛远征', 'Four islands'),
       epilogue: L('四海归帆', 'Homecoming'),
       training: L('个人修习', 'Mastery'),
-      chart: L('航海图', 'Passage'),
-      market: L('贸易行', 'Market'),
       crew: L('船员志', 'Crew'),
       yard: L('造船所', 'Shipyard'),
       fit: L('甲板与船舱', 'Fittings'),
@@ -343,9 +175,7 @@ export function paint(ui, a, screen) {
       result: L('港口来信', 'Letters ashore'),
     };
     line(headings[page], 13, 26, gold, 38, true);
-    if (page === 'chart' && !c.legacy.signed)
-      btn('chooseCaptain', L('首航沈砚 · 免费改签 ›', 'Shen · Choose free ›'), 8, to('captains'), 2, len - 162, 162, 42, 14);
-    else T(w.ports[port] + '   /   ' + c.gold + ' ' + L('银', 'S'), u + len - 142, y + 17, 142, 29, 14, mist, 1);
+    T(w.ports[port] + '   /   ' + c.gold + ' ' + L('银', 'S'), u + len - 142, y + 17, 142, 29, 14, mist, 1);
     B(u, y + 57, len, 1, 0x547375, 0);
     if (page === 'captains' && a.signFrom === 'chart') btn('close', L('返回海图', 'Back to chart'), 431, to('chart'));
     else if (page === 'training') btn('backCrew', L('返回船员志', 'Back to crew'), 431, to('crew'));
@@ -356,10 +186,7 @@ export function paint(ui, a, screen) {
       });
     else if (page === 'bulletins') btn('close', L('返回海上势力', 'Fleets'), 431, to('fleets'));
     else if (page === 'records' || page === 'times') btn('close', L('返回航海志', 'Logbook'), 431, to('journal'));
-    else if (page === 'chart') {
-      btn('close', L('返回港口', 'Back to port'), 431, go, 0, 0, half);
-      btn('worldChart', L('环球选港', 'World atlas'), 431, to('globe'), 2, half + 10, half);
-    } else if (page !== 'result') btn('close', L('返回港口', 'Back to port'), 431, go);
+    else if (page !== 'result') btn('close', L('返回港口', 'Back to port'), 431, go);
     function sideMap(from, to, h) {
       const side = wide ? Math.min(H - 36, W - width - 62) : Math.min(W - 20, H - height - 27);
       if (side <= 100) return;
@@ -578,154 +405,6 @@ export function paint(ui, a, screen) {
       );
       line(L('灯火越过白礁，照亮回家的船。', 'The beacons guide the last ship home.'), 314, 16, gold);
       btn('viewLog', L('翻阅航海志', 'Open logbook'), 370, to('journal'), 2);
-    } else if (page === 'chart') {
-      const plan = makePassage(port, dest);
-      sideMap(port, dest);
-      const risk = pirateRisk(c.world, port, dest);
-      const destinations = [...w.ports.keys()].filter((i) => i !== port);
-      pick(
-        'dest',
-        w.ports[port] + '   →   ' + w.ports[dest],
-        destinations.indexOf(dest),
-        destinations.length,
-        (i) => (a.dest = destinations[i]),
-        62,
-      );
-      line(
-        w.goods[port] +
-          '    ' +
-          L('买 ', 'Buy ') +
-          quote(c, port, port) +
-          '   /   ' +
-          L('估售 ', 'Est. ') +
-          quote(c, dest, port, true) +
-          L('   另补每件 ', '   Freight +') +
-          (plan.freight + underwriting(c, dest) + extraFreight(c)) +
-          L('银', ' S'),
-        108,
-        15,
-        jade,
-      );
-      line(
-        plan.nm +
-          L(' 海里 · 约 ', ' nm · ~') +
-          plan.days +
-          L(' 天  /  ', ' days  /  ') +
-          climate[a.forecast()] +
-          '  /  ' +
-          w.wonders[dest] +
-          (c.found[dest] ? ' ✓' : ''),
-        132,
-        15,
-        gold,
-      );
-      const hints = [
-        c.cargo[port]
-          ? L('借风竞速 · ', 'Trim race · ') +
-            (c.times[legNumber(port, dest)].best
-              ? (c.times[legNumber(port, dest)].best / 100).toFixed(2) + ' s'
-              : L('带货挑战金帆', 'Gold sail challenge'))
-          : L('带本港特产 · 快捷航线可竞速', 'Local goods · Race on Quick sail'),
-        L('青标减帆 · 勘察后登岛寻宝', 'Survey teal, then land for relics'),
-        risk
-          ? c.world.pirates[risk.id][c.lang] +
-            L(' · 战力 ', ' · Power ') +
-            risk.strength +
-            L('   额外悬赏 ', '   Bonus ') +
-            2 * risk.strength
-          : L('迎战私掠船   ·   舷炮击沉或接舷夺取', 'Privateers · Sink or board for a bounty'),
-      ];
-      for (let i = 0; i < 3; i++) {
-        btn(
-          'route' + i,
-          w.paths[i] + '     ' + hints[i],
-          160 + i * 47,
-          () => (a.route = i),
-          a.route === i ? 2 : 0,
-          0,
-          len,
-          44,
-          15,
-        );
-      }
-      const candidates = c.xp.map((x, i) => (x >= 0 && i !== c.training.away ? i : -1)).filter((i) => i >= 0);
-      const id = a.companion,
-        skill = talentText(id, c.lang, c.training.rank[id]);
-      pick(
-        'companion',
-        L('同行  ', 'Partner  ') + w.names[id] + '  ·  ' + skill.name,
-        candidates.indexOf(id),
-        candidates.length,
-        (i) => (a.companion = candidates[i]),
-        305,
-      );
-      line(skill.detail, 349, 13, jade, 20);
-      btn('depart', L('快捷航线', 'Quick sail'), 371, () => a.depart(), 0, 0, half, 47, 16);
-      btn('castOff', L('自由远航', 'Open sea'), 371, () => a.depart(false, true), 1, half + 10, half, 47, 17);
-    } else if (page === 'market') {
-      const rated = speedReport(c, f);
-      line(
-        L('载货 ', 'Cargo ') +
-          occupied(c) +
-          ' / ' +
-          capacity(c) +
-          '     ·     ' +
-          L('旗舰 ', 'Lead ') +
-          rated.topSpeed.toFixed(2) +
-          ' m/s   ' +
-          L('载重 ', 'Load ') +
-          Math.round(100 * rated.load) +
-          '%',
-        69,
-        16,
-        jade,
-      );
-      for (let j = 0; j < 4; j++) {
-        const i = a.stock[a.stockPage * 4 + j];
-        const top = 103 + j * 60,
-          gw = (len - 97) / 2;
-        T(w.goods[i] + ' ×' + c.cargo[i], u, y + top, 81, 24, 15, i === port ? gold : ivory);
-        T(cargoWeights[i] + L(' 吨 / 件', ' t / unit'), u, y + top + 24, 81, 21, 12, mist);
-        const buy = quote(c, port, i),
-          sell = quote(c, port, i, true);
-        const full = occupied(c) >= capacity(c);
-        const trade = (selling) => {
-          const price = selling ? sell : buy;
-          if (!exchange(c, i, selling)) {
-            a.inform(
-              selling
-                ? L('舱内没有', 'No stock · ') + w.goods[i]
-                : full
-                  ? L('货舱已满 · 先卖出一件货物', 'Hold full · Sell an item first')
-                  : L('还差 ', 'Short ') + (buy - c.gold) + L(' 银', ' S'),
-            );
-            return;
-          }
-          a.save(w.goods[i] + '  ' + (selling ? '−1   ·   +' : '+1   ·   −') + price + L(' 银', ' S'));
-        };
-        btn('buy' + i, L('买入 ', 'Buy ') + buy, top, () => trade(false), full || c.gold < buy ? 5 : 0, 85, gw, 46, 14);
-        btn('sell' + i, L('卖出 ', 'Sell ') + sell, top, () => trade(true), c.cargo[i] ? 2 : 5, 93 + gw, gw, 46, 14);
-      }
-      const pages = a.stock.length / 4;
-      btn('goodsPrev', '‹', 338, () => (a.stockPage = (a.stockPage + pages - 1) % pages), 0, 0, 42, 40, 20);
-      btn('goodsNext', '›', 338, () => (a.stockPage = (a.stockPage + 1) % pages), 0, len - 42, 42, 40, 20);
-      center(
-        a.stockPage +
-          1 +
-          '/' +
-          pages +
-          '   ·   ' +
-          w.ports[dest] +
-          L(' 特产估利 ', '  Est. ') +
-          (quote(c, dest, port, true) - quote(c, port, port)),
-        u + 46,
-        y + 338,
-        len - 92,
-        40,
-        14,
-        gold,
-      );
-      btn('load', L('带货选航线', 'Choose route'), 383, to('chart'), 1, 0, len, 39);
     } else if (page === 'crew') {
       const i = a.person;
       pick('person', w.names[i] + '   ' + (i + 1) + ' / 8', i, 8, (n) => (a.person = n), 70);
@@ -1198,57 +877,44 @@ export function paint(ui, a, screen) {
       rail = split ? Math.min(152, Math.floor((W / 2 - 185) / 2)) : 139;
     const b = (id, t, x, y, w, h, fn, style = 0, hold = '', size = 15) =>
       K(id, wide ? t : t.replace(/ [FCERPM]$/, ''), x, y, w, h, fn, style, hold, Math.max(size, caption));
-    const panel = wide ? 248 : W - 24 - cap - gap - (battle ? 0 : chart + gap);
-    card(left, top, panel, 76);
-    const first = battle ? w.names[c.legacy.captain] : shipName(c.line[v.active]);
-    T(
-      first + '   ' + Math.ceil(battle ? d.hp : q.hp) + ' / ' + (battle ? 100 : q.maxHp),
-      left + 11,
-      top + 6,
-      panel - 21,
-      23,
-      16,
-      ivory,
-      0,
-      true,
-    );
-    const bar = (x, y, len, percent, col) => {
-      B(x, y, len, 6, 0x071728, 2);
-      if (percent > 0) B(x, y, len * Math.min(1, percent), 6, col, 2);
-    };
-    bar(left + 10, top + 34, panel - 20, battle ? d.hp / 100 : q.hp / q.maxHp, jade);
-    const detail = battle
-      ? d.riposte > 0
-        ? L('破绽！立即斩击', 'Riposte now')
-        : L('闪避  ', 'Dodge  ') + (d.dodgeCd > 0 ? d.dodgeCd.toFixed(1) : L('就绪', 'Ready'))
-      : L('帆 ', 'Sail ') +
-        Math.round(q.sail * 100) +
-        '%  ·  ' +
-        q.speed.toFixed(1) +
-        ' m/s   ' +
-        L('风效 ', 'Wind ') +
-        Math.round(100 * q.windFactor) +
-        '%';
-    T(detail, left + 11, top + 43, panel - 21, 25, 14, mist);
-    b('pause', 'Ⅱ', right - cap, top, cap, Math.max(45, hit), a.pause, 0, '', 19);
     const target = battle ? null : a.nextTarget(),
       distance = (p) => Math.ceil(Math.hypot(q.x - p.x, q.z - p.z));
     const hint = wide ? X + W / 2 - 156 : left,
       hy = wide ? top : top + 80,
       hw = wide ? 312 : W - 24;
-    card(hint, hy, hw, battle ? 65 : wide ? 65 : 50);
+    const panel = wide ? Math.min(296, hint - left - 6) : W - 24 - cap - gap - (battle ? 0 : chart + gap);
+    const tgt = battle ? null : r ? a.heading() : a.survey && q.z > a.survey.z - 15 ? a.survey : v.goal;
+    const t = a.offer.talent;
+    const tag = t ? (t.used ? '✓ ' : '◇ ') + w.names[t.id] + ' · ' + talentText(t.id, c.lang, t.rank).name : '';
+    const k = Math.max(wide ? 58 : 48, hit),
+      pad = 6,
+      mid = left + k + pad,
+      low = bot - k;
+    radar(ui, a, {
+      left, top, bot, panel, hint, hy, hw, wide, k, tag,
+      mark: tgt,
+      title: battle ? w.names[c.legacy.captain] : shipName(c.line[v.active]),
+      screenX: X,
+      screenW: W,
+    });
+    b('pause', 'Ⅱ', right - cap, top, cap, Math.max(45, hit), a.pause, 0, '', 19);
     if (battle) {
+      const detail = d.riposte > 0
+        ? L('破绽！立即斩击', 'Riposte now')
+        : L('闪避  ', 'Dodge  ') + (d.dodgeCd > 0 ? d.dodgeCd.toFixed(1) : L('就绪', 'Ready'));
+      T(detail, left + 22, top + 32, panel - 44, 21, 14, d.riposte > 0 ? gold : mist);
       center(
         (d.boss ? L('黑帆提督', 'Admiral') : L('私掠船长', 'Corsair')) + '   ' + Math.ceil(d.enemyHp),
         hint + 8,
-        hy + 2,
+        hy + 5,
         hw - 16,
         25,
         16,
         red,
         true,
       );
-      bar(hint + 14, hy + 29, hw - 28, d.enemyHp / (d.boss ? 128 : 100), red);
+      B(hint + 23, hy + 32, hw - 46, 5, 0x071728, 2);
+      if (d.enemyHp > 0) B(hint + 23, hy + 32, (hw - 46) * (d.enemyHp / (d.boss ? 128 : 100)), 5, red, 2);
       center(
         d.enemy.windup > 0
           ? d.enemy.windup <= 0.22
@@ -1265,25 +931,14 @@ export function paint(ui, a, screen) {
     } else {
       const near = a.survey && distance(a.survey) <= surveyRadius(a.offer.talent),
         reef = Math.round((surveySail(a.offer.talent) - 0.01) * 100) + '%';
-      const tgt = r ? a.heading() : a.survey && q.z > a.survey.z - 15 ? a.survey : v.goal;
       const heading = Math.atan2(tgt.x - q.x, q.z - tgt.z) - q.yaw;
       const angle = Math.atan2(Math.sin(heading), Math.cos(heading));
-      const head = Math.abs(angle) < 0.09 ? '↑' : angle > 0 ? '↱' : '↰';
-      center(
-        head +
-          '  ' +
-          (r ? chartName(a, tgt) : tgt === v.goal ? w.ports[dest] : w.wonders[dest]) +
-          '    ' +
-          distance(tgt) +
-          ' m',
-        hint + 5,
-        hy + (wide ? 4 : 0),
-        hw - 10,
-        26,
-        17,
-        gold,
-        true,
-      );
+      const turn = Math.round((Math.abs(angle) * 180) / Math.PI);
+      const head = turn < 5 ? '↑' : angle > 0 ? L('右 ', 'R ') : L('左 ', 'L ');
+      const mark = r ? chartName(a, tgt) : tgt === v.goal ? w.ports[dest] : w.wonders[dest];
+      T(head + turn + '°', hint + 18, hy + 6, 61, 25, 15, jade, 0, true);
+      center(mark, hint + 80, hy + 5, hw - 160, 26, 18, gold, true);
+      T(distance(tgt) + ' m', hint + hw - 79, hy + 6, 61, 25, 16, ivory, 1, true);
       const info = target
         ? target.boss && !target.breached && target.phase2 && !a.canBoard()
           ? L('黑帆装甲 · 亲自开炮或按追击接舷', 'Citadel · Fire a broadside or close to board')
@@ -1327,7 +982,7 @@ export function paint(ui, a, screen) {
             : tgt === v.goal
               ? L('驶入金色航标  ·  可用领航', 'Reach gold beacon · Pilot available')
               : L('靠近青色航标后收帆', 'Approach teal beacon, reduce sail');
-      center(info, hint + 4, hy + (wide ? 31 : 23), hw - 8, 27, 14, near ? jade : ivory);
+      center(info, hint + 22, hy + 30, hw - 44, 21, 14, near || (target && a.canBoard()) ? jade : ivory);
     }
     if (!battle) {
       b('course', L('海图 M', 'Map M'), right - cap - gap - chart, top, chart, Math.max(45, hit), a.course, 2, '', 14);
@@ -1338,28 +993,14 @@ export function paint(ui, a, screen) {
         ? climate[f.pattern] + L('逼近，收帆至 50% 或绕行', ' ahead · Reef to 50% or turn')
         : climate[f.pattern] +
           '   ' +
-          L('风向 ', 'Wind ') +
+          L('风 ', 'Wind ') +
           arrow(v.wind - q.yaw) +
-          '    ' +
-          L('洋流 ', 'Drift ') +
+          ' ' + Math.round(100 * q.windFactor) + '%   ' +
+          L('流 ', 'Drift ') +
           arrow(Math.atan2(f.currentX, -f.currentZ) - q.yaw) +
-          ' ' +
-          Math.hypot(f.currentX, f.currentZ).toFixed(2) +
-          ' m/s';
-      B(hint, hy + (wide ? 69 : 53), hw, 30);
-      center(msg, hint + 5, hy + (wide ? 69 : 53), hw - 10, 30, 14, warn ? red : mist);
+          ' ' + Math.hypot(f.currentX, f.currentZ).toFixed(2) + ' m/s';
+      center(msg, hint + 17, hy + (wide ? 53 : 50), hw - 34, 22, 14, warn ? red : mist, warn);
     }
-    const t = a.offer.talent;
-    if (t) {
-      const tag = (t.used ? '✓ ' : '◇ ') + w.names[t.id] + ' · ' + talentText(t.id, c.lang, t.rank).name;
-      const ty = wide ? top + 80 : hy + (battle ? 69 : 86);
-      B(left, ty, wide ? 202 : 178, 26);
-      center(tag, left + 4, ty, wide ? 194 : 170, 26, 13, t.used ? jade : mist);
-    }
-    const k = Math.max(wide ? 58 : 48, hit),
-      pad = 6,
-      mid = left + k + pad,
-      low = bot - k;
     const ctrl = (id, name, x, y, s = 0, width = k) =>
       b(id, wide ? name : name.replace(/ [QEF]$/, ''), x, y, width, k, null, s, id, wide ? 17 : 15);
     ctrl('up', battle ? '↑' : L('升帆', 'Raise'), mid, low - k - pad);
@@ -1474,8 +1115,6 @@ export function paint(ui, a, screen) {
     const pw = wide ? hw - 32 : Math.min(222, hw - 105);
     const px = wide ? hint + 16 : right - pw;
     if (r) {
-      const by = wide ? top + 113 : top + 198;
-      radar(B, a, left, by, wide ? 114 : 94);
       const ax = wide ? right - rail : rx,
         ay = wide
           ? top + Math.max(48, hit) + gap + step * (split || c.line.length === 1 ? 1 : 2)
@@ -1504,9 +1143,6 @@ export function paint(ui, a, screen) {
         '',
         14,
       );
-      const loot = L('海获 ', 'Loot ') + (r.silver + 76 * a.offer.kills + 90 * a.offer.prizes) + L(' 银', ' S');
-      B(left, by + (wide ? 118 : 98), wide ? 114 : 94, 24);
-      center(loot, left, by + (wide ? 118 : 98), wide ? 114 : 94, 24, 13, gold);
       const place = a.nearby(),
         canDock = distance(v.goal) <= v.goal.radius;
       if (canDock) b('dock', L('入港 · ', 'Dock · ') + w.ports[dest] + (wide ? '  H' : ''), px, actionY(), pw, actionH, a.dock, 1);
@@ -1544,7 +1180,6 @@ export function paint(ui, a, screen) {
         16,
       );
     }
-    if (wide) B(X + W / 2 - 176, bot - 30, 352, 29);
     if (wide)
       center(
         battle
@@ -1646,7 +1281,7 @@ export function paint(ui, a, screen) {
       y + 15,
       width,
       43,
-      25,
+      Math.max(25, font * 1.3),
       gold,
       true,
     );
@@ -1659,8 +1294,8 @@ export function paint(ui, a, screen) {
       x + 10,
       y + 61,
       width - 20,
-      26,
-      15,
+      34,
+      font,
     );
     K(
       'resume',
@@ -1697,6 +1332,9 @@ export function paint(ui, a, screen) {
   else if (page === 'shore') paintShore(ui, a, screen);
   else if (page === 'sea' || page === 'duel') voyage();
   else if (page === 'pause' || page === 'lost') modal();
+  else if (page === 'home') harbourDesk(ui, a, screen);
+  else if (page === 'market') exchangeDesk(ui, a, screen);
+  else if (page === 'chart') passageDesk(ui, a, screen);
   else harbor();
   notice();
   ui.end();

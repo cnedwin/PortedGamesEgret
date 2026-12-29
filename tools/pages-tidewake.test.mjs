@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { gzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,7 +51,7 @@ test('Tidewake keeps Egret external and delivers every launch module at its orig
   const scope = { location: { origin }, fetch(url, options) {
     ++calls;
     assert.equal(url.href, site + pack.name);
-    assert.equal(options.integrity, pack.integrity);
+    assert.equal(options.mode, 'same-origin');
     assert.equal(options.redirect, 'error');
     return new Response(bytes);
   }};
@@ -91,4 +92,34 @@ test('unavailable or invalid transport falls back once to protected local module
     assert.equal(transfers, 1);
     assert.equal(reads, 3);
   }
+});
+
+test('progress beyond five seconds is kept, but a wrong digest never supplies code', async t => {
+  const data = Buffer.from('export const live = true;');
+  const packed = gzipSync(data);
+  const path = 'shared/module.js';
+  const pack = {
+    name: 'Tidewake/engine-test.pack', offsets: { [path]: 0 }, length: data.length,
+    size: packed.length, integrity: 'sha256-' + createHash('sha256').update(packed).digest('base64'),
+  };
+  const req = new Request(site + path);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let aborted = false;
+  const scope = { location: { origin }, async fetch(url, {signal}) {
+    signal.addEventListener('abort', () => { aborted = true; });
+    let part = 0;
+    return new Response(new ReadableStream({
+      pull(c) {
+        if (part === packed.length) { c.close(); return; }
+        t.mock.timers.tick(3000);
+        c.enqueue(packed.subarray(part, part + 12));
+        part = Math.min(part + 12, packed.length);
+      },
+    }));
+  }};
+  const get = plan => engineTransport(scope, plan)(req, path, [data.length, '', 'text/javascript']);
+  const result = await get(pack);
+  assert.equal(aborted, false);
+  assert.equal(await result.text(), data.toString());
+  assert.equal(await get({ ...pack, integrity: 'sha256-wrong' }), undefined);
 });
