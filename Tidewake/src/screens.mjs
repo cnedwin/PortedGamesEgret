@@ -3,7 +3,7 @@ import { hookRange, hookState } from './sim/boarding.mjs';
 import { brief } from './strait-ui.mjs';
 import { rescueTarget } from './sim/commissions.mjs';
 import { straitReceipt } from './strait-receipt.mjs';
-import { braceControls } from './brace-controls.mjs';
+import { braceControls, yardCaptions } from './brace-controls.mjs';
 import { passageDesk } from './passage-desk.mjs';
 import { paintHelm, radar, chartName } from './helm-ui.mjs';
 import { worldDesk } from './world-ui.mjs';
@@ -67,9 +67,7 @@ export function helmCaptions(a, screen) {
   ].map(([name, size]) => [helmKey(name, keys), Math.max(size, caption)]);
   if (wide) rows.unshift([fireHint(zh, a.mouseAim), Math.max(13, caption), false]);
   const yardKeys = keys && (width / 2 - 178) / unit >= 178;
-  const yards = zh ? ['左旋', '锁角', '右旋'] : ['Port', 'Lock', 'Stbd'];
-  for (const [i, name] of yards.entries())
-    rows.push([name + (yardKeys ? ' ' + 'JKL'[i] : ''), (yardKeys ? 15 : 13) * unit]);
+  for (const name of yardCaptions(zh, yardKeys)) rows.push([name, (yardKeys ? 15 : 13) * unit]);
   return rows;
 }
 
@@ -726,7 +724,7 @@ export function paint(ui, a, screen) {
         : L('出航探索，返港领图纸', 'Explore and return for plans'));
       else if (active) detail(false, 2, m === 1
         ? a.mouseAim ? L('海战换弹选重炮 · 快捷键 4', 'Cycle to Heavy at sea · Key 4')
-          : L('海战时点「火炮弹」，切到「重炮」', 'Tap Solid to cycle to Heavy')
+          : L('从火炮弹起，连点弹种 3 次切到重炮', 'From Solid, tap ammo 3 times for Heavy')
         : L('当前配置已生效', 'Fitted on this ship'), gold);
       else if (removed >= 0) detail(false, 2, w.names[removed] + L('将撤下，需重新派驻', ' will leave this post'), red);
       else if (m === 1) detail(false, 2, L('基础射程 ', 'Base range ') + heavyRound.range +

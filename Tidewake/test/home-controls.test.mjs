@@ -36,7 +36,7 @@ function atSea(c, battle) {
 }
 
 await import(new URL('../vendor/node-register.mjs', import.meta.url));
-const { paint } = await import('../src/screens.mjs');
+const { paint, helmCaptions } = await import('../src/screens.mjs');
 
 test('quay, viewpoint and sailing controls keep 44 CSS px and stay apart in both languages', () => {
   for (const [width, height, scale, inset] of [
@@ -63,8 +63,8 @@ test('quay, viewpoint and sailing controls keep 44 CSS px and stay apart in both
           ornament: noop,
           masthead: () => false,
           block: noop,
-          button(id, _name, x, y, w, h) {
-            buttons.push({ id, x, y, w, h });
+          button(id, name, x, y, w, h) {
+            buttons.push({ id, name, x, y, w, h });
           },
         };
         const afloat = page === 'sea' || page === 'engaged';
@@ -82,7 +82,16 @@ test('quay, viewpoint and sailing controls keep 44 CSS px and stay apart in both
         if (afloat) {
           const ids = new Set(buttons.map((b) => b.id));
           for (const id of ['dock', 'inspectSea', 'collect', 'course', 'pause', 'pilot', 'braceLeft', 'braceRight', 'braceMode']) assert.ok(ids.has(id), id);
-          if (page === 'engaged') assert.ok(ids.has('switch') && ids.has('starboard') && ids.has('salvage7'));
+          if (page === 'engaged') {
+            assert.ok(ids.has('switch') && ids.has('starboard') && ids.has('salvage7'));
+            const names = Object.fromEntries(buttons.map(b => [b.id, b.name]));
+            const planned = helmCaptions(a, { width, height, scale, safe }).map(row => row[0]);
+            assert.ok(planned.length <= 15);
+            for (const id of ['braceLeft', 'braceRight', 'braceMode', 'port', 'starboard', 'up', 'down', 'course'])
+              assert.ok(planned.includes(names[id]), id + ' ' + names[id]);
+            assert.notEqual(names.port, names.braceLeft);
+            assert.notEqual(names.starboard, names.braceRight);
+          }
         }
         for (const b of buttons) {
           const note = [width, height, lang, page, b.id].join(' ');

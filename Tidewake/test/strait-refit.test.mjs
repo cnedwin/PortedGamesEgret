@@ -48,7 +48,7 @@ test('a strait prize leads to a paid flagship refit without enlisting the prize 
     const restored = JSON.parse(JSON.stringify(c));
     assert.ok(manifests(restored, words(lang).ships)[0].mods.includes('heavy'));
     assert.equal(draw({ c: restored, page: 'home' }).button('logR').name, ordinary);
-    assert.match(draw(a).text, lang === 'zh' ? /点「火炮弹」/ : /Tap Solid/);
+    assert.match(draw(a).text, lang === 'zh' ? /连点弹种 3 次切到重炮/ : /tap ammo 3 times for Heavy/);
     assert.doesNotMatch(draw(a).text, /快捷键|Key 4/);
     assert.match(draw({ ...a, mouseAim: true }).text, lang === 'zh' ? /快捷键 4/ : /Key 4/);
     assert.match(draw(a).text, /27 m/);
