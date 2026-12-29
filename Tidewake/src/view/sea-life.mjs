@@ -1,7 +1,8 @@
 // Two streaming batches for every moving bird, shoal and patch of spray.
-// No particles, meshes or material instances are allocated during a voyage.
+// The two bow riders are built once on the first open-water pass.
 import { Attribute3D, Geometry3D, Mesh3D, Texture3D, createUnlitMaterial3D, linearColor3D } from '@egret/engine/world3d';
 
+import { createDolphins } from './cetaceans.mjs';
 import { createWakes } from './wake.mjs';
 import { noiseField } from './sea-sky.mjs';
 
@@ -77,8 +78,8 @@ function stream(scene, name, transparent, count) {
 }
 
 export function seaLife(scene, water) {
-  // Five hulls × 183 patches and four shoals × 19 rings fit in 992 quads.
-  const foam = stream(scene, 'Foam • bow, stern and silver scatter', true, 5952);
+  // Five hulls × 183 patches, four shoals × 19 rings and four bow-rider splashes.
+  const foam = stream(scene, 'Foam • bow, stern and silver scatter', true, 5970);
   const life = stream(scene, 'Terns, flying fish and turtle', false, 1536);
   const p = foam.point,
     f = life.point;
@@ -95,6 +96,7 @@ export function seaLife(scene, water) {
     p(x - a, y + rise, z - b, color, alpha);
   }
   const wakes = createWakes(water, splash);
+  let dolphins;
 
   function gull(t, i, zBase, xBase = 0, size = 1, helm = null) {
     const phase = i * 4.73,
@@ -228,6 +230,9 @@ export function seaLife(scene, water) {
         if (turtleReefs.has(port)) turtle(t, channel - 14);
       }
     }
+    const open = !harbor && v?.roam && t > 0;
+    if (open && !dolphins) dolphins = createDolphins(scene, water, splash);
+    dolphins?.(open ? v : null, active);
     foam.finish();
     life.finish();
   };
