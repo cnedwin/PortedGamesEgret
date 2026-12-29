@@ -212,7 +212,7 @@ function smoke(node) {
 
 export function createHullDamage(node, kind, enemy) {
   let plan, wood, plume, owner, previous, latest, length;
-  return (ship, t, wind, near = true) => {
+  return (ship, t, wind, near = true, smokeScale = ship.hp > 0 ? 1 : 0) => {
     const loss = 1 - ship.hp / ship.maxHp;
     if (!near || !(loss > 0)) {
       if (wood) wood.visible = false;
@@ -245,7 +245,8 @@ export function createHullDamage(node, kind, enemy) {
     }
     wood.visible = true;
     if (plume) {
-      plume.mesh.visible = stage >= 2 && ship.hp > 0;
+      plume.mesh.visible = stage >= 2 && smokeScale > 0;
+      plume.mesh.setScale(smokeScale);
       if (plume.mesh.visible) plume.update(t, wind, 0.84 + (loss - 0.52) * 0.97, ship.speed ?? 0);
     }
   };

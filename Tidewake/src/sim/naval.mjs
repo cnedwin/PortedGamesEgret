@@ -1,5 +1,6 @@
 import { recordImpact, tornCloth, sailPower, mendHull } from './damage.mjs';
 import { keepClear } from './roaming.mjs';
+import { sinkShip, expireWrecks } from './wrecks.mjs';
 import { stepWeather } from './weather.mjs';
 import { preferredAngle, stepTrim, trimFactor } from './trim.mjs';
 
@@ -20,9 +21,10 @@ export function hullStats(kind) {
   return { hp, speed, helm, volley, reload };
 }
 const ROUNDS = {
-  solid: { range: 39, speed: 38, damage: 1, rig: 0, reload: 1 },
-  chain: { range: 35, speed: 32, damage: 0.24, rig: 0.52, reload: 1 },
-  heavy: { range: 27, speed: 29, damage: 1.8, rig: 0, reload: 1.24 },
+  solid: { range: 39, speed: 38, lobSpeed: 24, damage: 1, rig: 0, reload: 1 },
+  chain: { range: 35, speed: 32, lobSpeed: 22, damage: 0.24, rig: 0.52, reload: 1 },
+  heavy: { range: 27, speed: 29, lobSpeed: 19, damage: 1.8, rig: 0, reload: 1.24 },
+  grape: { range: 28, speed: 34, lobSpeed: 28, damage: 0, rig: 0.16, reload: 1, spread: 0.18, pellets: 5 },
 };
 const PI = Math.PI;
 const clamp = (value, low = -1, high = 1) => Math.max(low, Math.min(high, value));
@@ -104,6 +106,7 @@ export function createVoyage(fleet, seed = 7, mission = 'escort') {
     requireClear: mission === 'escort',
     status: 'sailing',
     shots: [],
+    wrecks: [],
     events: [],
   };
 }
@@ -177,10 +180,61 @@ function event(v, type, ship, fields) {
   v.events.push({ type, shipIndex: ship.index, enemy: ship.enemy, x: ship.x, z: ship.z, yaw: ship.yaw, ...fields });
 }
 
-// The reticle and the guns share a single firing solution. Lead the target before
-// checking the gun ports' limited traverse. No homing correction after release.
+function loadRound(ship, requested) {
+  return requested === 'chain' || requested === 'grape' || (requested === 'heavy' && ship.mods.includes('heavy'))
+    ? requested
+    : 'solid';
+}
+
+// Distance from midships to the firing port at this traverse.
+const muzzleAt = (ship, yaw) => ship.beam / (2 * Math.abs(Math.sin(yaw - ship.yaw)));
+
+// Deck height at the muzzle, sea level at the marked landing. The sight and
+// live projectiles sample this same arc from the muzzle (not the hull centre).
+export function flightHeight(ammo, progress) {
+  return (1 - progress) * (1.3 + (ammo === 'grape' ? 14 : 10) * progress);
+}
+
+// An unaided lob to a point on the sea. No target lookup, even on release.
+export function manualAim(v, requested, point) {
+  const ship = v.ships[v.active];
+  const ammo = loadRound(ship, requested);
+  const round = ROUNDS[ammo];
+  const dx = point?.x - ship.x,
+    dz = point?.z - ship.z;
+  const length = Math.hypot(dx, dz);
+  const finite = Number.isFinite(length);
+  const bearing = finite ? angle(Math.atan2(dx, -dz) - ship.yaw) : 0;
+  const side = bearing < 0 ? -1 : 1;
+  const offset = bearing - (side * PI) / 2;
+  const yaw = ship.yaw + (side * PI) / 2 + clamp(offset, -ship.assist, ship.assist);
+  const range = round.range + ship.rangeBonus;
+  const muzzle = muzzleAt(ship, yaw);
+  const spread = round.spread ?? 0;
+  const minRange = Math.max(muzzleAt(ship, yaw + spread), muzzleAt(ship, yaw - spread)) + 0.1;
+  const distance = finite ? clamp(length, minRange, range) : minRange;
+  const reload = ship[readySide(side)];
+  return {
+    side,
+    yaw,
+    ammo,
+    range,
+    muzzle,
+    distance,
+    spread,
+    flightTime: (distance - muzzle) / round.lobSpeed,
+    valid:
+      finite && length >= minRange && Math.abs(offset) <= ship.assist + 1e-9 && alive(ship) && v.status === 'sailing',
+    inRange: finite && length >= minRange && length <= range,
+    ready: reload <= 0,
+    reload,
+  };
+}
+
+// Assisted direct fire leads the target before checking the gun ports'
+// limited traverse. No homing correction after release.
 function sight(v, ship, side, requested) {
-  const ammo = requested === 'chain' || (requested === 'heavy' && ship.mods.includes('heavy')) ? requested : 'solid';
+  const ammo = loadRound(ship, requested);
   const { range, speed } = ROUNDS[ammo];
   const broadside = ship.yaw + (side * PI) / 2;
   const result = { yaw: broadside, range: range + ship.rangeBonus, target: null, ammo };
@@ -212,26 +266,47 @@ export function aim(v, side, ammo = 'solid') {
   return sight(v, v.ships[v.active], side, ammo);
 }
 
-function fire(v, ship, side, requested, auto) {
+function fire(v, ship, side, requested, auto, lob) {
   const timer = readySide(side);
   if (ship[timer] > 0) return;
-  let line = sight(v, ship, side, requested);
+  let line = lob ?? sight(v, ship, side, requested);
   if (auto && !line.target && requested === 'heavy') line = sight(v, ship, side, 'solid');
   if (auto && !line.target) return;
-  const { yaw, range, ammo } = line;
+  const { yaw, ammo } = line;
+  const range = lob ? lob.distance : line.range;
   const round = ROUNDS[ammo];
-  // Extend the centreline ray to the actual gunwale even at maximum traverse.
-  const traveled = ship.beam / (2 * Math.abs(Math.sin(yaw - ship.yaw)));
-  const x = ship.x + Math.sin(yaw) * traveled,
-    z = ship.z - Math.cos(yaw) * traveled;
-  v.shots.push({ x, z, y: 1.3, yaw, range, traveled, ammo, side, manual: !auto, enemy: ship.enemy, shipIndex: ship.index });
+  // One charge, one reload and one muzzle flash. Each pellet can strike a
+  // different sail (or miss entirely) as the fan opens towards its edge.
+  const count = round.pellets ?? 1;
+  for (let i = 0; i < count; i++) {
+    const ray = count > 1 ? yaw + round.spread * ((2 * i) / (count - 1) - 1) : yaw;
+    const traveled = muzzleAt(ship, ray);
+    const x = ship.x + Math.sin(ray) * traveled,
+      z = ship.z - Math.cos(ray) * traveled;
+    v.shots.push({
+      x,
+      z,
+      y: 1.3,
+      yaw: ray,
+      range,
+      traveled,
+      ammo,
+      side,
+      manual: !auto,
+      enemy: ship.enemy,
+      shipIndex: ship.index,
+      muzzle: lob ? traveled : 0,
+    });
+    if (i === (count - 1) / 2) event(v, 'fire', ship, { x, z, yaw, ammo, side });
+  }
   ship[timer] = ship.reload * round.reload;
-  event(v, 'fire', ship, { x, z, yaw, ammo, side });
 }
 
 // A capsule approximates the waterline from stem to stern.
 // At 60 Hz even the fastest round advances less than half a beam per step.
 function overlaps(shot, ship) {
+  // Long lobs can clear a nearer deck. Rigging rounds also hit canvas above it.
+  if (shot.muzzle && !ROUNDS[shot.ammo].rig && shot.y > 1.15 + ship.beam * 0.32) return false;
   const dx = shot.x - ship.x,
     dz = shot.z - ship.z;
   const half = (ship.length - ship.beam) / 2;
@@ -243,19 +318,24 @@ function advanceShots(v, dt) {
   for (let i = v.shots.length - 1; i >= 0; i--) {
     const shot = v.shots[i],
       round = ROUNDS[shot.ammo];
-    const step = Math.min(round.speed * dt, shot.range - shot.traveled);
+    const speed = shot.muzzle ? round.lobSpeed : round.speed;
+    const step = Math.min(speed * dt, shot.range - shot.traveled);
     shot.traveled += step;
     shot.x += step * Math.sin(shot.yaw);
     shot.z -= step * Math.cos(shot.yaw);
-    const progress = shot.traveled / shot.range;
-    shot.y = (1 - progress) * (1.3 + 5.5 * progress);
+    const progress = shot.muzzle
+      ? (shot.traveled - shot.muzzle) / (shot.range - shot.muzzle)
+      : shot.traveled / shot.range;
+    shot.y = shot.muzzle || shot.ammo === 'grape'
+      ? flightHeight(shot.ammo, progress)
+      : (1 - progress) * (1.3 + 5.5 * progress);
     const source = v.ships[shot.shipIndex];
     const victim = v.ships.find((other) => other.enemy !== shot.enemy && alive(other) && overlaps(shot, other));
     if (victim) {
       // Escort guns expose the flagship's reinforced citadel. Only a shot
       // fired by the player or a boarding party can open it. Use provenance
       // at release so switching control mid-flight cannot change the result.
-      if (victim.boss && shot.manual && !victim.breached) {
+      if (victim.boss && shot.manual && round.damage > 0 && !victim.breached) {
         victim.breached = true;
         event(v, 'breach', victim);
       }
@@ -276,7 +356,7 @@ function advanceShots(v, dt) {
         sailDamage,
       });
       if (!alive(victim)) {
-        victim.speed = victim.turnRate = 0;
+        sinkShip(v, victim);
         event(v, 'sink', victim);
       }
     } else if (shot.traveled >= shot.range) {
@@ -422,6 +502,7 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
   if (v.status !== 'sailing') return v;
   if (!v.weather) v.wind += 0.019 * Math.cos(v.phase + v.t * 0.15) * dt;
   v.t += dt;
+  if (v.wrecks.length) expireWrecks(v);
   // A held line belongs to the helm that took it. A manual transfer or
   // a sinking releases it until the player lifts and presses again.
   if ((Number.isFinite(input.brace) && input.brace !== 0) || input.lockTrim) {
@@ -432,7 +513,14 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
   const live = v.ships.filter(alive);
   for (const ship of live) {
     if (ship.index === v.active) {
-      if (input.fire === -1 || input.fire === 1) fire(v, ship, input.fire, input.ammo, false);
+      if (input.manualShot) {
+        // A release belongs to the ship that began aiming, even if another
+        // hull took command in the meantime. Never fall through to auto-aim.
+        if (input.manualShot.shipIndex === ship.index) {
+          const lob = manualAim(v, input.manualShot.ammo, input.manualShot);
+          if (lob.valid) fire(v, ship, lob.side, lob.ammo, false, lob);
+        }
+      } else if (input.fire === -1 || input.fire === 1) fire(v, ship, input.fire, input.ammo, false);
     } else {
       if (ship.boss && !ship.phase2 && ship.hp <= ship.maxHp * 0.5) {
         ship.phase2 = true;
@@ -475,7 +563,7 @@ export function stepVoyage(v, input = {}, dt = 1 / 60) {
   }
   const flagship = v.ships[v.active];
   if (
-    (!v.roam || input.dock) &&
+    (input.dock || (!v.roam && !(v.waitForSalvage && v.wrecks.length))) &&
     alive(flagship) &&
     distance(flagship, v.goal) <= v.goal.radius &&
     (!v.requireClear || !v.ships.some((ship) => ship.enemy && alive(ship)))

@@ -35,6 +35,7 @@ import {
   hulls,
 } from './sim/career.mjs';
 import { sailPower } from './sim/damage.mjs';
+import { nearestWreck, RECOVER_RADIUS, spoils } from './sim/wrecks.mjs';
 import { aim, hullStats } from './sim/naval.mjs';
 import { words } from './i18n.mjs';
 export function paint(ui, a, screen) {
@@ -72,6 +73,7 @@ export function paint(ui, a, screen) {
   const center = (v, x, y, width, height, size = 16, col = ivory, b = false) => T(v, x, y, width, height, size, col, 0.5, b);
   const notice = () => {
     if (a.notice) {
+      if (page === 'sea' && a.v.wrecks.length) return;
       const m = Math.min(W - 12, 420);
       const base =
         Y +
@@ -797,12 +799,12 @@ export function paint(ui, a, screen) {
       T(
         o.roam
           ? L('海获 +', 'Loot +') +
-              (o.roam.silver + 76 * o.kills + 90 * o.prizes) +
+              (o.roam.silver + spoils(o)) +
               L(' 银 · 劫掠 ', ' S · Raids ') +
               o.roam.infamy
           : msg.job && !o.raid
             ? msg.job
-            : L('击沉 ', 'Sunk ') + o.kills + L('    夺船 ', '  Captured ') + o.prizes,
+            : L('击沉 ', 'Sunk ') + o.kills + L('  打捞 ', '  Loot ') + o.salvaged + L('  夺船 ', '  Prize ') + o.prizes,
         u + 126,
         y + 152,
         len - 127,
@@ -880,12 +882,14 @@ export function paint(ui, a, screen) {
     const b = (id, t, x, y, w, h, fn, style = 0, hold = '', size = 15) =>
       K(id, wide ? t : t.replace(/ [FCERPM]$/, ''), x, y, w, h, fn, style, hold, Math.max(size, caption));
     const target = battle ? null : a.nextTarget(),
+      inReach = !battle && nearestWreck(v, RECOVER_RADIUS),
+      wreck = inReach || (!battle && (a.recovery ?? nearestWreck(v))),
       distance = (p) => Math.ceil(Math.hypot(q.x - p.x, q.z - p.z));
     const hint = wide ? X + W / 2 - 156 : left,
       hy = wide ? top : top + 80,
       hw = wide ? 312 : W - 24;
     const panel = wide ? Math.min(296, hint - left - 6) : W - 24 - cap - gap - (battle ? 0 : chart + gap);
-    const tgt = battle ? null : r ? a.heading() : a.survey && q.z > a.survey.z - 15 ? a.survey : v.goal;
+    const tgt = battle ? null : a.recovery ?? (r ? a.heading() : a.survey && q.z > a.survey.z - 15 ? a.survey : v.goal);
     const t = a.offer.talent;
     const tag = t ? (t.used ? '✓ ' : '◇ ') + w.names[t.id] + ' · ' + talentText(t.id, c.lang, t.rank).name : '';
     const k = Math.max(wide ? 58 : 48, hit),
@@ -937,7 +941,7 @@ export function paint(ui, a, screen) {
       const angle = Math.atan2(Math.sin(heading), Math.cos(heading));
       const turn = Math.round((Math.abs(angle) * 180) / Math.PI);
       const head = turn < 5 ? '↑' : angle > 0 ? L('右 ', 'R ') : L('左 ', 'L ');
-      const mark = r ? chartName(a, tgt) : tgt === v.goal ? w.ports[dest] : w.wonders[dest];
+      const mark = a.recovery ? L('战利品', 'Salvage') : r ? chartName(a, tgt) : tgt === v.goal ? w.ports[dest] : w.wonders[dest];
       T(head + turn + '°', hint + 18, hy + 6, 61, 25, 15, jade, 0, true);
       center(mark, hint + 80, hy + 5, hw - 160, 26, 18, gold, true);
       T(distance(tgt) + ' m', hint + hw - 79, hy + 6, 61, 25, 16, ivory, 1, true);
@@ -962,6 +966,8 @@ export function paint(ui, a, screen) {
               '%  ·  ' +
               L('船体 ', 'Hull ') +
               Math.ceil(target.hp)
+        : a.recovery
+          ? L('驶近至 11 米后打捞', 'Salvage inside 11 m')
         : near
           ? L('收帆至 ' + reef + ' 后勘察', 'Reef to ' + reef + ' and survey')
           : r
@@ -984,7 +990,8 @@ export function paint(ui, a, screen) {
             : tgt === v.goal
               ? L('驶入金色航标  ·  可用领航', 'Reach gold beacon · Pilot available')
               : L('靠近青色航标后收帆', 'Approach teal beacon, reduce sail');
-      center(info, hint + 22, hy + 30, hw - 44, 21, 14, near || (target && a.canBoard()) ? jade : ivory);
+      const update = v.wrecks.length && a.notice;
+      center(update || info, hint + 12, hy + 30, hw - 24, 21, 14, update || near || (target && a.canBoard()) ? jade : ivory);
     }
     if (!battle) {
       b('course', L('海图 M', 'Map M'), right - cap - gap - chart, top, chart, Math.max(45, hit), a.course, 2, '', 14);
@@ -1001,7 +1008,15 @@ export function paint(ui, a, screen) {
           L('流 ', 'Drift ') +
           arrow(Math.atan2(f.currentX, -f.currentZ) - q.yaw) +
           ' ' + Math.hypot(f.currentX, f.currentZ).toFixed(2) + ' m/s';
-      center(msg, hint + 17, hy + (wide ? 53 : 50), hw - 34, 22, 14, warn ? red : mist, warn);
+      const line = a.sight;
+      const side = line?.side < 0 ? L('左舷', 'Port') : L('右舷', 'Stbd');
+      const readout = !line ? msg
+        : !line.valid ? L('瞄向两舷射界内 · 松开取消', 'Outside gun arc · Release to cancel')
+        : !line.ready ? side + L('装填中 ', ' reload ') + line.reload.toFixed(1) + ' s'
+        : side + ' · ' + (line.inRange ? '' : L('极限 ', 'Max ')) + line.distance.toFixed(1) + ' m  /  ' +
+          line.flightTime.toFixed(2) + ' s  ·  ' + L('松开发炮', 'Release');
+      center(readout, hint + 12, hy + (wide ? 53 : 50), hw - 24, 22, 14,
+        line ? !line.valid ? red : line.ready ? gold : mist : warn ? red : mist, !!line || warn);
     }
     const ctrl = (id, name, x, y, s = 0, width = k) =>
       b(id, wide ? name : name.replace(/ [QEF]$/, ''), x, y, width, k, null, s, id, wide ? 17 : 15);
@@ -1034,10 +1049,11 @@ export function paint(ui, a, screen) {
       if (m === 2) {
         gun(-1, 'Q', rx, 'port');
         gun(1, 'E', right - rw, 'starboard');
-        b('ammo', w.ammo[a.ammoIndex] + ' R', rx, low - k - pad, rw, k, a.round, 0, '', 14);
-        b(
+        b('ammo', w.ammo[a.ammoIndex] + (a.ammo === 'grape' ? L('破帆', ' · Rig') :
+          a.ammo === 'solid' ? L('破舰', ' · Hull') : '') + ' R', rx, low - k - pad, rw, k, a.round, 0, '', 14);
+        if (target) b(
           'grapple',
-          target && !a.canBoard() && (target.sailHp < 0.65 || target.hp < target.maxHp * 0.55)
+          !a.canBoard() && (target.sailHp < 0.65 || target.hp < target.maxHp * 0.55)
             ? L('追击 F', 'Close F')
             : L('接舷 F', 'Board F'),
           right - rw,
@@ -1111,7 +1127,7 @@ export function paint(ui, a, screen) {
     }
     // Stack transient actions beside the radar, even when loot and a berth coincide.
     const actionH = Math.max(hit, 44);
-    let nextY = hy + (wide ? 109 : 123);
+    let nextY = hy + (wide ? 109 : wreck ? 96 : 123);
     const actionY = () => {
       const y = nextY;
       nextY += actionH + gap;
@@ -1119,6 +1135,21 @@ export function paint(ui, a, screen) {
     };
     const pw = wide ? hw - 32 : Math.min(222, hw - 105);
     const px = wide ? hint + 16 : right - pw;
+    if (wreck) {
+      const seconds = Math.ceil(wreck.expiresAt - v.t);
+      const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      const bearing = Math.atan2(wreck.x - q.x, q.z - wreck.z) - q.yaw;
+      const dir = ['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(4 * bearing / Math.PI) % 8 + 8) % 8];
+      const task = inReach
+        ? L('打捞 +' + wreck.silver + ' 银', 'Loot +' + wreck.silver + ' S') + (wide ? ' G' : '')
+        : (a.recovery ? L('取消驶近', 'Cancel') : L('驶向战利品', 'To loot')) + ' ' + dir + distance(wreck) + 'm';
+      b('salvage' + wreck.id, task + '  ·  ' + time, px, actionY(), pw, actionH,
+        () => a.salvagePrize(wreck), inReach ? 1 : 2);
+    }
+    if (!battle && !r && v.wrecks.length && distance(v.goal) <= v.goal.radius &&
+        (!v.requireClear || !target)) {
+      b('dock', L('放弃余箱 · 入港', 'Leave loot · Dock') + (wide ? ' H' : ''), px, actionY(), pw, actionH, a.dock);
+    }
     if (r) {
       const ax = wide ? right - rail : rx,
         ay = wide
@@ -1160,7 +1191,7 @@ export function paint(ui, a, screen) {
               ? L('打捞 · ', 'Salvage · ')
               : L('探索 · ', 'Visit · ')) +
             chartName(a, place) +
-            (wide && a.spotted < 0 ? '  G' : ''),
+            (wide && !inReach && a.spotted < 0 ? '  G' : ''),
           px,
           actionY(),
           pw,
@@ -1174,7 +1205,7 @@ export function paint(ui, a, screen) {
       const d = describeFind(a.spotted, c.lang);
       b(
         'collect',
-        (d.type === 'wreck' ? L('打捞', 'Salvage') : L('调查', 'Inspect')) + '  ·  ' + d.name + (wide ? '  G' : ''),
+        (d.type === 'wreck' ? L('打捞', 'Salvage') : L('调查', 'Inspect')) + '  ·  ' + d.name + (wide && !inReach ? '  G' : ''),
         r ? px : hint + 16,
         actionY(),
         r ? pw : hw - 32,
@@ -1189,6 +1220,10 @@ export function paint(ui, a, screen) {
       center(
         battle
           ? L('WASD 移动     Q 格挡     E 攻击     F 闪避', 'WASD move     Q guard     E attack     F evade')
+          : target && a.mouseAim
+            ? a.sight
+              ? L('1 火炮弹打船体   2 霰弹破帆   R 换弹   Esc 取消', '1 Hull   2 Sails   R Cycle   Esc Cancel')
+              : L('左键拖炮线 · 松开发炮   1 火炮弹   2 霰弹   R 换弹', 'Drag to aim · Release to fire   1 Solid   2 Grape   R Cycle')
           : r && !target
             ? L('A D 转向   W S 帆量   N 瞭望   G 互动', 'A D steer   W S sails   N lookout   G interact')
             : m === 0

@@ -1,3 +1,5 @@
+import { floating, spoils } from './sim/wrecks.mjs';
+
 // A bow-up instrument. The sailing model's -Z axis follows the passage,
 // so these marks describe turns relative to the helm, not true north.
 const brass = 0xebbe73,
@@ -113,7 +115,7 @@ function contacts(ui, v, q, mark, cx, cy, radius) {
     if (d > 160 && !selected) return;
     const scale = (radius - 14) / Math.max(160, d);
     const x = cx + scale * (c * dx + s * dz), y = cy + scale * (c * dz - s * dx);
-    const color = t === v.goal ? brass : t.enemy ? 0xff8365 : t.merchant ? light : t.taken ? 0x617c83 : jade;
+    const color = t.expiresAt ? 0xffb337 : t === v.goal ? brass : t.enemy ? 0xff8365 : t.merchant ? light : t.taken ? 0x617c83 : jade;
     if (selected) {
       B(x - 6, y - 6, 12, 12, brass, 12);
       B(x - 4.5, y - 4.5, 9, 9, shadow, 9);
@@ -125,6 +127,7 @@ function contacts(ui, v, q, mark, cx, cy, radius) {
     for (const ship of v.roam.contacts) if (!ship.taken) dot(ship);
   }
   for (const ship of v.ships) if (ship.hp > 0 && ship.enemy) dot(ship);
+  for (const wreck of v.wrecks) if (floating(v, wreck)) dot(wreck);
   dot(v.goal);
   dot(mark, true);
   const wind = v.wind - q.yaw;
@@ -182,7 +185,7 @@ export function radar(ui, a, layout) {
   if (tag) text(tag, x, top + face * 0.70, w * (roam ? 0.67 : 1), face * 0.2, wide ? 13 : 12,
     a.offer.talent.used ? jade : 0xc1d6d4, 0, true);
   if (roam) {
-    const silver = roam.silver + 76 * a.offer.kills + 90 * a.offer.prizes;
+    const silver = roam.silver + spoils(a.offer);
     text(silver + (a.c.lang === 'zh' ? ' 银' : ' S'), x + w * 0.68, top + h * 0.70, w * 0.32, h * 0.2, 14, brass, 1, true);
   }
 }

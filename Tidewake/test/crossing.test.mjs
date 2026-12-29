@@ -248,13 +248,14 @@ test('voyage silver, combat prizes and infamy follow the final port and cannot b
   assert.equal(trimPilot(v, pirate, {}, 1 / 60, false), 'intercept');
   pirate.hp = 0;
   o.kills = 1;
+  o.salvaged = 1;
   o.prizes = 1;
   assert.ok(reroute(c, v, o, 2));
   assert.deepEqual([o.kills, o.prizes, r.silver, r.infamy], [1, 1, 57, 1]);
   assert.deepEqual(c, original);
   dock(v);
   const comparison = structuredClone(o);
-  comparison.kills = comparison.prizes = comparison.roam.infamy = comparison.roam.silver = 0;
+  comparison.salvaged = comparison.kills = comparison.prizes = comparison.roam.infamy = comparison.roam.silver = 0;
   const safe = structuredClone(c);
   const base = settle(safe, comparison, 1);
   const gold = c.gold;

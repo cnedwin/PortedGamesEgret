@@ -131,6 +131,7 @@ export function changePort(v, plan, dest) {
         Math.abs((s.taken ? s.x : (s.patrol?.x ?? s.x)) - x) < 90 + (s.patrol?.radius ?? 0) &&
         Math.abs((s.taken ? s.z : (s.patrol?.z ?? s.z)) - z + 57) < 75 + (s.patrol?.radius ?? 0),
     ) ||
+    v.wrecks.some((w) => Math.abs(w.x - x) < 84 && Math.abs(w.z - z + 57) < 56) ||
     r.blocks.some((b) => b.radius && Math.abs(b.x - x) < 84 && Math.abs(b.z - z + 57) < 56)
   )
     z -= 150;

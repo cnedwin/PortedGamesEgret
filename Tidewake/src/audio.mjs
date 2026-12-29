@@ -41,8 +41,12 @@ export function createSound(scope) {
     clang(parry) {
       if (enabled && steel) mixer.play(steel, { volume: parry ? 0.55 : 0.29, rate: parry ? 1.12 : 0.79 });
     },
-    volley(enemy) {
-      if (enabled && gun) mixer.play(gun, { volume: enemy ? 0.34 : 0.86, rate: enemy ? 0.94 : 1 });
+    salvage() {
+      if (enabled && steel) mixer.play(steel, { volume: 0.28, rate: 1.58 });
+    },
+    volley(enemy, ammo) {
+      const rate = ammo === 'grape' ? 1.24 : ammo === 'heavy' ? 0.78 : 1;
+      if (enabled && gun) mixer.play(gun, { volume: enemy ? 0.34 : 0.86, rate: enemy ? 0.94 : rate });
     },
   };
 }

@@ -1,4 +1,5 @@
 import { freshTimes, validTimes, awardTime } from './regatta.mjs';
+import { spoils } from './wrecks.mjs';
 import { freshDiscoveries, validDiscoveries, settleFinds } from './discoveries.mjs';
 import { freshWorld, validWorld } from './world.mjs';
 import { freshRig, validRig } from './sailing.mjs';
@@ -290,11 +291,15 @@ export function offer(c, dest, route) {
   key = (key ^ (key >>> 16)) >>> 0;
   let event = key % 8;
   if (event === c.last) event = (event + 3) % 8;
-  return { dest, route, event, seed: (key % 997) + 7, discovery: false, prizes: 0, kills: 0 };
+  return { dest, route, event, seed: (key % 997) + 7, discovery: false, prizes: 0, kills: 0, salvaged: 0 };
 }
 export function settle(c, o, choice) {
   if (!o || !canSettleFinal(c, o) || o.dest === c.port || o.paid || (choice !== 0 && choice !== 1)) return false;
   const { route, dest: p, event } = o;
+  const salvaged = o.salvaged ?? 0;
+  if (!Number.isSafeInteger(salvaged) || salvaged < 0 ||
+      (salvaged && (!Number.isSafeInteger(o.kills) || salvaged > o.kills || (!o.roam && (route !== 2 || salvaged > 2)))))
+    return false;
   if (
     !Number.isInteger(p) ||
     p < 0 ||
@@ -348,8 +353,7 @@ export function settle(c, o, choice) {
   // A verdict at this port affects only the next voyage.
   const passage =
     [48, 55, 55][route] +
-    (route === 2 || o.roam ? o.kills * 76 : 0) +
-    o.prizes * 90 +
+    spoils(o) +
     (o.discovery ? 50 : 0) +
     (first ? 48 : 0) +
     (choice || (o.finale && !c.legacy.ending) ? 0 : 32) +

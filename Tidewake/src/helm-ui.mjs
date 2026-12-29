@@ -10,6 +10,7 @@ export function chartName(a, t) {
   const lang = a.c.lang,
     w = words(lang);
   if (t === a.v.goal) return w.ports[a.dest];
+  if (t.expiresAt) return lang === 'zh' ? '战利品' : 'Salvage';
   if (t === a.survey) return w.wonders[a.dest];
   if (t.patrol)
     return lang === 'zh' ? (t.merchant ? '商船 · ' : '海盗 · ') + t.zh : (t.merchant ? 'Trader · ' : 'Pirate · ') + t.name;
