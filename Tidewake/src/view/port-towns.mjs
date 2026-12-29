@@ -421,12 +421,60 @@ export function buildPortTown(b, id, { roof, floor, tree, crag, tern, palette })
   if (id === 0) {
     // Quanzhou. Twin octagonal stone towers over a vermilion customs hall.
     // Split granite embankment, recessed ceremonial steps and a tide jetty.
-    for (let i = -3; i <= 3; i++) hill(i * 13, -45, 10 + 4 * sin(i * 2.1), 16, 13);
+    for (let i = -3; i <= 3; i++) hill(i * 13, -53, 6 + 2 * sin(i * 2.1), 16, 13);
     shore(-10, -17, 34);
     shore(10, -21, 6);
     shore(22, -16, 18);
+    // Coursed paving follows the two quays and stops at the recessed stair.
+    for (const [left, right, lip] of [[-25, 7, -17], [13, 31, -16]]) {
+      for (let row = 0; row < 6; row++) {
+        const z = lip - 0.31 - row * 0.72;
+        for (let x = left - (row % 2) * 0.86; x < right; x += 1.72) {
+          const l = Math.max(left, x) + 0.008, r = Math.min(right, x + 1.72) - 0.008;
+          if (r <= l) continue;
+          b.face(
+            [[l, 1.49, z], [l, 1.49, z - 0.7], [r, 1.49, z - 0.7], [r, 1.49, z]],
+            sand, 0.89 + 0.054 * cos(x * 11 + row), 1, 4,
+          );
+        }
+      }
+    }
+    // Stacked export chests and glazed jars beside the market stalls.
+    for (const [x, z] of [[-6, -17.99], [22.2, -17.13], [25.4, -17.72]]) {
+      for (let i = 0; i < 3; i++) {
+        const u = x + (i === 2 ? 0.39 : 0.82 * i);
+        const y = i === 2 ? 2.06 : 1.5;
+        b.block(u, y, z, 0.78, 0.55, 0.66, timber);
+        for (const s of both) b.block(u + s * 0.24, y, z, 0.059, 0.56, 0.68, brass, 0.79);
+      }
+      for (const s of both) {
+        const u = x + 1.66, v = z + s * 0.32;
+        b.column(u, 1.49, v, 0.19, 0.48, 0x386569, 0.3, 8);
+        b.column(u, 1.97, v, 0.3, 0.17, 0x386569, 0.16, 8);
+        b.column(u, 2.14, v, 0.19, 0.06, timber, 0.19, 8);
+      }
+    }
     steps(b, 10, -18.31, 5.85, 8, sand);
     shore(10, -27, 30, 3.5);
+    // The temple road climbs from the customs arch to the upper galleries.
+    for (let j = 0; j < 8; j++)
+      b.block(10, 1.47, -24.23 - j * 0.38, 5.07, (j + 1) * 0.255, 0.42, sand, 0.87 + j * 0.022);
+    for (const x of [-8, -2.5, 9.6, 20.7, 26.1]) {
+      const base = x === -8 || x === 26.1 ? 1.39 : 3.43;
+      b.face(
+        [
+          [x - 2.5, base, -30.96],
+          [x - 2.5, 4.58, -30.96],
+          [x + 2.5, 4.58, -30.96],
+          [x + 2.5, base, -30.96],
+        ],
+        0xffe4c2,
+        1,
+        0.65,
+        9,
+      );
+      b.block(x, 4.48, -30.81, 5.29, 0.14, 0.61, frame);
+    }
     for (const x of [-8, -2.5, 9.6, 20.7, 26.1]) {
       b.block(x, 0, -34, 5.1, 4.59, 6, rock);
       house(x, 4.59, -34, 4.5, 2.94);
@@ -450,6 +498,31 @@ export function buildPortTown(b, id, { roof, floor, tree, crag, tern, palette })
     ]) {
       house(x, 1.48, z, 4.8, 3.13, true);
       if (x === -12 || x === 24) house(x, 5.81, z - 0.3, 3.46, 2.67);
+    }
+    // Festival garlands hang between the trading houses. The ropes sag
+    // and each tassel remains attached even in the view from above.
+    for (const [x, z, span] of [
+      [-15.5, -18.35, 9.4],
+      [16, -17.78, 10.7],
+    ]) {
+      for (const end of [x, x + span]) b.column(end, 1.48, z, 0.063, 3.96, timber, 0.053, 5);
+      const sag = (t) => 5.35 - 0.89 * sin(t * PI);
+      for (let k = 0; k < 7; k++) {
+        const u = x + (span * k) / 7,
+          v = x + (span * (k + 1)) / 7;
+        const a = sag(k / 7),
+          c = sag((k + 1) / 7);
+        b.face(
+          [
+            [u, a - 0.054, z],
+            [u, a, z],
+            [v, c, z],
+            [v, c - 0.054, z],
+          ],
+          timber,
+        );
+        lantern(b, (u + v) * 0.5, (a + c) * 0.5 - 0.23, z, 0.25, k % 3 ? 0xe53118 : 0xffaf30);
+      }
     }
     const red = 0xac2e17;
     for (const x of [6.8, 8.53, 11.47, 13.2]) {
@@ -486,7 +559,7 @@ export function buildPortTown(b, id, { roof, floor, tree, crag, tern, palette })
   } else if (id === 1) {
     // Melaka. A laterite bastion faces the strait across a tidal inlet
     // from the piled river market. The ridge climbs behind the arch.
-    for (let i = -2; i <= 2; i++) hill(15 + i * 9, -36, 14 + 6 * cos(i), 16, 12);
+    for (let i = -2; i <= 2; i++) hill(15 + i * 9, -37, 9.6 + 3 * cos(i), 16, 12);
     shore(14, -17.46, 18);
     fort(b, 10.5, -20.43);
     steps(b, 10.5, -14.81, 3.7, 8, sand);
@@ -542,7 +615,7 @@ export function buildPortTown(b, id, { roof, floor, tree, crag, tern, palette })
     for (let i = -3; i <= 3; i++) {
       const x = i * 10,
         h = 8 + 6 * (1 + sin(i * 2.6));
-      hill(x, -53, h * 1.13, 14, 12);
+      hill(x, -55, h * 0.73, 14, 12);
       shore(x, -33, 10, h * 0.5);
       for (const s of both) house(x + 2.5 * s, h * 0.5, -36, 4.2, 2.66);
       grove(x, h * 0.5, -34, h * 0.42);
@@ -593,7 +666,7 @@ export function buildPortTown(b, id, { roof, floor, tree, crag, tern, palette })
   } else {
     // Hội An. A narrow channel keeps water visible under the covered
     // bridge. Staggered lantern shops continue around the bend of the river.
-    for (let i = -2; i <= 2; i++) hill(i * 14, -47, 10 + 3 * cos(i), 17, 13);
+    for (let i = -2; i <= 2; i++) hill(i * 14, -51, 6 + 2 * cos(i), 17, 13);
     arcade(b, 8.6, -14.77, roof);
     for (const [x, z] of [
       [-14, -13],

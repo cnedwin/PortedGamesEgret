@@ -43,7 +43,7 @@ export function seaSky(size = 416) {
         const y = k * (face === 2 ? 1 : face === 3 ? -1 : -v);
         const z = k * (face === 4 ? 1 : face === 5 ? -1 : face === 0 ? -u : face === 1 ? u : face === 2 ? v : -v);
         const high = clamp(y * 2.52),
-          deep = clamp(-y * 11);
+          deep = clamp((-y - 0.105) * 6);
         const dx = x + 0.064,
           dy = y - 0.117,
           dz = z + 0.991;

@@ -3,6 +3,8 @@
 import { createGeometry3D, linearColor3D, Mesh3D } from '@egret/engine/world3d';
 
 import { islets } from './islets.mjs';
+import { quayRows } from './sea-pigments.mjs';
+import { buildInland } from './city-depth.mjs';
 import { buildPortTown } from './port-towns.mjs';
 import { addLandmark, buildForeignTown, foreignHeadland, foreignRegions, harbours } from './world-harbours.mjs';
 import { noiseField } from './sea-sky.mjs';
@@ -29,7 +31,7 @@ const unitBox = [
   [-1, 1],
 ];
 
-function builder(seed, material, port, quay, leafMaterial) {
+function builder(seed, material, port, quay, leafMaterial, rows = quayRows) {
   const [rock, sand, , leaf, tip, tile, frame, plaster] = regions[port];
   const cells = new Map([
     [rock, 4],
@@ -85,21 +87,21 @@ function builder(seed, material, port, quay, leafMaterial) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  function face(points, shade, light = 1, bottom = 1) {
+  function face(points, shade, light = 1, bottom = 1, cell = cells.get(shade) ?? 0) {
     if (!pigments.has(shade)) pigments.set(shade, linearColor3D(shade));
     const c = pigments.get(shade),
       start = positions.length / 3;
-    const cell = cells.get(shade) ?? 0;
     const across =
       cell === 2 &&
-      Math.abs(points[0][1] - points[1][1]) < Math.abs(points[2][0] - points[1][0]) + Math.abs(points[2][2] - points[1][2]);
+      Math.abs(points[0][1] - points[1][1]) <
+        Math.abs(points[2][0] - points[1][0]) + Math.abs(points[2][2] - points[1][2]);
     for (let i = 0; i < points.length; i++) {
       const p = points[i];
       positions.push(p[0], p[1], p[2]);
       if (quay) {
         const u = i >= 2 ? 0.954 : 0.046,
           v = i === 0 || i === 3 ? 0.954 : 0.046;
-        uvs.push(((cell % 4) + (across ? v : u)) * 0.25, ((cell >> 2) + (across ? u : v)) * 0.5);
+        uvs.push(((cell % 4) + (across ? v : u)) * 0.25, ((cell >> 2) + (across ? u : v)) / rows);
       } else uvs.push((p[0] - 0.56 * p[2]) * 0.111, (p[1] + 0.27 * p[2]) * 0.146);
       const k = light * (i === 0 || i === 3 ? bottom : 1);
       colors.push(k * c[0], k * c[1], k * c[2]);
@@ -200,6 +202,20 @@ function builder(seed, material, port, quay, leafMaterial) {
       }
     }
   }
+  // Rotate a whole house, including its gallery and trim, as one lot.
+  // Do this once while building the batch, without extra scene nodes.
+  function lot(x, z, angle, build) {
+    const start = positions.length;
+    build();
+    const u = cos(angle),
+      v = sin(angle);
+    for (let i = start; i < positions.length; i += 3) {
+      const dx = positions[i] - x,
+        dz = positions[i + 2] - z;
+      positions[i] = x + dx * u - dz * v;
+      positions[i + 2] = z + dx * v + dz * u;
+    }
+  }
   function mesh(name) {
     const m = new Mesh3D(createGeometry3D({ positions, colors, indices, uvs }), material);
     m.name = name;
@@ -214,7 +230,7 @@ function builder(seed, material, port, quay, leafMaterial) {
     }
     return m;
   }
-  return { rand, face, band, poly, column, block, mesh, spray, grass, seabed };
+  return { rand, lot, face, band, poly, column, block, mesh, spray, grass, seabed };
 }
 
 // A broken waterline, a dark damp band and lichen on the shoulders of a crag.
@@ -538,7 +554,7 @@ function floor(b, x, y, z, w, d, h, p, street = false) {
 }
 
 export function buildHarbourIcon(port, material) {
-  const b = builder(73 + port, material, port, true);
+  const b = builder(73 + port, material, port, true, null, 2);
   addLandmark(b, port, crag);
   return b.mesh(harbours[port - 4][0]);
 }
@@ -553,9 +569,11 @@ export function buildQuay(port, material, leafMaterial) {
   const b = builder(73 + port, material, port, true, leafMaterial);
   if (port >= 4) {
     buildForeignTown(b, port, tree, crag);
-    return b.mesh(harbours[port - 4][0]);
+  } else {
+    buildPortTown(b, port, { roof, floor, tree, crag, tern, palette: regions[port] });
   }
-  buildPortTown(b, port, { roof, floor, tree, crag, tern, palette: regions[port] });
+  buildInland(b, port, regions[port]);
+  if (port >= 4) return b.mesh(harbours[port - 4][0]);
   return b.mesh(
     ['Quanzhou • twin towers', 'Melaka • harbour gate', 'Nagasaki • copper quay', 'Hội An • covered bridge'][port],
   );

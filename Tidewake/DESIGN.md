@@ -129,6 +129,7 @@ Dispatching a free sailor builds experience. Practice requires using the talent.
 
 - [白鹭引擎 · Egret 7.6.0](https://github.com/cnedwin/Egret_rebuild) 使用仓库共享副本，版本见 [inventory](engine-files.json)。引擎许可与第三方声明见 [LICENSE](vendor/LICENSE) 和 [NOTICE](vendor/NOTICE)。The gallery shares the engine snapshot listed in the inventory. Retain its licence and notices.
 - [航海研究](RESEARCH.md)记录《大航海时代》系列、ATLAS、帆航与海事博物馆资料的出处和研究范围。本作的案件、船员、委托、商团及规则由本项目创作。The research notes distinguish reference material from original writing, characters, rules and world design.
+- [港城立面](assets/harbour-walls.webp)为本作制作。16 格门窗、木构和灰泥墙面共用一张图，装入码头材质的下四行。图像尚未到达时绘制简化窗格。The 16 original facade tiles occupy four rows of the quay atlas. Recessed panes remain visible while the artwork loads.
 - 海图底图 `assets/straits.jpg` 与 `assets/earth.jpg` 使用 [Natural Earth 公有领域数据](https://www.naturalearthdata.com/about/terms-of-use/)离线绘制。坐标与港史来源见[航道](ROUTES.md)及[四港档案](STORY.md)。The chart uses public-domain Natural Earth geography. The route and story notes document port coordinates and historical sources.
 - 船只、港镇、海面、岛屿和人物网格由[场景代码](src/view/)生成。角色绘像 `crew.jpg`、`harbour-folk.jpg` 与面部材质图集 `complexion.jpg`、`companions.jpg` 为本作生成。Ships, towns, sea, islands and character meshes are procedural. The portrait and face texture atlases were created for this project.
 - [音乐与音效](src/audio.mjs)为本作使用 Sound 生成的航行主题 `sail.m4a`、炮响 `fire.m4a` 和兵刃声 `steel.m4a`。Sound generated the sailing theme, cannon fire and blade effects for this game.

@@ -932,8 +932,8 @@ function havana(b, k) {
   // Across the gap between the two walls is a painted pier and shipwrights'
   // quarter. Leave blue water in the gap even with the smallest starter ship.
   crags(b, k, [
-    [-17, -52, 32, 9, 11],
-    [28, -53, 32, 13, 14],
+    [-17, -52, 32, 5, 11],
+    [28, -53, 32, 5, 14],
     [8, -50, 17, 6, 8],
   ]);
   embankment(b, -57, 56, -32, 1.08, rock, sand);

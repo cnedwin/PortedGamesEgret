@@ -125,18 +125,25 @@ export function paint(ui, a, screen) {
     }
     if (page === 'lookout') {
       const x = X + W / 2,
-        y = Y + H - 62;
+        target = Math.max(48, Math.ceil(44 / (screen.scale || 1))),
+        side = Math.max(54, target),
+        y = Y + H - target - 14;
       const labelX = W >= 780 ? X + 14 : x - 115,
-        labelY = W >= 780 ? y + 5 : y - 48;
+        labelY = W >= 780 ? y + (target - 38) / 2 : y - 48;
       B(labelX, labelY, 230, 38);
       center(w.ports[port], labelX + 4, labelY, 222, 38, 19, gold, true);
       const pan = (step) => () => {
         a.look += step;
         a.dirty = true;
       };
-      if (a.look > -1) K('panLeft', '‹', x - 121, y, 54, 48, pan(-1), 0, '', 28);
-      if (a.look < 1) K('panRight', '›', x + 67, y, 54, 48, pan(1), 0, '', 28);
-      K('close', L('返回船上', 'Back aboard'), x - 59, y, 118, 48, go, 1, '', 15);
+      if (a.look > -1) K('panLeft', '‹', x - 67 - side, y, side, target, pan(-1), 0, '', 28);
+      if (a.look < 1) K('panRight', '›', x + 67, y, side, target, pan(1), 0, '', 28);
+      const heightLabel = a.panorama ? L('↓ 码头近景', '↓ Quayside') : L('↑ 港城全景', '↑ City view');
+      K('changeHeight', heightLabel, X + 14, Y + 14, 134, target, () => {
+        a.panorama = !a.panorama;
+        a.dirty = true;
+      });
+      K('close', L('返回船上', 'Back aboard'), x - 59, y, 118, target, go, 1, '', 15);
       return;
     }
     if (initial) {
@@ -231,13 +238,14 @@ export function paint(ui, a, screen) {
         '',
         14,
       );
+      const viewHeight = Math.max(38, Math.ceil(44 / (screen.scale || 1)));
       K(
         'lookout',
         L('观港', 'Harbour'),
         wide ? X + W - 95 : u + len - 85,
-        wide ? foot : y - 46,
+        (wide ? foot + 38 : y - 8) - viewHeight,
         85,
-        38,
+        viewHeight,
         to('lookout'),
         0,
         '',

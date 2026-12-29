@@ -109,7 +109,7 @@ export function createSea(scene) {
     clouds = stormSky(scene);
   const fogColors = waters.map((r) => linearColor3D(r[3]));
   const stormColor = linearColor3D(0x657882);
-  const materials = coastMaterials();
+  const materials = coastMaterials(true);
   let quay, coasts, roaming;
   let lastPort = -1,
     atRest = true;
