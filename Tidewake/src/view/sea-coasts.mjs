@@ -922,7 +922,20 @@ function mountains(b, p, side) {
   }
 }
 
+// A briefing may stop between outcrops. Both paths consume the same
+// seeded stream in the same order, including an immediate departure.
+export function finishCoasts(parts) {
+  for (;;) {
+    const part = parts.next();
+    if (part.done) return part.value;
+  }
+}
+
 export function buildCoasts(port, material, leafMaterial) {
+  return finishCoasts(coastSections(port, material, leafMaterial));
+}
+
+export function* coastSections(port, material, leafMaterial) {
   const b = builder(771 + port, material, port, false, leafMaterial);
   const [rock, sand, , leaf, tip] = regions[port];
   // Sample spread, scour and slope at the original 25 stations per coast,
@@ -932,10 +945,12 @@ export function buildCoasts(port, material, leafMaterial) {
   for (const s of [-1, 1]) {
     profiles.push(Array.from({ length: 25 }, () => [b.rand(), b.rand(), b.rand()]));
     mountains(b, port, s);
+    yield;
     for (let i = 0; i < 13; ++i) {
       const z = 40 - i * 21;
       if (s === -1 && Math.abs(z + 75) < 21) continue;
       if (i % 4 === 2) continue;
+      yield;
       const h = (4 + b.rand() * 11) * (harbours[port - 4]?.[1] ?? 1);
       const base = 41 + b.rand() * 9;
       crag(b, s * (base + 18), -2, z, 18, h, 24, rock, leaf, 17);
@@ -981,9 +996,12 @@ export function buildCoasts(port, material, leafMaterial) {
       }
     }
   }
+  yield;
   if (port < 4) landmark(b, port, -47, -76);
   else foreignHeadland(b, port, tree, crag);
   mountains(b, port, 0);
+  yield;
   b.seabed(profiles);
+  yield;
   return b.mesh('Sailing lane • shore, reefs and arch');
 }

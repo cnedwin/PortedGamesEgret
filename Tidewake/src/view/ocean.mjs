@@ -308,7 +308,7 @@ function flotilla(root, water) {
         pool.get(key).push(boat);
         pending = null;
       }
-    } while (performance.now() - start < 1.4);
+    } while (performance.now() - start < 2.5);
     return false;
   }
   function update(t, dt, v, harbor, reduced, surveyHull) {
@@ -843,5 +843,9 @@ export function createOcean(scene, game, sky) {
       if (e.shipIndex === v.active) break;
     }
   }
-  return { update, onEvents, prepareStraitFleet: boats.prepareStraitFleet, prepareDusk: sea.prepareDusk };
+  function preparePassage(port, chart) {
+    return sea.preparePassage(port) && reefs.prepare(chart);
+  }
+  return { update, onEvents, prepareStraitFleet: boats.prepareStraitFleet, prepareDusk: sea.prepareDusk,
+    preparePassage, discardPassage: sea.discardPassage };
 }

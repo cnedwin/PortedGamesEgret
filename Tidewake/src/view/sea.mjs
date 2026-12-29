@@ -13,7 +13,7 @@ import {
   setColor3D,
   disposeSubtree3D,
 } from '@egret/engine/world3d';
-import { buildQuay, buildCoasts } from './sea-coasts.mjs';
+import { buildQuay, buildCoasts, coastSections, finishCoasts } from './sea-coasts.mjs';
 import { buildContact } from './islets.mjs';
 import { foreignWaters } from './world-harbours.mjs';
 import { coastMaterials } from './sea-pigments.mjs';
@@ -177,6 +177,39 @@ export function createSea(scene, sky = seaSky()) {
   const stormColor = linearColor3D(0x657882);
   const materials = coastMaterials(true);
   let quay, coasts, roaming;
+  // Only one destination can be pending. Keep geometry detached until
+  // departure so cancelling a chart cannot change the visible port.
+  let staged;
+  function discardPassage() {
+    if (!staged) return;
+    for (const node of [staged.coast, staged.quay]) {
+      if (node) disposeSubtree3D(node, { keep: [materials.shore, materials.quay, materials.leaf] });
+    }
+    staged = null;
+  }
+  function preparePassage(port) {
+    if (staged?.port !== port) {
+      discardPassage();
+      staged = { port, parts: coastSections(port, materials.shore, materials.leaf) };
+    }
+    if (!staged.coast) {
+      const start = performance.now();
+      do {
+        const part = staged.parts.next();
+        if (part.done) {
+          staged.coast = part.value;
+          staged.parts = null;
+          break;
+        }
+      } while (performance.now() - start < 2);
+      return false;
+    }
+    if (!staged.quay) {
+      staged.quay = buildQuay(port, materials.quay, materials.leaf);
+      return false;
+    }
+    return true;
+  }
   let sunset, rows, atDusk = false;
   // The chart builds only the pixels. Switching the environment here would
   // change the harbour's light before the captain commits to sailing.
@@ -200,6 +233,7 @@ export function createSea(scene, sky = seaSky()) {
     atRest = true;
   function update(t, v, harbor, port = 0, aspect = 1, panorama = false) {
     const roam = !harbor && !!v?.roam;
+    const prepared = !harbor && staged?.port === port && !roam ? staged : null;
     const actor = v?.ships?.[v.active];
     if (roam !== roaming) {
       shapeWater(roam);
@@ -223,7 +257,8 @@ export function createSea(scene, sky = seaSky()) {
       }
       lastPort = port;
       if (quay) disposeSubtree3D(quay, { keep: [materials.quay, materials.leaf] });
-      quay = buildQuay(port, materials.quay, materials.leaf);
+      quay = prepared?.quay ?? buildQuay(port, materials.quay, materials.leaf);
+      if (prepared) prepared.quay = null;
       scene.addChild(quay);
       const [shallow, deep, fade, mist, light, exposure] = palette;
       scene.fog = { kind: 'linear', color: linearColor3D(mist), near: 31, far: port === 2 ? 191 : 236 };
@@ -239,9 +274,12 @@ export function createSea(scene, sky = seaSky()) {
       sea.reflection.invalidate();
     }
     if (!roam && !coasts) {
-      coasts = buildCoasts(port, materials.shore, materials.leaf);
+      coasts = prepared ? prepared.coast ?? finishCoasts(prepared.parts)
+        : buildCoasts(port, materials.shore, materials.leaf);
+      if (prepared) prepared.coast = null;
       scene.addChild(coasts);
     }
+    if (!harbor) discardPassage();
     atRest = !!harbor;
     const weather = atRest ? null : v.weather;
     const amount = weather?.cloud ?? 0,
@@ -305,5 +343,5 @@ export function createSea(scene, sky = seaSky()) {
   function reflect(renderer, camera) {
     sea.renderReflection(renderer, scene, camera);
   }
-  return { update, prepareDusk, reflect, materials, heightAt: (x, z) => sea.heightAt(x, z) };
+  return { update, prepareDusk, preparePassage, discardPassage, reflect, materials, heightAt: (x, z) => sea.heightAt(x, z) };
 }

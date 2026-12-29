@@ -304,12 +304,7 @@ function matches(rocks, reefs) {
 export function createStraitReefs(root, sea) {
   let group, stone, spray, draw, lastTime, lastShip, lastX, lastZ, lastHp;
   let rocks = [];
-  return (v, t) => {
-    const reefs = v?.reefs;
-    if (!reefs?.length) {
-      if (group) group.visible = false;
-      return;
-    }
+  function prepare(reefs) {
     if (!matches(rocks, reefs)) {
       // Retain only the current layout. A new voyage with identical chart
       // data shares both geometries, including after a return to harbour.
@@ -337,7 +332,17 @@ export function createStraitReefs(root, sea) {
         spray.geometry = foam.geo;
       }
       lastTime = null;
+      group.visible = false;
+      return false;
     }
+    return true;
+  }
+  function update(v, t) {
+    if (!v?.reefs?.length) {
+      if (group) group.visible = false;
+      return;
+    }
+    prepare(v.reefs);
     const ship = v.ships?.[v.active];
     group.visible = true;
     if (lastTime === t && lastShip === ship && lastX === ship?.x && lastZ === ship?.z && lastHp === ship?.hp) return;
@@ -347,5 +352,6 @@ export function createStraitReefs(root, sea) {
     lastZ = ship?.z;
     lastHp = ship?.hp;
     draw(v, t);
-  };
+  }
+  return Object.assign(update, { prepare });
 }
