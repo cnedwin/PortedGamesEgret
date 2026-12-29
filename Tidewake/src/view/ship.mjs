@@ -11,6 +11,7 @@ import {
   linearColor3D,
 } from '@egret/engine/world3d';
 import { clothDamage } from './cloth-damage.mjs';
+import { createRigStress, leanRig } from './rig-stress.mjs';
 
 const plans = {
   sloop: [7.6, 2.35, 0.86, 7.2, 0.33, 3, [0, 0.39, 0.74, 0.91, 0.98, 1, 0.98, 0.94, 0.84, 0.72, 0.54]],
@@ -418,6 +419,7 @@ function hull(b, p) {
 // A port is recessed into the local hull tangent. Its tilted shutter
 // casts a short shadow over an iron barrel with a hollow flared muzzle.
 function gunport(b, p, u, h, s, k) {
+  const start = b.positions.length;
   const [x, y, z] = p.skin(u, h, s, 0.017);
   const slope = (p.skin(u + 0.01, h, s)[0] - p.skin(u - 0.01, h, s)[0]) / (p.L * 0.02);
   const q = (d, v = 0, w = 0) => [x + (s * d + slope * w) * k, y + v * k, z + (w - s * slope * d) * k];
@@ -428,6 +430,7 @@ function gunport(b, p, u, h, s, k) {
   b.panel(q(0.013, 0.15, -0.168), q(0.013, 0.15, 0.168), q(0.16, rise, 0.165), q(0.16, rise, -0.165), p.stripe);
   b.line(q(0.161, rise, -0.168), q(0.161, rise, 0.168), 0.014, timber);
   for (const j of sides) b.line(q(0.02, -0.15, 0.156 * j), q(0.02, 0.16, 0.156 * j), 0.015, 0x917353);
+  const barrel = b.positions.length;
   b.beam(q(0.008), q(0.243, 0.012), 0.101 * k, steel, 0.069 * k, 9);
   b.beam(q(0.19, 0.009), q(0.252, 0.012), 0.076 * k, 0x787061, 0.086 * k, 9);
   b.sheet(
@@ -440,6 +443,7 @@ function gunport(b, p, u, h, s, k) {
     steel,
   );
   b.beam(q(0.247, 0.012), q(0.257, 0.012), 0.055 * k, black, 0.055 * k, 8, true);
+  p.ports.push({ start, barrel, end: b.positions.length, x, y, side: s });
 }
 
 function gallery(b, p) {
@@ -971,7 +975,7 @@ function swing(out, src, start, end, c, s, pivot = 0, target = pivot) {
 
 // All yards, braces and the rudder share one small dynamic mesh. Neither
 // steering nor trimming touches the much larger hull and standing rigging.
-function runningGear(node, p, spars, masts, canvas) {
+function runningGear(node, p, spars, masts, canvas, clothRest) {
   const helm = spars.positions.length,
     stern = p.L * (p.eastern ? 0.501 : 0.479);
   rudder(spars, p);
@@ -988,11 +992,21 @@ function runningGear(node, p, spars, masts, canvas) {
     masts[i].end = next?.start ?? helm;
     masts[i].to = next?.from ?? cloth.length;
   }
-  let lastTrim, lastRudder;
-  return (angle, rudderAngle) => {
-    if (angle === lastTrim && rudderAngle === lastRudder) return;
-    if (angle !== lastTrim) {
+  let lastTrim, lastRudder, lastLean = 0;
+  return (angle, rudderAngle, lean) => {
+    if (angle === lastTrim && rudderAngle === lastRudder && lean === lastLean) return;
+    if (angle !== lastTrim || lean !== lastLean) {
+      // Swing only writes X and Z. Undo the previous list before a new
+      // brace, including under sail when the ship pool changes hands.
+      if (lastLean) {
+        for (let i = 1; i < helm; i += 3) {
+          pos.data[i] = rest[i];
+          normal.data[i] = directions[i];
+        }
+        canvas.data.set(cloth);
+      }
       lastTrim = angle;
+      lastLean = lean;
       for (const mast of masts) {
         const delta = angle === undefined ? 0 : angle - mast.rest;
         const c = cos(delta),
@@ -1002,14 +1016,18 @@ function runningGear(node, p, spars, masts, canvas) {
         swing(pos.data, rest, mast.start, mast.end, c, s, mast.z);
         swing(normal.data, directions, mast.start, mast.end, c, s);
         swing(canvas.data, cloth, mast.from, mast.to, c, s);
+        leanRig(pos.data, normal.data, mast.start, mast.end, p.H, lean);
         // A brace pays out from the turning yard to a fixed deck fitting.
         for (const i of mast.anchors) {
           pos.data[i] = rest[i];
+          pos.data[i + 1] = rest[i + 1];
           pos.data[i + 2] = rest[i + 2];
           normal.data[i] = directions[i];
+          normal.data[i + 1] = directions[i + 1];
           normal.data[i + 2] = directions[i + 2];
         }
       }
+      leanRig(null, canvas.data, 0, cloth.length, p.H, lean, clothRest);
       canvas.touch();
     }
     if (rudderAngle !== lastRudder) {
@@ -1036,7 +1054,7 @@ function sailmaker(p) {
   const panel = p.livery >= 0 ? (nx, ny, fn) => dyedSheet(b, p, nx, ny, fn) : b.sheet;
   const spars = loft(true),
     masts = [];
-  let canvasNormals;
+  let canvasNormals, clothRest;
   function mast(z) {
     const joint = { z, start: spars.positions.length, from: b.positions.length, anchors: [], c: 1, s: 0 };
     masts.push(joint);
@@ -1117,10 +1135,11 @@ function sailmaker(p) {
       rest = pos.slice();
     attr.dynamic = true;
     canvasNormals = geo.getAttribute('normal');
+    clothRest = rest;
     const mesh = addMesh(node, geo, fabric(p.enemy), 'Running canvas');
     const tear = clothDamage(geo, panels);
     let previous = 0;
-    return (t, opening, hp, force, wind, mods, sailId, angle) => {
+    return (t, opening, hp, force, wind, mods, sailId, angle, lean) => {
       tear(hp);
       const cloth = mods.includes('canvas');
       const id = !p.enemy && Number.isInteger(sailId) && clothDyes[sailId] ? sailId : 0;
@@ -1140,11 +1159,12 @@ function sailmaker(p) {
         pos[k + 2] = rest[k + 2] + reef[k + 2] * furl + bend[2 * i + 1] * blow;
       }
       for (const m of masts) swing(pos, pos, m.from, m.to, m.c, m.s, m.z);
+      leanRig(pos, null, 0, pos.length, p.H, lean);
       attr.touch();
       mesh.geometry.invalidateBounds();
     };
   }
-  return { cut, mast, finish, gear: (node) => runningGear(node, p, spars, masts, canvasNormals) };
+  return { cut, mast, finish, gear: (node) => runningGear(node, p, spars, masts, canvasNormals, clothRest) };
 }
 
 function rig(b, p, cloth) {
@@ -1375,7 +1395,14 @@ function pennant(node, head, p) {
   attr.dynamic = true;
   const m = addMesh(node, geo, bunting(p), 'Ensign');
   m.setPosition(...head);
-  return (t, wind, force) => {
+  let lastLean = 0;
+  return (t, wind, force, lean) => {
+    if (lean !== lastLean) {
+      const height = head[1] - p.H;
+      if (lean) m.setPosition(-height * sin(lean), p.H + height * cos(lean), head[2]);
+      else m.setPosition(...head);
+      lastLean = lean;
+    }
     m.setRotation(0, pi - wind, 0);
     for (let j = 0; j <= rows; j++)
       for (let i = 0; i <= n; i++) {
@@ -1412,11 +1439,14 @@ export function createShip(kind = 'brig', enemy = false, livery = -1) {
     b = loft(true),
     cloth = sailmaker(p);
   node.name = 'Tidewake | ' + kind + (enemy ? ' raider' : '');
+  p.ports = [];
   hull(b, p);
   deckWork(b, p);
   if (p.livery >= 0) localFittings(b, p);
+  const rigStart = b.positions.length;
   const head = rig(b, p, cloth);
-  addMesh(node, yardGeometry(b), yardMaterial(), 'Hull, spars and standing rigging');
+  const body = addMesh(node, yardGeometry(b), yardMaterial(), 'Hull, spars and standing rigging');
+  const stress = createRigStress(body.geometry, p.H, rigStart, p.ports);
   const sail = cloth.finish(node),
     flag = pennant(node, head, p);
   const gear = cloth.gear(node),
@@ -1424,15 +1454,16 @@ export function createShip(kind = 'brig', enemy = false, livery = -1) {
     refit = outfitting(node, p);
   function update(
     t,
-    { sail: opening = 1, sailHp = 1, speed = 0, rudder = 0, windAngle = 0.85, mods = [], sailId = 0, sailAngle } = {},
+    { sail: opening = 1, sailHp = 1, speed = 0, rudder = 0, windAngle = 0.85, mods = [], sailId = 0, sailAngle, systems } = {},
   ) {
     const force = clamp(Math.abs(speed) * 0.085);
     const trim = Number.isFinite(sailAngle) ? Math.max(-pi / 3, Math.min(pi / 3, sailAngle)) : undefined;
-    gear(trim, rudder);
-    sail(t, clamp(opening), clamp(sailHp), force, windAngle, mods, sailId, trim);
-    flag(t, windAngle, force);
+    const lean = stress(systems, windAngle);
+    gear(trim, rudder, lean);
+    sail(t, clamp(opening), clamp(sailHp), force, windAngle, mods, sailId, trim, lean);
+    flag(t, windAngle, force, lean);
     if (row) row(t, force);
-    refit(mods);
+    refit(mods, lean);
   }
   update(0);
   return { node, update };
@@ -1970,9 +2001,14 @@ function outfitting(node, p) {
     } else return;
     return addMesh(node, yardGeometry(b), yardMaterial(), 'Refit | ' + mod);
   }
-  return (mods) => {
+  return (mods, lean) => {
     for (const mod of mods) if (mod !== 'canvas' && !built.has(mod)) built.set(mod, fit(mod));
     for (const [key, m] of built) if (m) m.visible = mods.includes(key);
+    const lookout = built.get('lookout');
+    if (lookout?.visible) {
+      lookout.setRotation(0, 0, lean);
+      lookout.setPosition(p.H * sin(lean), p.H * (1 - cos(lean)), 0);
+    }
   };
 }
 

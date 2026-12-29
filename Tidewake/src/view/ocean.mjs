@@ -338,6 +338,7 @@ function flotilla(root, water) {
       state.windAngle = v.wind - yaw;
       state.mods = s.mods;
       state.sailId = s.sailId ?? 0;
+      state.systems = harbor || npc ? undefined : s.systems;
       boat.update(reduced ? 0 : t, state);
       const near = !harbor && !npc && (!!surveyHull || distance(s, v.ships[v.active]) < 65);
       boat.damage(s, t, state.windAngle, near, 1 - clamp((sink - 0.17) / 0.3));

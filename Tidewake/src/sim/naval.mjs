@@ -1,3 +1,4 @@
+import { recordSystemHit, stepSystems, helmFactor, batteryFactor, trimResponse } from './ship-systems.mjs';
 import { recordImpact, tornCloth, sailPower, mendHull } from './damage.mjs';
 import { keepClear } from './roaming.mjs';
 import { sinkShip, expireWrecks } from './wrecks.mjs';
@@ -345,7 +346,9 @@ function advanceShots(v, dt) {
       victim.sailHp -= sailDamage;
       victim.hp -= damage;
       if (damage > 0) recordImpact(victim, shot, damage, v.t, sailDamage);
+      const system = recordSystemHit(v, victim, shot, damage, sailDamage);
       event(v, 'hit', victim, {
+        system,
         x: shot.x,
         z: shot.z,
         yaw: shot.yaw,
@@ -416,11 +419,11 @@ function navigate(v, ship, orders, dt) {
   ship.rudder += (steer - ship.rudder) * (1 - Math.exp(-7 * dt));
   ship.sail = clamp(ship.sail + clamp(orders.sail || 0) * dt * 0.43, 0, 1);
   const way = clamp(ship.speed / ship.topSpeed, 0, 1);
-  const rate = ship.helm * ship.rudder * (0.48 + 0.65 * Math.sqrt(way)) * (1 - 0.22 * ship.sail);
+  const rate = helmFactor(ship) * ship.helm * ship.rudder * (0.48 + 0.65 * Math.sqrt(way)) * (1 - 0.22 * ship.sail);
   ship.turnRate += (rate - ship.turnRate) * (1 - Math.exp(-4.8 * dt));
   ship.yaw += ship.turnRate * dt;
   const player = ship.index === v.active && !ship.enemy && (v.braceOwner == null || v.braceOwner === ship.index);
-  stepTrim(v, ship, player ? orders : null, dt);
+  stepTrim(v, ship, player ? orders : null, dt * trimResponse(ship));
   const wind = Math.cos(v.wind - ship.yaw);
   // Best pace on a broad reach. The last 35 degrees into the wind luff the sails.
   ship.windFactor = clamp((wind + 0.82) * 1.23, 0, 1) * (1 - 0.13 * (wind - 0.35) ** 2);
@@ -441,8 +444,9 @@ function navigate(v, ship, orders, dt) {
     ship.z = z;
     ship.rudder = ship.speed = ship.turnRate = ship.sail = 0;
   }
-  ship.left = Math.max(0, ship.left - dt);
-  ship.right = Math.max(0, ship.right - dt);
+  ship.left = Math.max(0, ship.left - dt * batteryFactor(ship, -1));
+  ship.right = Math.max(0, ship.right - dt * batteryFactor(ship, 1));
+  stepSystems(v, ship, dt);
   if (ship.repair > 0 && ship.hp < ship.maxHp) mendHull(ship, ship.repair * dt);
 }
 

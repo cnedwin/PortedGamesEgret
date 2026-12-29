@@ -1,3 +1,4 @@
+import { patchSystems } from './ship-systems.mjs';
 import { mendHull } from './damage.mjs';
 
 // A local, open sailing space along the selected historical passage.
@@ -86,6 +87,7 @@ export function salvage(v, t) {
     if (!s.enemy && s.hp > 0) {
       if (t.kind === 1) s.sailHp = 1;
       if (t.kind === 3) mendHull(s, 35);
+      if (t.kind === 3) patchSystems(s);
     }
   return true;
 }

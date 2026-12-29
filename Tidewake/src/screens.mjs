@@ -34,6 +34,7 @@ import {
   power,
   hulls,
 } from './sim/career.mjs';
+import { dominantSystem, systemDamage } from './sim/ship-systems.mjs';
 import { sailPower } from './sim/damage.mjs';
 import { nearestWreck, RECOVER_RADIUS, spoils } from './sim/wrecks.mjs';
 import { aim, hullStats } from './sim/naval.mjs';
@@ -956,7 +957,7 @@ export function paint(ui, a, screen) {
                 ? target.phase2
                   ? L('黑帆 · 重炮 ', 'Heavy ')
                   : L('黑帆号 ', 'Black Sail ')
-                : target.raider
+                : target.raider || target.role
                   ? target.name + ' '
                   : L('敌舰 ', 'Foe ')) +
               distance(target) +
@@ -1010,13 +1011,19 @@ export function paint(ui, a, screen) {
           ' ' + Math.hypot(f.currentX, f.currentZ).toFixed(2) + ' m/s';
       const line = a.sight;
       const side = line?.side < 0 ? L('左舷', 'Port') : L('右舷', 'Stbd');
-      const readout = !line ? msg
+      const part = dominantSystem(q);
+      const issue = part && {
+        rudder: L('舵损 · 转向变慢','Rudder · Slower turn'), leak: L('进水 · 舵效下降','Flooding · Sluggish helm'),
+        left: L('左炮位 · 装填变慢','Port · Slow reload'), right: L('右炮位 · 装填变慢','Stbd · Slow reload'),
+        rig: L('断索 · 调帆变慢','Rigging · Slow trim')
+      }[part];
+      const readout = !line ? issue ? issue + '  ' + Math.ceil(systemDamage(q)[part]*100) + '%' : msg
         : !line.valid ? L('瞄向两舷射界内 · 松开取消', 'Outside gun arc · Release to cancel')
         : !line.ready ? side + L('装填中 ', ' reload ') + line.reload.toFixed(1) + ' s'
         : side + ' · ' + (line.inRange ? '' : L('极限 ', 'Max ')) + line.distance.toFixed(1) + ' m  /  ' +
           line.flightTime.toFixed(2) + ' s  ·  ' + L('松开发炮', 'Release');
       center(readout, hint + 12, hy + (wide ? 53 : 50), hw - 24, 22, 14,
-        line ? !line.valid ? red : line.ready ? gold : mist : warn ? red : mist, !!line || warn);
+        line ? !line.valid ? red : line.ready ? gold : mist : part || warn ? red : mist, !!line || !!part || warn);
     }
     const ctrl = (id, name, x, y, s = 0, width = k) =>
       b(id, wide ? name : name.replace(/ [QEF]$/, ''), x, y, width, k, null, s, id, wide ? 17 : 15);
