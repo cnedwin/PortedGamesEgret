@@ -888,7 +888,7 @@ async function main() {
         if (e.type === 'fire') sound.volley(e.enemy, e.ammo);
         if (e.type === 'sink' && e.enemy) {
           a.offer.kills++;
-          notice(L('敌舰沉没 · 驶近至 11 米内打捞，限时 10 分钟', 'Ship sunk · Salvage within 11 m · 10 min'));
+          notice(L('敌舰沉没 · 11 米内打捞 · 10 分钟', 'Sunk · Loot within 11 m · 10 min'));
           if (v.ships[e.shipIndex].raider) a.offer.raid.defeated = true;
           if (v.ships[e.shipIndex].boss) a.offer.flagshipDown = true;
         }

@@ -991,7 +991,7 @@ export function paint(ui, a, screen) {
               ? L('驶入金色航标  ·  可用领航', 'Reach gold beacon · Pilot available')
               : L('靠近青色航标后收帆', 'Approach teal beacon, reduce sail');
       const update = v.wrecks.length && a.notice;
-      center(update || info, hint + 12, hy + 30, hw - 24, 21, 14, update || near || (target && a.canBoard()) ? jade : ivory);
+      center(update || info, hint + 22, hy + 30, hw - 44, 21, 14, update || near || (target && a.canBoard()) ? jade : ivory);
     }
     if (!battle) {
       b('course', L('海图 M', 'Map M'), right - cap - gap - chart, top, chart, Math.max(45, hit), a.course, 2, '', 14);
