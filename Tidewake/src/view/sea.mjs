@@ -1,3 +1,4 @@
+import { berths, berthShift } from './berths.mjs';
 import { tideSurface } from './tide.mjs';
 // One water simulation feeds displacement, spray, and the boats' waterline.
 import {
@@ -128,8 +129,8 @@ export function createSea(scene) {
     scene.backgroundIntensity = energy + 0.42 * flash;
     scene.environmentIntensity = 0.38 * (1 - 0.66 * amount);
     hemi.intensity = 0.64 * (1 - 0.43 * amount) + flash;
-    scene.fog.near = atRest ? 15 : Math.max(8, 23 - 15 * amount);
-    scene.fog.far = (atRest ? 147 : port === 2 ? 196 : 241) * (1 - 0.52 * amount);
+    scene.fog.near = atRest ? 26 : Math.max(8, 23 - 15 * amount);
+    scene.fog.far = (atRest ? 182 : port === 2 ? 196 : 241) * (1 - 0.52 * amount);
     for (let i = 0; i < 3; i++)
       scene.fog.color[i] = fogColors[port][i] * (1 - amount) + stormColor[i] * amount + 0.19 * flash;
     squall(atRest ? null : v);
@@ -137,15 +138,22 @@ export function createSea(scene) {
     const actor = v?.ships?.[v.active];
     // Stabilise the volume in half-metre increments as
     // the steering camera follows the ship. The harbour holds the quay, too.
-    const sx = atRest ? -6 : Math.round((actor?.x ?? 0) * 2) / 2;
-    const sz = atRest ? -7 : Math.round((actor?.z ?? 0) * 2) / 2;
-    key.setPosition(sx + 30, 28, sz - 9).lookAt(sx, 0, sz);
     if (atRest) {
-      // Slide along the waterfront only in the docked view, to keep the
-      // local landmark beside the mainsail and clear of the left menu.
-      const shift = port < 4 ? 0 : Math.min(5.52, Math.max(0, (aspect - 0.74) * 5.4));
-      quay.setPosition(shift * 0.81965, 0, -shift * 0.57287).setRotation(0, 0.61, 0);
-    } else quay.setPosition(v?.goal?.x ?? 0, 0, (v?.goal?.z ?? -180) - 14).setRotation(0, 0, 0);
+      const { back, right, quay: angle } = berths[port];
+      const shift = berthShift(aspect);
+      coasts.setRotation(0, angle, 0);
+      quay.setPosition(shift * right, 0, -shift * back).setRotation(0, angle, 0);
+      // Light from the seaward side, even for a west-facing berth.
+      const sx = -10 * back,
+        sz = -10 * right;
+      key.setPosition(sx + 26 * right + 13 * back, 23, sz - 26 * back + 13 * right).lookAt(sx, 0, sz);
+    } else {
+      coasts.setRotation(0, 0, 0);
+      const sx = Math.round((actor?.x ?? 0) * 2) / 2,
+        sz = Math.round((actor?.z ?? 0) * 2) / 2;
+      key.setPosition(sx + 30, 28, sz - 9).lookAt(sx, 0, sz);
+      quay.setPosition(v?.goal?.x ?? 0, 0, (v?.goal?.z ?? -180) - 14).setRotation(0, 0, 0);
+    }
 
     sea.time = t;
     sea.amplitude = atRest ? 0.047 : (port === 2 ? 0.157 : 0.12) + 0.217 * (weather?.rain ?? 0);

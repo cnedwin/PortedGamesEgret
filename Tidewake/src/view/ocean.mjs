@@ -1,3 +1,4 @@
+import { berths, berthShift } from './berths.mjs';
 import { createEncounter } from './encounter.mjs';
 import { Mesh3D, Object3D, createUnlitMaterial3D, disposeSubtree3D } from '@egret/engine/world3d';
 import { createShip, loft } from './ship.mjs';
@@ -26,8 +27,16 @@ const xAxis = [1, 0, 0],
   zAxis = [0, 0, 1];
 
 function lens() {
-  let x, y, z, azimuth, pitch, range, mode, tracked, displayed;
-  return (camera, dt, t, v, harbor, { wide = camera.aspect >= 1, reduced = false, preview = false, inspect = 0 }) => {
+  let x, y, z, azimuth, pitch, range, mode, tracked, displayed, previous, viewing;
+  return (
+    camera,
+    dt,
+    t,
+    v,
+    harbor,
+    berth,
+    { wide = camera.aspect >= 1, reduced = false, preview = false, inspect = 0, lookout = null },
+  ) => {
     const actor = v.ships[v.active],
       [length, mast] = dims[actor.kind];
     const aspect = camera.aspect,
@@ -50,27 +59,57 @@ function lens() {
           nearest = gap;
         }
       }
-    const snap = mode !== harbor || reduced || x === undefined || (harbor && displayed !== actor.kind);
+    const watching = harbor && lookout !== null;
+    const snap =
+      viewing !== watching ||
+      mode !== harbor ||
+      reduced ||
+      x === undefined ||
+      (harbor && (displayed !== actor.kind || previous !== berth));
+    viewing = watching;
+    previous = berth;
     displayed = actor.kind;
-    if (harbor) {
-      // Move the optical axis parallel to the quay to make room for text.
-      // The vertical offset on phones keeps the entire rig above the sheet.
-      camera.fov = landscape ? 44 : 46;
-      const half = landscape
-        ? max(mast * 0.742, length * 0.644, (length * 0.825) / aspect)
-        : max(mast * 1.217, length * 0.805, (length * 0.58) / aspect);
-      a = inspect
-        ? (inspect === 1 ? 0.66 : 2.41) + 0.13 * drift
-        : (landscape ? 0.805 : 0.731) + drift * (preview ? 0.064 : 0.039);
-      tilt = inspect ? (landscape ? 0.198 : 0.405) : landscape ? 0.112 : 0.211;
+    if (watching) {
+      // Move the eye beyond the bow. Snap on entry so the path never
+      // crosses the hull; easing between stops stays along the waterline.
+      camera.fov = landscape ? 65 : 76;
+      const side = 6.2 + lookout * (landscape ? 8.5 : 6.2);
+      a = berth.quay - 0.23 * lookout - 0.12 + 0.016 * drift;
+      tilt = -berth.elevation;
+      d = 14;
+      tx = berthShift(aspect) * berth.right + side * cos(berth.quay) - 5.1 * sin(berth.quay) - sin(a) * d * cos(tilt);
+      tz = -berthShift(aspect) * berth.back - side * sin(berth.quay) - 5.1 * cos(berth.quay) - cos(a) * d * cos(tilt);
+      ty = 3.32 - d * sin(tilt);
+    } else if (harbor) {
+      // Keep shipyard closeups independent of the home city panorama.
+      camera.fov = landscape ? 44 : preview ? 57 : 46;
+      const portrait = max(mast * 1.217, length * 0.805, (length * 0.58) / aspect);
+      const half = preview
+        ? landscape
+          ? max(berth.halfHeight, mast * 0.877, length * 0.871, (length * 0.825) / aspect)
+          : max(16.7, portrait * 1.15)
+        : landscape
+          ? max(mast * 0.742, length * 0.644, (length * 0.825) / aspect)
+          : portrait;
+      a = inspect ? (inspect === 1 ? 0.66 : 2.41) + 0.13 * drift : berth.heading + drift * (preview ? 0.052 : 0.039);
+      tilt = inspect ? (landscape ? 0.198 : 0.405) : landscape ? berth.pitch : preview ? berth.portraitPitch : 0.206;
       const framing = inspect ? (landscape ? length * 0.45 : (length * 0.39) / aspect) : half;
       if (inspect) tz += (inspect === 1 ? 0.19 : -0.19) * length;
       d = framing / Math.tan((camera.fov * PI) / 360);
-      const across = landscape ? framing * aspect * 0.386 : framing * aspect * 0.066;
-      const down = landscape ? 0 : framing * (inspect ? 0.598 : 0.433);
+      const across =
+        framing *
+        aspect *
+        (preview ? (landscape ? 0.264 + 0.065 * clamp((length - 7.6) / 6.4) : -0.175) : landscape ? 0.386 : 0.066);
+      const down = landscape ? 0 : framing * (inspect ? 0.598 : preview ? 0.333 : 0.433);
       tx += -across * cos(a) + down * sin(tilt) * sin(a);
       tz += across * sin(a) + down * sin(tilt) * cos(a);
-      ty = (inspect ? length * 0.171 : mast * (landscape ? 0.407 : 0.456)) - down * cos(tilt);
+      ty =
+        (inspect
+          ? length * 0.171
+          : preview
+            ? max(landscape ? 4.64 : 6.43, mast * 0.48)
+            : mast * (landscape ? 0.407 : 0.456)) -
+        down * cos(tilt);
     } else if (opponent) {
       // In portrait, sight obliquely along the line between the two ships.
       // This uses the long dimension for the engagement and leaves the guns visible.
@@ -521,7 +560,7 @@ export function createOcean(scene) {
     const tick = reduced ? 0 : t;
     sea.update(tick, v, harbor, portIndex, camera.aspect);
     boats(tick, dt, v, harbor, reduced);
-    const combat = cameraRig(camera, dt, tick, v, harbor, options);
+    const combat = cameraRig(camera, dt, tick, v, harbor, berths[portIndex], options);
     lead(v.ships[v.active], !harbor && (combat || v.ships.length > 1));
     anchor(harbor ? null : v.goal, camera, tick);
     compass(harbor ? null : survey, camera, tick);

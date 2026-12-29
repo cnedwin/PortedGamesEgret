@@ -110,6 +110,22 @@ export function paint(ui, a, screen) {
       if (a.person === 0) ui.prepareFaces();
       else ui.prepareCompanions();
     }
+    if (page === 'lookout') {
+      const x = X + W / 2,
+        y = Y + H - 62;
+      const labelX = W >= 780 ? X + 14 : x - 115,
+        labelY = W >= 780 ? y + 5 : y - 48;
+      B(labelX, labelY, 230, 38);
+      center(w.ports[port], labelX + 4, labelY, 222, 38, 19, gold, true);
+      const pan = (step) => () => {
+        a.look += step;
+        a.dirty = true;
+      };
+      if (a.look > -1) K('panLeft', '‹', x - 121, y, 54, 48, pan(-1), 0, '', 28);
+      if (a.look < 1) K('panRight', '›', x + 67, y, 54, 48, pan(1), 0, '', 28);
+      K('close', L('返回船上', 'Back aboard'), x - 59, y, 118, 48, go, 1, '', 15);
+      return;
+    }
     if (initial) {
       if (wide) B(0, 0, screen.width * 0.49, screen.height, 'wash', 0);
       else B(0, y - 56, screen.width, screen.height - y + 56, 'fade', 0);
@@ -200,6 +216,18 @@ export function paint(ui, a, screen) {
           c.lang = zh ? 'en' : 'zh';
           a.save();
         },
+        0,
+        '',
+        14,
+      );
+      K(
+        'lookout',
+        L('观港', 'Harbour'),
+        wide ? X + W - 95 : u + len - 85,
+        wide ? foot : y - 46,
+        85,
+        38,
+        to('lookout'),
         0,
         '',
         14,

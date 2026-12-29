@@ -14,6 +14,16 @@ House of Sails is an original single-player sailing RPG built with Egret 7.6.0. 
 
 On a Quanzhou–Melaka run a trader prices celadon, checks the load line and seeks an ally. An explorer brings a pilot and reefs near the shelf. An escort captain weighs the quicker kill against a chance to board. Any of these passages can advance the investigation. New ships, crew, skills and refits should change the next decision at sea.
 
+## 抵港构图 · At anchor
+
+航线、交易和剧情继续使用同一组港口编号。停泊后，港口的独立布局决定岸线的进退、建筑高差、地标和泊船。主线四港见 `src/view/port-towns.mjs`，其余三组各八港见 `east-quays.mjs`、`atlantic-quays.mjs`、`pacific-quays.mjs`。地标参考 [各航区的资料](CULTURES.md)。各地取材年代不同，城镇比例和街巷位置服务于游戏取景。
+
+- 海面以下的基础、铺石、木构、摊位、岸边小船和远景合入当前港口的静态网格。树叶和草使用另一张网格，材质跨港复用。换港时释放旧的码头与近岸几何体。
+- `berths.mjs` 保存每港的停船朝向、俯角、画面半高、岸线偏角与观港仰角。横屏为左侧菜单留空，竖屏把地标移回画面内。观港时先越过船首，再沿岸平移。开启减少动态效果后直接切换机位。
+- 回归检查在中央 34 米范围每两米取样一次，比较水线前沿与建筑高度。对照图固定为无改装的初始快艇，保留菜单。单独改变招牌、旗帜或涂色不能替代岸线与轮廓检查。
+
+Only the active port owns waterfront geometry. Its opaque and foliage batches share materials across visits. The moored camera and three lookout stops use the same skyline, with separate framing for landscape and portrait. The harbour scenes interpret different historical periods at compressed scale.
+
 ## 主线四港 · Campaign ports
 
 | 港口 · Port | 特产 · Cargo | 青标 · Survey | 潮印 · Relic | 可能发现的遗址 · Possible ruins |

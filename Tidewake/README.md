@@ -10,6 +10,14 @@ A celadon ship runs aground outside Quanzhou. Both beacons shone white that nigh
 
 ## 玩法与操作 · How to play
 
+### 观港 · Harbour view
+
+靠岸后点 **观港**，越过船帆看街景。点左右箭头切换三个视角，在键盘或手柄上按左右方向键也可以。点 **返回船上** 或按 Esc 回到港口菜单。观港不消耗航行日，不改变货物、船员或委托进度。
+
+试着沿同一条航路找三处细节。从泉州双塔下的石阶启航，停靠长崎看出岛扇形铜仓和吊货架，再把檀香山设为终点，看火山口内凹的山脊。要在一座城市观港，请选它作这一程的终点。
+
+Choose **Harbour** while docked. Use the on-screen arrows, arrow keys or D-pad to look along the quay. Choose **Back aboard** or press Esc to return. Try a stop at Nagasaki on your way from Quanzhou to Honolulu. Look for the twin pagodas, the fan of copper warehouses and the low rim of the crater. Make each port your destination to see it up close.
+
 ### 环球志 · World atlas
 
 想从泉州直接出远洋，可以点 **环球志 → 北太平洋 → 檀香山 → 前往**。海图会越过日期变更线，显示沿线海里数与预计航行天数。经过中间港不会自动完成当地委托。要拿到船图，得分别选择两座港口作为终点。

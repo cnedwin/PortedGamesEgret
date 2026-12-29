@@ -32,3 +32,39 @@ test('four historical skylines fit the existing opaque + foliage submissions', (
   // Before the four new silhouettes, quays and foliage used 123,123 triangles.
   assert.ok(total <= 123123, 'combined quay triangle budget');
 });
+
+// A different beacon on an identical sea wall used to pass the icon test.
+// Measure architecture and shoreline in world units, ignoring colour,
+// vertex order, vegetation, and sub-metre ornamental changes.
+test('no two cities repeat a waterline or skyline across the visible centre', async () => {
+  const { count } = await import('../src/sim/overseas.mjs');
+  const materials = [createStandardMaterial3D({}), createStandardMaterial3D({})];
+  const profiles = [];
+  for (let port = 0; port < count; port++) {
+    const q = buildQuay(port, ...materials);
+    const xyz = q.geometry.getAttribute('position').data;
+    const water = Array(17).fill(32),
+      sky = Array(17).fill(0);
+    for (let i = 0; i < xyz.length; i += 3) {
+      const col = Math.floor((xyz[i] + 12) / 2),
+        y = xyz[i + 1],
+        depth = -xyz[i + 2];
+      if (col < 0 || col >= water.length || depth < 4) continue;
+      if (y >= -1 && y < 1.7) water[col] = Math.min(water[col], Math.round(depth));
+      if (depth < 52) sky[col] = Math.max(sky[col], Math.round(y));
+    }
+    for (const old of profiles) {
+      const message = old.name + ' vs ' + q.name;
+      for (const [a, b] of [
+        [old.water, water],
+        [old.sky, sky],
+      ]) {
+        const different = a.filter((h, i) => Math.abs(h - b[i]) >= 2).length;
+        assert.ok(different >= 3, message + ' · ' + different + ' distinct spans');
+      }
+    }
+    profiles.push({ water, sky, name: q.name });
+    disposeSubtree3D(q, { keep: materials });
+  }
+  for (const material of materials) material.dispose();
+});
