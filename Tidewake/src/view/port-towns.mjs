@@ -2,6 +2,8 @@
 // The Kaiyuan towers, Melaka gates, Dejima frontage and Hội An bridge
 // inform the shapes. None of the four sites is a measured reconstruction.
 // All pieces go into the existing static quay batch, never a new draw.
+import { craft, inset, arcadeBeam } from './quay-craft.mjs';
+
 const { sin, cos, PI } = Math,
   tau = PI * 2;
 const timber = 0x613a29,
@@ -34,7 +36,12 @@ function pagoda(b, x, z, base, scale) {
   for (let i = 0; i < 5; i++) {
     const y = 1 + i * 1.91,
       r = 1.62 - 0.134 * i;
-    skirt(y, 1.48, r, r * 0.969, stone, 0.95);
+    const low = level(y, r),
+      high = level(y + 1.48, r * 0.969);
+    for (let j = 0; j < 8; j++) {
+      const next = (j + 1) % 8;
+      b.face([low[j], high[j], high[next], low[next]], 0xb5bdcb, 0.89, 0.69, craft.limestone);
+    }
     skirt(y, 0.156, r + 0.3, r + 0.3, granite, 1.43);
     skirt(y + 0.16, 0.12, r + 0.23, r + 0.21, stone);
     for (let j = -1; j <= 1; j++) {
@@ -174,12 +181,12 @@ function warehouse(b, x, z, w, h, roof) {
     );
     for (let i = 0; i < 2; i++) {
       const ux = x + s * w * (0.141 + i * 0.263);
-      panel(b, ux, y + h - 1.38, front, 0.86, 0.94, 0x293740);
+      inset(b, ux, y + h - 1.38, front, 0.86, 0.94, craft.screen, 0.87);
       for (let j = -1; j <= 1; j++) panel(b, ux + j * 0.219, y + h - 1.28, front + 0.035, 0.044, 0.71, 0xb8ae89);
     }
   }
   b.block(x, y + 2.32, z + 1.81, w + 0.31, 0.19, 0.72, 0x34404b);
-  panel(b, x, y, front, w * 0.57, 2.25, 0x4d3229);
+  inset(b, x, y, front, w * 0.57, 2.25, craft.oak, 0.49);
   for (let i = -2; i <= 2; i++) panel(b, x + i * 0.093 * w, y, front + 0.02, 0.061, 2.25, 0x241e1c);
   roof(b, x, y + h, z, w + 0.72, 4.15, 1.68, 2);
 }
@@ -218,6 +225,9 @@ function lantern(b, x, y, z, r, color) {
   b.column(x, y - r * 0.98, z, r * 0.56, r * 0.97, color, r, 7, 0, 0, 1.52);
   b.column(x, y, z, r, r * 0.83, color, r * 0.55, 7, 0, 0, 1.31);
   b.column(x, y - r * 1.71, z, r * 0.091, 0.74 * r, brass, 0.18 * r, 4);
+  // A fine brass waist and a lacquered cap break up the paper silhouette.
+  panel(b, x, y - r * 0.07, z + r * 0.99, r * 1.54, r * 0.09, brass);
+  panel(b, x, y + r * 0.78, z + r * 0.54, r * 1.12, r * 0.17, timber);
 }
 function arcade(b, x, z, roof) {
   const cinnabar = 0x92382b;
@@ -235,6 +245,7 @@ function arcade(b, x, z, roof) {
       }
       b.column(xx, h - 0.07, zz, 0.103, 4.88 - h, cinnabar, 0.095, 6);
       b.block(xx, 4.35, zz, 0.48, 0.27, 0.39, cinnabar);
+      if (s > 0 && i < 3) inset(b, xx + span / 6, 4.42, zz + 0.06, span / 3, 0.26, craft.peony, 1.1);
       if (i === 3) continue;
       const dx = span / 3,
         h1 = top(i + 1);
@@ -277,7 +288,7 @@ function arcade(b, x, z, roof) {
   b.block(x, 5.16, z - 0.04, 3.9, 1.58, 2.89, 0xe5ab57);
   roof(b, x, 6.67, z, 4.95, 3.86, 1.26, 3);
   panel(b, x, 5.41, z + 1.46, 2.09, 0.83, cinnabar);
-  panel(b, x, 5.58, z + 1.5, 1.8, 0.46, brass);
+  inset(b, x, 5.46, z + 1.5, 1.93, 0.71, craft.peony, 1.7);
 }
 
 // A stevedore, a waiting pilot and a basket carrier. Keep hands and
@@ -290,7 +301,16 @@ export function porter(b, x, y, z, c, side, hat) {
   }
   b.column(x, y + 0.41, z, 0.214, 0.54, c, 0.164, 6, side * 0.04);
   b.column(x + side * 0.046, y + 0.949, z, 0.113, 0.21, 0xba7452, 0.126, 6);
-  b.column(x + side * 0.048, y + 1.144, z, hat ? 0.283 : 0.154, 0.13, hat ? 0xdfbb71 : charcoal, hat ? 0.018 : 0.113, 7);
+  b.column(
+    x + side * 0.048,
+    y + 1.144,
+    z,
+    hat ? 0.283 : 0.154,
+    0.13,
+    hat ? 0xdfbb71 : charcoal,
+    hat ? 0.018 : 0.113,
+    7,
+  );
   if (side > 0) {
     b.block(x, y + 0.912, z + 0.16, 1.14, 0.038, 0.054, timber);
     for (const s of both) {
@@ -349,6 +369,9 @@ function awning(b, x, y, z, w, color) {
     panel(b, u + w / 14, h - 0.24, z, w / 7, 0.24, c);
   }
   b.block(x, y, z - 0.4, w * 0.82, 0.59, 0.72, timber);
+  inset(b, x, y + 0.05, z - 0.023, w * 0.806, 0.52, craft.oak, 0.6);
+  b.block(x, y + 0.52, z - 0.4, w * 0.85, 0.081, 0.88, 0x995533);
+  for (let i = -1; i <= 1; i++) b.block(x + w * 0.38 * i, y, z - 0.04, 0.1, 0.55, 0.092, timber);
   for (let i = -1; i <= 1; i++) {
     const X = x + w * 0.256 * i;
     b.column(X, y + 0.56, z - 0.4, 0.24, 0.19, 0xb97845, 0.347, 7);
@@ -426,29 +449,47 @@ export function buildPortTown(b, id, { roof, floor, tree, crag, tern, palette })
     shore(10, -21, 6);
     shore(22, -16, 18);
     // Coursed paving follows the two quays and stops at the recessed stair.
-    for (const [left, right, lip] of [[-25, 7, -17], [13, 31, -16]]) {
+    for (const [left, right, lip] of [
+      [-25, 7, -17],
+      [13, 31, -16],
+    ]) {
       for (let row = 0; row < 6; row++) {
         const z = lip - 0.31 - row * 0.72;
         for (let x = left - (row % 2) * 0.86; x < right; x += 1.72) {
-          const l = Math.max(left, x) + 0.008, r = Math.min(right, x + 1.72) - 0.008;
+          const l = Math.max(left, x) + 0.008,
+            r = Math.min(right, x + 1.72) - 0.008;
           if (r <= l) continue;
           b.face(
-            [[l, 1.49, z], [l, 1.49, z - 0.7], [r, 1.49, z - 0.7], [r, 1.49, z]],
-            sand, 0.89 + 0.054 * cos(x * 11 + row), 1, 4,
+            [
+              [l, 1.49, z],
+              [l, 1.49, z - 0.7],
+              [r, 1.49, z - 0.7],
+              [r, 1.49, z],
+            ],
+            sand,
+            (0.89 + 0.054 * cos(x * 11 + row)) * (1 - 0.092 * row),
+            1,
+            4,
           );
         }
       }
     }
     // Stacked export chests and glazed jars beside the market stalls.
-    for (const [x, z] of [[-6, -17.99], [22.2, -17.13], [25.4, -17.72]]) {
+    for (const [x, z] of [
+      [-6, -17.99],
+      [22.2, -17.13],
+      [25.4, -17.72],
+    ]) {
       for (let i = 0; i < 3; i++) {
         const u = x + (i === 2 ? 0.39 : 0.82 * i);
         const y = i === 2 ? 2.06 : 1.5;
         b.block(u, y, z, 0.78, 0.55, 0.66, timber);
+        inset(b, u, y + 0.02, z + 0.334, 0.76, 0.5, craft.oak, 0.85);
         for (const s of both) b.block(u + s * 0.24, y, z, 0.059, 0.56, 0.68, brass, 0.79);
       }
       for (const s of both) {
-        const u = x + 1.66, v = z + s * 0.32;
+        const u = x + 1.66,
+          v = z + s * 0.32;
         b.column(u, 1.49, v, 0.19, 0.48, 0x386569, 0.3, 8);
         b.column(u, 1.97, v, 0.3, 0.17, 0x386569, 0.16, 8);
         b.column(u, 2.14, v, 0.19, 0.06, timber, 0.19, 8);
@@ -468,10 +509,10 @@ export function buildPortTown(b, id, { roof, floor, tree, crag, tern, palette })
           [x + 2.5, 4.58, -30.96],
           [x + 2.5, base, -30.96],
         ],
-        0xffe4c2,
+        0xbeaf9b,
         1,
         0.65,
-        9,
+        craft.limestone,
       );
       b.block(x, 4.48, -30.81, 5.29, 0.14, 0.61, frame);
     }
@@ -483,7 +524,19 @@ export function buildPortTown(b, id, { roof, floor, tree, crag, tern, palette })
     for (const x of [4.7, 15.3]) {
       b.block(x, 1.48, -25.3, 4.25, 2.49, 3.43, frame);
       roof(b, x, 3.97, -25.3, 5.2, 4.1, 1.27, 0);
-      for (let i = -1; i <= 1; i++) panel(b, x + i * 1.25, 1.5, -23.56, 0.94, 1.97, charcoal);
+      for (let i = -1; i <= 1; i++) {
+        inset(
+          b,
+          x + i * 1.31,
+          1.55,
+          -23.56,
+          1.22,
+          2.07,
+          i === 0 ? (x < 10 ? craft.silk : craft.porcelain) : craft.screen,
+          1.4,
+        );
+      }
+      arcadeBeam(b, x, 3.96, -23.58, 3.93, 3, frame);
     }
     pagoda(b, 4.68, -30, 3.5, 1.075);
     pagoda(b, 15.39, -28.9, 3.5, 0.99);
@@ -535,7 +588,22 @@ export function buildPortTown(b, id, { roof, floor, tree, crag, tern, palette })
     floor(b, 10, 6.5, -23.72, 5.36, 2.97, 1.95, 0);
     roof(b, 10, 8.45, -23.72, 7.16, 3.83, 1.37, 0);
     panel(b, 10, 5.17, -22.4, 2.36, 0.61, brass);
-    panel(b, 10, 5.24, -22.38, 2.21, 0.47, 0x134145);
+    inset(b, 10, 5.215, -22.38, 2.22, 0.506, craft.waves, 1.72);
+    for (const s of both) {
+      inset(b, 10 + s * 2.42, 5.27, -22.425, 2.38, 0.41, craft.peony, 1.7);
+      for (const x of [10 + s * 1.47, 10 + s * 3.2]) {
+        b.block(x, 5.02, -22.56, 0.61, 0.17, 0.54, 0x295651);
+        b.block(x, 5.18, -22.51, 0.92, 0.093, 0.61, brass);
+      }
+    }
+    // Projecting guard rail, with a carved screen between the stone posts.
+    b.block(10, 6.45, -22.04, 5.73, 0.16, 0.92, frame);
+    b.block(10, 6.93, -21.67, 5.76, 0.08, 0.105, red);
+    for (let i = -4; i <= 4; i++) {
+      const post = 10 + i * 0.69;
+      b.block(post, 6.59, -21.67, 0.082, 0.46, 0.088, red);
+      if (i < 4) inset(b, post + 0.345, 6.61, -21.67, 0.63, 0.3, craft.screen, 1.41);
+    }
     for (const x of [-8, -2, 4.16, 14.55, 20.83, 26.8]) grove(x, 1.45, -24.46, 4.87 + b.rand() * 2.2);
     jetty(b, 4.1, -8.45, 3.42, 8.6);
     steps(b, 4.1, -15.85, 3.43, 4, sand);
@@ -551,7 +619,8 @@ export function buildPortTown(b, id, { roof, floor, tree, crag, tern, palette })
       b.block(x, 6.51, -21.37, 1.17, 0.075, 0.095, brass);
       panel(b, x, 3.66, -21.31, 0.79, 2.8, red);
       for (const h of [3.88, 6.18]) panel(b, x, h, -21.3, 0.79, 0.074, brass);
-      b.column(x, 4.84, -21.23, 0.164, 0.3, brass, 0.164, 7);
+      inset(b, x, 4.41, -21.26, 0.77, 1.18, craft.crane, 1.31);
+      for (let i = -2; i <= 2; i++) panel(b, x + i * 0.16, 3.49, -21.31, 0.058, 0.19, brass);
     }
     awning(b, -5, 1.48, -17.79, 4.22, 0x813325);
     sampan(b, 10.21, -12.66, red, true);
@@ -644,7 +713,17 @@ export function buildPortTown(b, id, { roof, floor, tree, crag, tern, palette })
         const z = -15.68 + side;
         b.column(x, -0.31, z, 0.093, h + 1.23, 0xad3722);
         if (i < 7)
-          b.column(x, h + 0.77, z, 0.088, 1.22 * (sin(((i + 1) * PI) / 7) - sin((i * PI) / 7)), 0xad3722, 0.088, 5, 1.16);
+          b.column(
+            x,
+            h + 0.77,
+            z,
+            0.088,
+            1.22 * (sin(((i + 1) * PI) / 7) - sin((i * PI) / 7)),
+            0xad3722,
+            0.088,
+            5,
+            1.16,
+          );
       }
     }
     jetty(b, 21.75, -14.4, 2.85, 11.2);

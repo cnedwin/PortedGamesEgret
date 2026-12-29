@@ -3,6 +3,7 @@
 import { createGeometry3D, linearColor3D, Mesh3D } from '@egret/engine/world3d';
 
 import { islets } from './islets.mjs';
+import { craft, inset, arcadeBeam } from './quay-craft.mjs';
 import { quayRows } from './sea-pigments.mjs';
 import { buildInland } from './city-depth.mjs';
 import { buildPortTown } from './port-towns.mjs';
@@ -31,7 +32,66 @@ const unitBox = [
   [-1, 1],
 ];
 
-function builder(seed, material, port, quay, leafMaterial, rows = quayRows) {
+// A port produces tens of thousands of vertices, but a survey icon
+// needs only a few hundred. Keep compact typed streams and grow only
+// the ones used. No scratch storage is held after creating the mesh.
+class CoastBatch {
+  vertices = 0;
+  count = 0;
+
+  constructor(capacity) {
+    // Lot rotation and the seabed diagonal test both read positions
+    // back before the engine packs them. Keep double precision until then.
+    this.positions = new Float64Array(capacity * 3);
+    this.colors = new Float32Array(capacity * 3);
+    this.uvs = new Float32Array(capacity * 2);
+    this.indices = new Uint32Array(capacity * 2);
+  }
+
+  vertex(x, y, z, u, v, r, g, b) {
+    const i = this.vertices++;
+    if (i * 3 === this.positions.length) {
+      this.positions = grow(this.positions);
+      this.colors = grow(this.colors);
+      this.uvs = grow(this.uvs);
+    }
+    this.positions[i * 3] = x;
+    this.positions[i * 3 + 1] = y;
+    this.positions[i * 3 + 2] = z;
+    this.colors[i * 3] = r;
+    this.colors[i * 3 + 1] = g;
+    this.colors[i * 3 + 2] = b;
+    this.uvs[i * 2] = u;
+    this.uvs[i * 2 + 1] = v;
+    return i;
+  }
+
+  triangle(a, b, c) {
+    const i = this.count;
+    if (i + 3 > this.indices.length) this.indices = grow(this.indices);
+    this.indices[i] = a;
+    this.indices[i + 1] = b;
+    this.indices[i + 2] = c;
+    this.count += 3;
+  }
+
+  geometry() {
+    return createGeometry3D({
+      positions: this.positions.subarray(0, this.vertices * 3),
+      colors: this.colors.subarray(0, this.vertices * 3),
+      uvs: this.uvs.subarray(0, this.vertices * 2),
+      indices: this.indices.subarray(0, this.count),
+    });
+  }
+}
+
+function grow(source) {
+  const target = new source.constructor(source.length * 2);
+  target.set(source);
+  return target;
+}
+
+function builder(seed, material, port, quay, leafMaterial, rows = quayRows, capacity = quay ? 8192 : 147456) {
   const [rock, sand, , leaf, tip, tile, frame, plaster] = regions[port];
   const cells = new Map([
     [rock, 4],
@@ -47,24 +107,31 @@ function builder(seed, material, port, quay, leafMaterial, rows = quayRows) {
     [plaster, 6],
     [lamp, 3],
   ]);
-  const positions = [],
-    colors = [],
-    indices = [],
-    uvs = [];
-  const canopy = { positions: [], uvs: [], colors: [], indices: [] };
+  // Hints for the icon/islet, harbour and full sailing lane. These
+  // only avoid growth copies and never restrict the finished geometry.
+  const solid = new CoastBatch(capacity);
+  const canopy = new CoastBatch(Math.ceil(capacity / 8));
   function spray(points, id, pigment, light = 1, start = 0, end = 1) {
-    const offset = canopy.positions.length / 3;
+    const offset = canopy.vertices;
     if (!pigments.has(pigment)) pigments.set(pigment, linearColor3D(pigment));
     const rgb = pigments.get(pigment);
     for (let i = 0; i < 4; i++) {
       const p = points[i];
-      canopy.positions.push(p[0], p[1], p[2]);
       const high = i === 1 || i === 2,
         f = light * (high ? 1.19 : 0.64);
-      canopy.colors.push(rgb[0] * f, rgb[1] * f, rgb[2] * f);
-      canopy.uvs.push(((id % 4) + (i < 2 ? 0.012 : 0.988)) * 0.25, ((id >> 2) + 0.012 + 0.976 * (high ? end : start)) * 0.5);
+      canopy.vertex(
+        p[0],
+        p[1],
+        p[2],
+        ((id % 4) + (i < 2 ? 0.012 : 0.988)) * 0.25,
+        ((id >> 2) + 0.012 + 0.976 * (high ? end : start)) * 0.5,
+        rgb[0] * f,
+        rgb[1] * f,
+        rgb[2] * f,
+      );
     }
-    canopy.indices.push(offset, offset + 1, offset + 2, offset, offset + 2, offset + 3);
+    canopy.triangle(offset, offset + 1, offset + 2);
+    canopy.triangle(offset, offset + 2, offset + 3);
   }
   function grass(x, y, z, w, h, id, shade) {
     for (let i = 0; i < 2; i++) {
@@ -90,42 +157,81 @@ function builder(seed, material, port, quay, leafMaterial, rows = quayRows) {
   function face(points, shade, light = 1, bottom = 1, cell = cells.get(shade) ?? 0) {
     if (!pigments.has(shade)) pigments.set(shade, linearColor3D(shade));
     const c = pigments.get(shade),
-      start = positions.length / 3;
+      start = solid.vertices;
     const across =
       cell === 2 &&
       Math.abs(points[0][1] - points[1][1]) <
         Math.abs(points[2][0] - points[1][0]) + Math.abs(points[2][2] - points[1][2]);
     for (let i = 0; i < points.length; i++) {
       const p = points[i];
-      positions.push(p[0], p[1], p[2]);
-      if (quay) {
-        const u = i >= 2 ? 0.954 : 0.046,
-          v = i === 0 || i === 3 ? 0.954 : 0.046;
-        uvs.push(((cell % 4) + (across ? v : u)) * 0.25, ((cell >> 2) + (across ? u : v)) / rows);
-      } else uvs.push((p[0] - 0.56 * p[2]) * 0.111, (p[1] + 0.27 * p[2]) * 0.146);
       const k = light * (i === 0 || i === 3 ? bottom : 1);
-      colors.push(k * c[0], k * c[1], k * c[2]);
-      if (i >= 2) indices.push(start, start + i - 1, start + i);
+      let u, v;
+      if (quay) {
+        const a = i >= 2 ? 0.954 : 0.046,
+          // Keep ceramic ridges continuous across the break in the slope.
+          b = i === 0 || i === 3 ? (cell === craft.slate ? 0.76 : 0.954) : 0.046;
+        u = ((cell % 4) + (across ? b : a)) * 0.25;
+        v = ((cell >> 2) + (across ? a : b)) / rows;
+      } else {
+        u = (p[0] - 0.56 * p[2]) * 0.111;
+        v = (p[1] + 0.27 * p[2]) * 0.146;
+      }
+      solid.vertex(p[0], p[1], p[2], u, v, k * c[0], k * c[1], k * c[2]);
+      if (i >= 2) solid.triangle(start, start + i - 1, start + i);
     }
   }
+  const quad = [null, null, null, null];
   function band(lo, hi, shade, light = 1, bottom = 1) {
     for (let i = 0; i < lo.length; i++) {
       const j = (i + 1) % lo.length;
-      face([lo[i], hi[i], hi[j], lo[j]], shade, light, bottom);
+      quad[0] = lo[i];
+      quad[1] = hi[i];
+      quad[2] = hi[j];
+      quad[3] = lo[j];
+      face(quad, shade, light, bottom);
     }
   }
   const poly = (x, y, z, rx, rz, n = 7, turn = 0) =>
     Array.from({ length: n }, (_, i) => [x + cos(turn + (tau * i) / n) * rx, y, z + sin(turn + (tau * i) / n) * rz]);
+  // Extrusions are written to the batch immediately, so repeated
+  // blocks and columns can share the same pair of working rings.
+  function rings(profile) {
+    const ring = () => profile.map(() => [0, 0, 0]);
+    const hi = ring();
+    return { profile, lo: ring(), hi, lid: hi.slice().reverse() };
+  }
+  const box = rings(unitBox);
+  const circles = new Map();
   function column(x, y, z, r, h, c, top = r, n = 7, rx = 0, rz = 0, k = 1) {
-    const hi = poly(x + rx, y + h, z + rz, top, top, n);
-    band(poly(x, y, z, r, r, n), hi, c, k, 0.65);
-    if (top > 0.01) face(hi.reverse(), c, k);
+    if (!circles.has(n)) circles.set(n, rings(poly(0, 0, 0, 1, 1, n)));
+    const { profile, lo, hi, lid } = circles.get(n);
+    for (let i = 0; i < profile.length; i++) {
+      const p = profile[i],
+        a = lo[i],
+        b = hi[i];
+      a[0] = x + p[0] * r;
+      a[1] = y;
+      a[2] = z + p[2] * r;
+      b[0] = x + rx + p[0] * top;
+      b[1] = y + h;
+      b[2] = z + rz + p[2] * top;
+    }
+    band(lo, hi, c, k, 0.65);
+    if (top > 0.01) face(lid, c, k);
   }
   function block(x, y, z, w, h, d, c, k = 1) {
-    const lo = unitBox.map(([a, b]) => [x + (a * w) / 2, y, z + (b * d) / 2]);
-    const hi = lo.map(([a, , b]) => [a, y + h, b]);
+    const { lo, hi, lid } = box;
+    for (let i = 0; i < 4; i++) {
+      const p = unitBox[i],
+        a = lo[i],
+        b = hi[i];
+      a[0] = b[0] = x + (p[0] * w) / 2;
+      a[1] = y;
+      b[1] = y + h;
+      a[2] = b[2] = z + (p[1] * d) / 2;
+    }
     band(lo, hi, c, k, 0.79);
-    face(hi.reverse(), c, k);
+    face(lid, c, k);
   }
   // One continuous indexed bed in the shore draw. Spend the close samples
   // alongside the ship (1.4 x 2.5 m), including both survey fixes at ±14,-79.
@@ -142,6 +248,7 @@ function builder(seed, material, port, quay, leafMaterial, rows = quayRows) {
     const shells = linearColor3D([0xffe4b6, 0xfff2cb, 0xe7d7b7, 0xf2da9f][port] ?? sand);
     const ledge = linearColor3D([0x776c61, 0xc27353, 0x504951, 0x895949][port] ?? rock);
     const meadow = linearColor3D([0x37664d, 0x4d833d, 0x36554b, 0x366238][port] ?? leaf);
+    const tint = [0, 0, 0];
     const outer = [42, 49, 60, 83, 119];
     for (let row = 0; row <= 94; row++) {
       const z = row < 6 ? mix(94, 11, row / 6) : row > 88 ? -194 - (row - 88) * 16 : 11 - (row - 6) * 2.5;
@@ -183,21 +290,24 @@ function builder(seed, material, port, quay, leafMaterial, rows = quayRows) {
         );
         const light = 0.87 + 0.29 * grit + 0.15 * field,
           clear = 1 - smooth(2.1, 8.8, depth);
-        positions.push(x, -depth, z);
-        uvs.push((x - 0.37 * z) * 0.126, (z + 0.37 * x) * 0.126);
         for (let k = 0; k < 3; k++) {
           const patch = mix(mix(shells[k], meadow[k], grass), ledge[k], ridge);
-          colors.push(light * mix(deep[k], patch, clear));
+          tint[k] = light * mix(deep[k], patch, clear);
         }
+        const d = solid.vertex(x, -depth, z, (x - 0.37 * z) * 0.126, (z + 0.37 * x) * 0.126, tint[0], tint[1], tint[2]);
         if (row && col > -32) {
           // Choose the gentler diagonal to keep thin ridges continuous.
-          const d = positions.length / 3 - 1,
+          const positions = solid.positions,
             c = d - 1,
             b = d - stride,
             a = b - 1;
-          if (Math.abs(positions[a * 3 + 1] + depth) < Math.abs(positions[b * 3 + 1] - positions[c * 3 + 1]))
-            indices.push(a, b, d, a, d, c);
-          else indices.push(a, b, c, b, d, c);
+          if (Math.abs(positions[a * 3 + 1] + depth) < Math.abs(positions[b * 3 + 1] - positions[c * 3 + 1])) {
+            solid.triangle(a, b, d);
+            solid.triangle(a, d, c);
+          } else {
+            solid.triangle(a, b, c);
+            solid.triangle(b, d, c);
+          }
         }
       }
     }
@@ -205,11 +315,12 @@ function builder(seed, material, port, quay, leafMaterial, rows = quayRows) {
   // Rotate a whole house, including its gallery and trim, as one lot.
   // Do this once while building the batch, without extra scene nodes.
   function lot(x, z, angle, build) {
-    const start = positions.length;
+    const start = solid.vertices * 3;
     build();
+    const positions = solid.positions;
     const u = cos(angle),
       v = sin(angle);
-    for (let i = start; i < positions.length; i += 3) {
+    for (let i = start; i < solid.vertices * 3; i += 3) {
       const dx = positions[i] - x,
         dz = positions[i + 2] - z;
       positions[i] = x + dx * u - dz * v;
@@ -217,12 +328,12 @@ function builder(seed, material, port, quay, leafMaterial, rows = quayRows) {
     }
   }
   function mesh(name) {
-    const m = new Mesh3D(createGeometry3D({ positions, colors, indices, uvs }), material);
+    const m = new Mesh3D(solid.geometry(), material);
     m.name = name;
     m.castShadow = true;
     m.pickable = false;
-    if (canopy.indices.length && leafMaterial) {
-      const leaves = new Mesh3D(createGeometry3D(canopy), leafMaterial);
+    if (canopy.count && leafMaterial) {
+      const leaves = new Mesh3D(canopy.geometry(), leafMaterial);
       leaves.castShadow = quay;
       leaves.pickable = false;
       leaves.name = quay ? 'Harbour • branches and salt crust' : 'Slope • groves and grasses';
@@ -435,7 +546,13 @@ function roof(b, x, y, z, w, d, h, p) {
         for (let j = 0; j < 5; j++) {
           const l = -1 + 0.4 * j,
             r = l + 0.4;
-          b.face([slope(l, v0), slope(l, v1), slope(r, v1), slope(r, v0)], c, 0.86 + 0.12 * (j % 2));
+          b.face(
+            [slope(l, v0), slope(l, v1), slope(r, v1), slope(r, v0)],
+            b.town ? 0xe7b39e : c,
+            0.77 + 0.085 * (j % 2),
+            0.84,
+            b.town ? craft.terracotta : undefined,
+          );
         }
       }
       b.block(x, y - 0.09, eave, w * 1.1, 0.16, 0.16, frame);
@@ -443,6 +560,8 @@ function roof(b, x, y, z, w, d, h, p) {
     b.block(x, y + h - 0.03, z, w * 1.08, 0.17, 0.21, tile);
     return;
   }
+  const glazed = b.town && p !== 3;
+  const ceramic = p === 2 ? 0x8595af : 0x698ca5;
   const curved = p === 0 || p === 3;
   for (const side of [-1, 1]) {
     const pt = (u, v) => [
@@ -453,8 +572,20 @@ function roof(b, x, y, z, w, d, h, p) {
     for (let i = 0; i < 8; ++i) {
       const a = i / 4 - 1,
         c = a + 0.25;
-      b.face([pt(a, 0), pt(a, 0.45), pt(c, 0.45), pt(c, 0)], tile, 0.8 + (i % 2) * 0.18);
-      b.face([pt(a, 0.45), pt(a, 1), pt(c, 1), pt(c, 0.45)], tile, 1.2 + (i % 2) * 0.13);
+      b.face(
+        [pt(a, 0), pt(a, 0.45), pt(c, 0.45), pt(c, 0)],
+        glazed ? ceramic : tile,
+        0.86 + (i % 2) * 0.08,
+        0.84,
+        glazed ? craft.slate : undefined,
+      );
+      b.face(
+        [pt(a, 0.45), pt(a, 1), pt(c, 1), pt(c, 0.45)],
+        glazed ? ceramic : tile,
+        1.2 + (i % 2) * 0.1,
+        1,
+        glazed ? craft.slate : undefined,
+      );
       const e = pt(a, 0),
         f = pt(c, 0);
       b.face([e, f, [f[0], f[1] - 0.085, f[2]], [e[0], e[1] - 0.085, e[2]]], p === 0 ? gold : frame);
@@ -481,12 +612,17 @@ function roof(b, x, y, z, w, d, h, p) {
 function entrance(b, x, y, z, w, h, p) {
   const [, , , , , tile, frame] = regions[p];
   b.block(x, y, z, w, h, 0.23, dark);
-  for (const s of [-1, 1]) {
-    b.block(x + s * 0.23 * w, y + 0.04, z + 0.13, 0.421 * w, h - 0.12, 0.03, frame, s < 0 ? 0.68 : 0.91);
-    b.block(x + s * 0.23 * w, y + h * 0.57, z + 0.16, 0.31 * w, h * 0.29, 0.053, lamp, 0.78);
-    b.block(x + s * 0.23 * w, y + 0.13, z + 0.16, 0.31 * w, h * 0.36, 0.05, timber);
-    b.block(x + s * 0.092 * w, y + h * 0.47, z + 0.2, 0.063, 0.09, 0.05, gold);
-  }
+  if (b.town) {
+    inset(b, x, y + 0.04, z + 0.13, w * 0.94, h - 0.1, p === 0 ? craft.lion : craft.oak, p === 0 ? 1.25 : 0.57);
+    for (const s of [-1, 1]) b.block(x + s * w * 0.49, y, z + 0.13, 0.09, h, 0.16, frame);
+    b.block(x, y, z + 0.24, w + 0.24, 0.093, 0.41, 0xada393);
+  } else
+    for (const s of [-1, 1]) {
+      b.block(x + s * 0.23 * w, y + 0.04, z + 0.13, 0.421 * w, h - 0.12, 0.03, frame, s < 0 ? 0.68 : 0.91);
+      b.block(x + s * 0.23 * w, y + h * 0.57, z + 0.16, 0.31 * w, h * 0.29, 0.053, lamp, 0.78);
+      b.block(x + s * 0.23 * w, y + 0.13, z + 0.16, 0.31 * w, h * 0.36, 0.05, timber);
+      b.block(x + s * 0.092 * w, y + h * 0.47, z + 0.2, 0.063, 0.09, 0.05, gold);
+    }
   b.block(x, y + h - 0.04, z + 0.14, w + 0.21, 0.09, 0.4, timber);
   b.block(x, y + h + 0.04, z + 0.11, w + 0.33, 0.08, 0.57, tile);
 }
@@ -511,6 +647,9 @@ function floor(b, x, y, z, w, d, h, p, street = false) {
   b.block(x, y, z, w, h, d, wall, 0.86);
   b.block(x, y + h - 0.26, z, w + 0.14, 0.26, d + 0.14, frame, 0.73);
   const count = street ? 3 : Math.max(2, Math.round(w / 1.5));
+  const quayShop = street && (p === 1 || p === 3 || (p === 0 && (x === 0.62 || x === 17 || x === -5 || x === 24)));
+  if (b.town && p === 0 && (street || y > 6)) arcadeBeam(b, x, y + h, z + d / 2, w, count, frame);
+  if (b.town && street) inset(b, x, y + 0.014, z + d / 2 + 0.012, w, 0.36, craft.oak, 0.42);
   for (let i = 0; i <= count; ++i) {
     const a = x - w / 2 + (w * i) / count;
     b.block(a, y, z + d / 2, 0.135, h, 0.2, frame);
@@ -519,6 +658,54 @@ function floor(b, x, y, z, w, d, h, p, street = false) {
         lit = b.rand() > 0.75;
       if (street && i === Math.floor(count / 2)) {
         entrance(b, u, y, z + d / 2 + 0.04, (0.82 * w) / count, Math.min(h * 0.79, 2.35), p);
+        continue;
+      }
+      if (b.town) {
+        const bay = w / count,
+          front = z + d / 2;
+        const shop = p === 1 ? craft.spice : x < 1 ? craft.silk : craft.porcelain;
+        if (quayShop && i === (x < 1 ? 0 : 2)) {
+          inset(b, u, y + 0.13, front + 0.026, 0.91 * bay, h - 0.56, shop, 1.53);
+          b.block(u, y + 0.08, front + 0.13, bay - 0.09, 0.16, 0.36, timber);
+          if (p === 0) {
+            // Merchandise comes forward of the recessed counter so that a
+            // camera pan reveals the side of a silk bolt or a porcelain jar.
+            b.block(u, y + 0.2, front + 0.2, bay * 0.86, 0.45, 0.37, frame, 0.76);
+            b.block(u, y + 0.64, front + 0.2, bay * 0.92, 0.064, 0.46, timber);
+            for (const s of [-1, 0, 1]) {
+              const pos = u + s * 0.37;
+              if (shop === craft.silk) {
+                b.block(
+                  pos,
+                  y + 0.71,
+                  front + 0.26,
+                  0.325,
+                  0.55 + 0.084 * s,
+                  0.23,
+                  [0x1b6f74, 0xe7ba6d, 0xa72a1a][s + 1],
+                );
+                b.block(pos, y + 0.84, front + 0.26, 0.34, 0.046, 0.241, gold);
+              } else {
+                b.column(pos, y + 0.71, front + 0.24, 0.089, 0.22, 0xe4e3dc, 0.164, 7);
+                b.column(pos, y + 0.93, front + 0.24, 0.164, 0.14, 0x8eb6ce, 0.069, 7);
+                b.column(pos, y + 1.07, front + 0.24, 0.068, 0.076, 0xe4e3dc, 0.083, 7);
+              }
+            }
+          }
+        } else {
+          inset(
+            b,
+            u,
+            y + 0.185 * h,
+            front + 0.031,
+            0.72 * bay,
+            h * 0.58,
+            p === 1 ? craft.shutter : lit ? craft.paper : craft.screen,
+            lit ? 1.02 : 1.32,
+          );
+          b.block(u, y + 0.165 * h, front + 0.09, 0.8 * bay, 0.077, 0.22, timber);
+          b.block(u, y + 0.76 * h, front + 0.075, 0.79 * bay, 0.061, 0.19, frame);
+        }
         continue;
       }
       pane(b, u, y + 0.21 * h, z + d / 2 + 0.045, (0.59 * w) / count, h * 0.54, dark);
@@ -543,9 +730,10 @@ function floor(b, x, y, z, w, d, h, p, street = false) {
           [a, y + 0.676 * h, u + r],
           [a, y + 0.297 * h, u + r],
         ],
-        lamp,
-        0.36,
-        0.48,
+        b.town ? 0xffeed8 : lamp,
+        b.town ? 0.95 : 0.36,
+        0.69,
+        b.town ? craft.screen : undefined,
       );
     }
     b.block(sx, y + 0.24 * h, z, 0.19, 0.073, d * 0.48, frame, 0.71);
@@ -566,7 +754,9 @@ export function buildIslet(kind, port, material, leafMaterial) {
 }
 
 export function buildQuay(port, material, leafMaterial) {
-  const b = builder(73 + port, material, port, true, leafMaterial);
+  const b = builder(73 + port, material, port, true, leafMaterial, quayRows, 65536);
+  b.town = true;
+  b.port = port;
   if (port >= 4) {
     buildForeignTown(b, port, tree, crag);
   } else {
@@ -711,7 +901,11 @@ function mountains(b, p, side) {
       along = extent * (u - 0.5),
       q = side * 7 + p * 3;
     const elevation =
-      5 + noise(u * 6.5, 11 + q) * 16 + noise(u * 25, 32 + q) * 7 + noise(u * 53, 13 + q) * 3.9 + noise(u * 98, q) * 1.8;
+      5 +
+      noise(u * 6.5, 11 + q) * 16 +
+      noise(u * 25, 32 + q) * 7 +
+      noise(u * 53, 13 + q) * 3.9 +
+      noise(u * 98, q) * 1.8;
     const row = [];
     for (let j = 0; j < 5; j++) {
       const range = [0, 0.27, 0.66, 0.91, 1][j];

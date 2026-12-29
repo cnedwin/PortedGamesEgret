@@ -11,17 +11,26 @@ const tau = Math.PI * 2;
 
 // A single atlas with a small gutter for mip filtering. Each facade quad maps
 // to one tile. The cliff material samples a contiguous field in world space.
-export const quayRows = 6;
+export const quayRows = 10;
 const windowPane = [67, 58, 50, 255],
   stucco = [209, 183, 143, 255];
 const flatNormal = [128, 128, 255, 255],
   matte = [255, 210, 0, 255];
 
-// The two old swatch rows stay at the top. Fill the lower four with
+// The two old swatch rows stay at the top. Fill the lower facade rows with
 // recessed windows until the shared wall art arrives (also used offline).
 export function loadCityWalls(game, material) {
+  // Both loads start without blocking the first frame. Write only the
+  // destination rows, regardless of which texture finishes first.
+  return Promise.all([
+    install(game, material, new URL('../../assets/harbour-walls.webp', import.meta.url), 2),
+    install(game, material, new URL('../../assets/harbour-craft.webp', import.meta.url), 6),
+  ]);
+}
+
+function install(game, material, url, row) {
   return game
-    .loadTexture(new URL('../../assets/harbour-walls.webp', import.meta.url).href)
+    .loadTexture(url.href)
     .then((tex) => {
       try {
         const map = material.map;
@@ -29,7 +38,7 @@ export function loadCityWalls(game, material) {
         const image = tex.value.imageData;
         if (image.width !== map.source.width || image.height !== image.width) throw new Error('Port wall atlas size');
         const pixels = copyImageData2DPixels(image);
-        map.source.data.set(pixels, map.source.data.length - pixels.length);
+        map.source.data.set(pixels, row * (pixels.length / 4));
         map.touch();
       } finally {
         tex.release();
@@ -138,7 +147,7 @@ function material(quay, town) {
       normal[i * 4 + 1] = byte(0.5 + dy * f);
       normal[i * 4 + 2] = byte(0.5 + 0.436 * f);
     }
-  for (let y = base, i = base * width * 4; y < height; y++) {
+  for (let y = base, i = base * width * 4; y < Math.min(height, cell * 6); y++) {
     for (let x = 0; x < width; x++, i += 4) {
       const u = x % (cell / 3),
         v = y % (cell / 2);
@@ -146,6 +155,21 @@ function material(quay, town) {
       albedo.set(glass ? windowPane : stucco, i);
       normal.set(flatNormal, i);
       surface.set(matte, i);
+    }
+  }
+  // Copy scanlines of the local material before the optional craft sheet
+  // arrives. Keep timber, stone and ceramic relief even if it never arrives.
+  if (town) {
+    const swatches = [3, 3, 2, 1, 2, 2, 2, 7, 1, 1, 4, 2, 3, 3, 2, 2];
+    for (let tile = 0; tile < swatches.length; tile++) {
+      const source = swatches[tile];
+      for (let row = 0; row < cell; row++) {
+        const src = (((source >> 2) * cell + row) * width + (source % 4) * cell) * 4;
+        const dst = (((6 + (tile >> 2)) * cell + row) * width + (tile % 4) * cell) * 4;
+        albedo.copyWithin(dst, src, src + 4 * cell);
+        normal.copyWithin(dst, src, src + 4 * cell);
+        surface.copyWithin(dst, src, src + 4 * cell);
+      }
     }
   }
   const tex = (data, colorSpace) => new Texture3D({ width, height, data }, { colorSpace });

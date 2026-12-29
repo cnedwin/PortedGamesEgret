@@ -2,6 +2,8 @@
 // Each plan places the first lane behind the local waterfront. Cross sections
 // are the skyline of the *ground* from west to east, in metres. Leave saddles
 // between quarters so that a second ridge shows through the first one.
+import { craft, inset } from './quay-craft.mjs';
+
 const plans = [
   // Roof family, first lane, hill profile, landmark lot, courtyard frequency.
   ['eaves', 36, [9, 15, 10, 14, 8, 13, 9], 6, 0.09], // Quanzhou
@@ -52,6 +54,9 @@ function roof(b, x, y, z, w, d, rise, color, kind, light) {
   }
   if (kind === 'eaves' || kind === 'tier') {
     const curve = kind === 'eaves';
+    const grey = curve && (color & 255) >= (color >> 16) * 0.8;
+    const clay = grey ? 0x7b94ae : 0xe4b49a;
+    const cell = grey ? craft.slate : craft.terracotta;
     const copper = curve ? 0xc49251 : 0x794024;
     for (const side of [-1, 1]) {
       const p = (u, v) => [
@@ -62,8 +67,8 @@ function roof(b, x, y, z, w, d, rise, color, kind, light) {
       for (let i = -2; i < 2; i++) {
         const u = i / 2,
           t = u + 0.5;
-        b.face([p(u, 0), p(u, 0.44), p(t, 0.44), p(t, 0)], color, light * 0.8);
-        b.face([p(u, 0.44), p(u, 1), p(t, 1), p(t, 0.44)], color, light * 1.19);
+        b.face([p(u, 0), p(u, 0.44), p(t, 0.44), p(t, 0)], clay, light * 0.81, 0.76, cell);
+        b.face([p(u, 0.44), p(u, 1), p(t, 1), p(t, 0.44)], clay, light * 1.09, 0.99, cell);
         const low = (u) => {
           const pt = p(u, 0);
           pt[1] -= 0.13;
@@ -116,12 +121,13 @@ function roof(b, x, y, z, w, d, rise, color, kind, light) {
     if (!(i % 2)) plane.push(ridge[1 - (i >> 1)]);
     plane.push(corners[(i + 1) % 4]);
     const gable = end && i % 2 === 1;
+    const slate = kind === 'gable' && (color & 255) > color >> 16;
     b.face(
       plane,
-      gable ? 0x915745 : color,
+      gable ? 0x915745 : kind === 'palm' ? color : slate ? 0x9daabc : 0xe4bca7,
       light * [0.77, 0.89, 1.1, 0.85][i],
       0.68,
-      kind === 'palm' ? 7 : gable ? 4 : 1,
+      kind === 'palm' ? 7 : gable ? 4 : slate ? craft.slate : craft.terracotta,
     );
   }
   if (end) {
@@ -276,6 +282,24 @@ function residence(b, x, y, z, w, d, h, index, light, stone, trim, balcony) {
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4;
     b.face([base[i], upper[i], upper[j], base[j]], 0xfffbf2, light * (i % 2 ? 0.81 : 1.03), 0.77, 8 + index);
+  }
+  // Recessed stalls along the lower trading lanes. Upper streets stay
+  // quieter and retain the full local facade instead of a repeating shop.
+  if (z > -52 && h >= 3.6 && sin(x * 7.2 + z) > 0.19) {
+    const kind = plans[b.port][0];
+    const stall =
+      kind === 'eaves'
+        ? x > 0
+          ? craft.porcelain
+          : craft.silk
+        : kind === 'dome'
+          ? craft.arch
+          : kind === 'tier' || kind === 'palm'
+            ? craft.spice
+            : craft.fruit;
+    const front = z + d / 2 + 0.045;
+    inset(b, x, y, front, 0.56 * w, h * 0.419, stall, light * 1.19);
+    inset(b, x, y + 0.419 * h, front + 0.015, w * 0.67, 0.14, craft.oak, 0.38);
   }
   // A projecting gallery casts a narrow dark seam across the sunlit wall.
   if (balcony) {
