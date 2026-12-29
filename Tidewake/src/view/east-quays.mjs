@@ -1,3 +1,5 @@
+import { craft, inset } from './quay-craft.mjs';
+
 // The front edge is the tide line, not a common plinth. The height, bends
 // and openings in it determine where boats, steps and streets can meet.
 const oak = 0x613a29,
@@ -71,6 +73,7 @@ export function buildEast(b, p, kit) {
         column(a, y + h, e, 0.066, 0.08, plank, 0.13, 6);
       } else {
         block(a, y, e, 0.62, h, 0.54, plank);
+        if (b.town && i < 4) inset(b, a, y, e + 0.278, 0.61, h, craft.oak, 0.93, 0xe0be98);
         for (const s of both) block(a + s * 0.214, y, e, 0.06, h + 0.01, 0.57, oak);
       }
     }
@@ -292,6 +295,12 @@ export function buildEast(b, p, kit) {
   }
   function screen(x, y, z, w, h, rows, cols, c) {
     block(x, y, z, w, h, 0.11, ink);
+    if (b.town && p === 7) {
+      inset(b, x, y, z + 0.071, w + 0.29, h, craft.shutter);
+      block(x, y - 0.054, z + 0.11, w + 0.31, 0.092, 0.26, wall);
+      return;
+    }
+    if (b.town) inset(b, x, y, z + 0.071, w, h, p === 4 ? craft.arch : craft.screen, 1.21);
     for (let j = 1; j < cols; j++) block(x + w * (j / cols - 0.5), y, z + 0.08, 0.05, h, 0.08, c);
     for (let i = 0; i <= rows; i++) block(x, y + (h * i) / rows, z + 0.08, w, 0.05, 0.08, c);
   }
@@ -326,6 +335,9 @@ export function buildEast(b, p, kit) {
     ]) {
       block(x, 1.6, z, w, 2.94, 4, stone);
       cap(x, 4.54, z, w + 0.21, 4.32, sand);
+      if (b.town)
+        for (let j = 0; j < w; j += 4)
+          inset(b, x - w / 2 + j + 2, 1.61, z + 2.023, 4, 2.92, craft.limestone, 0.88, 0xbca182);
       for (let j = 0; j < w; j++) block(x - w / 2 + j + 0.5, 4.7, z + 1.8, 0.68, 0.48, 0.52, stone);
       for (let j = 1; j < w; j += 2) block(x - w / 2 + j, 3.22, z + 2, 0.43, 0.49, 0.14, ink);
     }
@@ -493,13 +505,16 @@ export function buildEast(b, p, kit) {
             [x, g + 3.2, z + 2.8],
             [a, g - 0.2, z + 2.8],
           ],
-          tile,
+          b.town ? 0xe9b5a0 : tile,
           t > 0 ? 1.12 : 0.76,
+          0.84,
+          b.town ? craft.terracotta : undefined,
         );
         column(a, g - 0.24, z + 2.81, 0.119, 3.95, plank, 0.09, 6, -t * (w / 2 + 1.1));
         block(x + t * w * 0.22, h + 0.77, v, 0.74, 1.3, 0.15, ink);
         block(x + t * w * 0.22, h + 1.81, v + 0.17, 1, 0.26, 0.52, sand);
       }
+      if (b.town) inset(b, x, h + 0.2, v, 1.19, 2.08, x === -12 ? craft.silk : craft.oak, x === -12 ? 1.4 : 0.56);
       for (let i = 0; i <= 9; i++) block(x + (i / 9 - 0.5) * w, h + 0.18, z + 2.89, 0.078, 0.81, 0.087, wood);
       block(x, h + 0.96, z + 2.89, w, 0.09, 0.14, plank);
     }
@@ -588,6 +603,10 @@ export function buildEast(b, p, kit) {
       for (let j = 0; j < 8; j++) {
         const x = 7.33 + w * ((j + 0.5) / 8 - 0.5);
         block(x, y + 0.23, z + d / 2, w * 0.098, h - 0.63, 0.11, ink);
+        if (b.town && i === 0 && j !== 0 && j !== 7) {
+          const cell = j === 2 ? craft.spice : j === 5 ? craft.silk : craft.screen;
+          inset(b, x, y + 0.24, z + d / 2 + 0.07, w * 0.11, h - 0.65, cell, 1.39);
+        }
         column(x + w / 16, y, z + d / 2 + 0.38, 0.105, h, plank, 0.12, 6);
       }
       cap(7.33, y, z, w + 0.83, d + 1.42, plank);
@@ -763,7 +782,14 @@ export function buildEast(b, p, kit) {
           [3.62, 3.87, 0, 0, sand],
           [3.87, 4.35, 0, 0, stone],
         ]) {
-          face([pt(i, l, a), pt(i, h, e), pt(i + 1, h, e), pt(i + 1, l, a)], c, i % 3 === 1 ? 0.93 : 1, 0.67);
+          const masonry = b.town && l === 0.63;
+          face(
+            [pt(i, l, a), pt(i, h, e), pt(i + 1, h, e), pt(i + 1, l, a)],
+            masonry ? 0xae9c85 : c,
+            i % 3 === 1 ? 0.93 : 1,
+            0.67,
+            masonry ? craft.limestone : undefined,
+          );
         }
         const [x, , z] = pt(i + 0.5, 0, 0);
         block(x, -0.6, z - 3.44, w + 0.02, 4.68, 6.42, stone);
@@ -852,6 +878,7 @@ export function buildEast(b, p, kit) {
           h = y + 1.31 + j * 0.46;
         block(a, y * 0.43, z - 1, 1.25, h - y * 0.43, 2.2, sand);
         cap(a, h, z - 1, 1.3, 2.52, wall);
+        if (b.town) inset(b, a, h - 2.38, z + 0.112, 1.25, 2.37, craft.limestone, 1, 0xc99468);
         for (const t of both) block(a + 0.32 * t, h + 0.19, z, 0.4, 0.51, 0.5, sand);
         block(a, h - 0.74, z + 0.12, 0.18, 0.46, 0.23, ink);
       }
@@ -871,6 +898,16 @@ export function buildEast(b, p, kit) {
           h = 0.75 + y * j * 0.063;
         block(a, -0.46, v - 0.41, 0.45, h + 0.46, 2.27, stone);
         cap(a, h, v - 0.41, 0.45, 2.32, sand);
+        if (b.town) {
+          // Match the lower retaining wall to the sloping upper parapet.
+          const n = Math.ceil(h / 1.31);
+          for (let k = 0; k < n; k++)
+            inset(b, a, (k * h) / n, v + 0.74, 0.4, h / n, craft.limestone, 0.79, 0xb68a6f);
+          if (j % 3 === 0) {
+            block(a, h + 0.19, v + 0.66, 0.24, 0.64, 0.21, wall);
+            cap(a, h + 0.83, v + 0.66, 0.28, 0.28, sand);
+          }
+        }
       }
     }
     fort(6.94, -23, 6.73, 1);
@@ -928,6 +965,9 @@ export function buildEast(b, p, kit) {
         const y = 1.71 + 1.87 * j,
           w = 3.24 - j * 0.086;
         block(x, y, z, w, 1.87, 3.5, j < 1 ? stone : i % 2 ? earth : 0xcc7748);
+        if (b.town) {
+          inset(b, x, y + 0.024, z + 1.757, w, 1.67, craft.limestone, 0.91, i % 2 ? 0xba7c63 : 0xefba9c);
+        }
         arc(x, y + 0.25, z + 1.75, w * 0.9, 1.27, 3, wall);
         cap(x, y + 1.74, z, w + 0.21, 3.67);
       }
@@ -984,6 +1024,7 @@ export function buildEast(b, p, kit) {
       const x = 5.77 + 2.45 * j;
       for (const t of both) column(x + t, -0.43, -16.1, 0.086, 4.4, oak, 0.079, 5);
       roof(x, 3.96, -16.1, 2.61, 3.41, 1.17, [sea, wall, earth][j]);
+      if (b.town) inset(b, x, 1.76, -16.12, 1.94, 2.2, [craft.spice, craft.arch, craft.fruit][j], 1.36);
       cargo(x - 0.87, 1.76, -15.48, 4, true);
     }
     hand(7.84, 1.76, -13.69, wall, true);
@@ -1018,6 +1059,9 @@ export function buildEast(b, p, kit) {
       for (const t of both) {
         block(x + t * (r + 0.26), y, z, 0.51, h, 0.91, stone);
         cap(x + t * (r + 0.26), y + h - 0.11, z, 0.78, 1.16, sand);
+        if (b.town)
+          for (let j = 0; j < 3; j++)
+            inset(b, x + t * (r + 0.26), y + (j * h) / 3, z + 0.47, 0.51, h / 3, craft.limestone, 0.76, 0xeacaae);
       }
       const ring = (j, w, d) => [x + cos((j * PI) / 14) * w, y + h + sin((j * PI) / 14) * w, z + d];
       for (let i = 0; i < 14; i++) {
@@ -1164,6 +1208,9 @@ export function buildEast(b, p, kit) {
     block(8, 10.11, -15.13, 0.91, 0.16, 0.15, ink);
     arc(8, 1.94, -15.28, 3.26, 3.49, 1, sand);
     block(8, 1.94, -15.24, 2, 2.53, 0.21, sea);
+    if (b.town) {
+      inset(b, 8, 5.96, -15.111, 0.68, 0.89, craft.arch, 0.71);
+    }
     block(8, 5.94, -15.23, 0.73, 0.93, 0.21, ink);
     landing(8, -11.51, 3.51, 1.91, 8, sand);
     for (const t of both) {

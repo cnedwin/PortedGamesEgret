@@ -1,3 +1,5 @@
+import { craft, inset } from './quay-craft.mjs';
+
 // Pairs follow the voyage chart. The quay, offshore rocks and seabed sample
 // one palette, but each settlement has its own skyline and waterfront.
 import { porter, sampan } from './port-towns.mjs';
@@ -127,6 +129,10 @@ function arches(b, x, y, z, w, h, n, c) {
       z + 0.016,
     ]);
     b.face([[a - r, y, z + 0.016], ...pts, [a + r, y, z + 0.016]], dark, 0.82);
+    // A lattice stands back from the stone surround. Leave open water
+    // passages, belfries and the smaller bays in shadow.
+    if (b.town && (b.port === 8 || b.port === 9 || b.port === 17) && h > 1 && r > 0.34 && i % 2 === 0)
+      inset(b, a, y, z + 0.026, r * 1.78, h - r * 0.59, craft.arch, y < 0.5 ? 0.48 : 0.93);
     for (let j = 1; j < pts.length; j++) {
       const out = ([u, v]) => [u + (u - a) * 0.17, v + 0.13 * r, z + 0.041];
       b.face([pts[j - 1], out(pts[j - 1]), out(pts[j]), pts[j]], c, 1.15);
@@ -186,18 +192,29 @@ function hip(b, x, y, z, w, d, h, c) {
   const e = w / 2,
     v = d / 2,
     r = w * 0.31;
+  // Lay the water-facing pitch in short runs so the roof tiles keep
+  // their size across cottages and wide warehouses. Cloth is never tiled.
+  const tiled = b.town && (c === foreignRegions[b.port - 4]?.[5] || c === 0x4b4241 || b.port === 22);
+  const slate = c === 0x415462 || b.port === 12 || b.port === 26;
   for (const s of [-1, 1]) {
-    b.face(
-      [
-        [x - e, y, z + s * v],
-        [x - r, y + h, z],
-        [x + r, y + h, z],
-        [x + e, y, z + s * v],
-      ],
-      c,
-      1.12,
-      0.66,
-    );
+    const glazed = tiled && s > 0 && z > -37;
+    const runs = glazed ? Math.max(1, Math.round(w / 2.65)) : 1;
+    for (let i = 0; i < runs; i++) {
+      const l = (2 * i) / runs - 1,
+        u = (2 * (i + 1)) / runs - 1;
+      b.face(
+        [
+          [x + l * e, y, z + s * v],
+          [x + l * r, y + h, z],
+          [x + u * r, y + h, z],
+          [x + u * e, y, z + s * v],
+        ],
+        glazed ? (slate ? 0x9eafc1 : 0xebb19b) : c,
+        glazed ? 0.93 + 0.06 * (i % 2) : 1.12,
+        0.66,
+        glazed ? (slate ? craft.slate : craft.terracotta) : undefined,
+      );
+    }
     b.face(
       [
         [x + s * e, y, z - v],
@@ -257,6 +274,12 @@ function quayHouse(b, x, y, z, w, h, p, region, style, detail = true) {
     const a = x + ((i + 0.5) / n - 0.5) * w;
     for (let j = 0; j < Math.floor(h / 1.6); j++) {
       const u = top - (j + 1) * 1.61 + 0.24;
+      if (b.town && z > -32 && (i + j + p) % 3 === 0 && u > y + 1.43 && style !== 'gables') {
+        const cell = style === 'flat' ? craft.arch : style === 'stilt' ? craft.screen : craft.shutter;
+        inset(b, a, u, front + 0.03, Math.min(0.89, (0.93 * w) / n), 1.02, cell, 1.12);
+        b.block(a, u - 0.053, front, 0.86, 0.08, 0.23, frames);
+        continue;
+      }
       b.block(a, u, front, 0.51, 0.94, 0.095, dark, 0.76);
       if (!detail) {
         const v = front + 0.06;
@@ -293,7 +316,10 @@ function quayHouse(b, x, y, z, w, h, p, region, style, detail = true) {
     for (let i = 0; i < 8; i++)
       b.block(x + (i / 7 - 0.5) * w, top - 1.51, front + 0.57, 0.072, i % 7 ? 0.56 : 1.53, 0.072, frame);
     b.block(x, top - 0.98, front + 0.57, w + 0.17, 0.067, 0.084, frame);
-  } else b.block(x, y, front + 0.09, 0.8, 1.47, 0.18, oak);
+  } else {
+    b.block(x, y, front + 0.09, 0.8, 1.47, 0.18, oak);
+    if (b.town) inset(b, x, y, front + 0.192, 0.77, 1.45, craft.oak, 0.81, frames);
+  }
 }
 
 // Survey beacons reused by the coastal run and the port approach. Their flat

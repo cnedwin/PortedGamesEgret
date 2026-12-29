@@ -1,3 +1,5 @@
+import { craft, inset } from './quay-craft.mjs';
+
 // Eight different approaches to land. Geometry is baked once per arrival:
 // signs, paint and shutters sit on the same atlas as the stone and joinery.
 const { sin, cos, PI } = Math;
@@ -140,6 +142,11 @@ function street(b, k, x, y, z, n, w, colors, style, base = 2) {
       for (let m = 0; m < columns; m++) {
         const u = a + w * ((m + 0.5) / columns - 0.5);
         if (detail) {
+          if (b.town && v > -30 && (m + j + i) % 3 === 0) {
+            inset(b, u, r + 0.19, f + 0.033, 0.93, 1.16, craft.shutter, 1.18);
+            b.block(u, r + 0.13, f + 0.08, 0.97, 0.08, 0.19, plaster);
+            continue;
+          }
           glazing(b, u, r + 0.23, f, 0.53, 1.07, plaster);
           if (style === 'shutters')
             for (const s of sides) paint(b, u + s * 0.37, r + 0.21, f + 0.023, 0.17, 1.07, i % 2 ? frame : sea);
@@ -205,10 +212,20 @@ function market(b, k, x, y, z, c, goods) {
       color,
     );
   }
+  // Leave the fishmongers open to the sea. Dry-goods stalls have
+  // a timber backing, with one shelf of wares behind the vendor.
+  if (b.town && b.port !== 13 && x > -10) {
+    const stock = b.port === 17 ? craft.spice : b.port === 15 ? craft.porcelain : craft.fruit;
+    const cell = c === sea ? craft.oak : stock;
+    b.block(x, y, z - 0.76, 3.29, 2.21, 0.1, oak);
+    inset(b, x - 0.49, y + 0.02, z - 0.69, 2.18, 2.17, cell, cell === craft.oak ? 0.67 : 1.36);
+    inset(b, x + 1.1, y + 0.02, z - 0.69, 0.96, 2.17, craft.oak, 0.53);
+  }
   for (let i = -1; i <= 1; i++) {
     const a = x + i * 0.94;
     b.block(a, y, z + 0.5, 0.91, 0.55, 0.64, oak);
-    for (let j = 0; j < 3; j++) paint(b, a, y + 0.04 + j * 0.17, z + 0.825, 0.85, 0.14, 0xb97845);
+    if (b.town) inset(b, a, y + 0.018, z + 0.834, 0.87, 0.52, craft.oak, 0.93);
+    else for (let j = 0; j < 3; j++) paint(b, a, y + 0.04 + j * 0.17, z + 0.825, 0.85, 0.14, 0xb97845);
     for (let j = -1; j <= 1; j++)
       b.column(a + j * 0.26, y + 0.51, z + 0.57, 0.18, 0.23 + b.rand() * 0.09, goods[i + 1], 0.095, 5);
   }
@@ -354,6 +371,7 @@ function doors(b, x, y, z, w, h) {
     const v = (i - 3.5) / 8;
     paint(b, x + v * w, y, z, w * 0.117, h * (1 - 0.85 * v * v), oak, i % 2 ? 1.14 : 0.94);
   }
+  if (b.town) inset(b, x, y, z + 0.007, w * 0.91, h * 0.84, b.port === 17 ? craft.arch : craft.oak, 0.81);
   for (const v of [0.18, 0.57])
     for (const s of sides) {
       paint(b, x + w * 0.256 * s, y + h * v, z + 0.013, w * 0.4, 0.058, iron);
@@ -469,6 +487,7 @@ function capeTown(b, k) {
     }
     glazing(b, x, h + 1.25, roof + 0.22, 0.77, 0.84, frame);
     b.block(x, 1, roof, 1.28, 2.31, 0.2, frame);
+    if (b.town) inset(b, x, 1.04, roof + 0.12, 1.14, 2.21, craft.oak, 0.79);
     for (const s of sides)
       for (const u of [0.2, 0.384]) {
         const a = x + s * w * u;
@@ -855,11 +874,19 @@ function alexandria(b, k) {
     z = -24.61;
   bastion(b, x, -1.4, z, 10.84, 3.51, rock, 9.61, 8);
   terrace(b, x, 2.1, z, 15.84, 2.67, 12.34, 0xc09a62);
+  if (b.town)
+    for (const side of sides)
+      for (let j = 0; j < 3; j++)
+        inset(b, x + side * (1.57 + (j + 0.5) * 2.11), 2.13, z + 6.184, 2.11, 2.31, craft.limestone, 1.04, 0xe2be89);
   crenels(b, x, 4.77, z + 6.07, 15.81, sand);
   k.arches(b, x, 2.16, z + 6.19, 3.1, 2.42, 1, plaster);
   for (const s of sides)
     for (let j = 0; j < 6; j++) paint(b, x + s * (2.13 + j * 0.93), 3.67, z + 6.2, 0.21, 0.5, iron);
   terrace(b, x, 4.77, z, 8.86, 7.06, 8.35, sand);
+  if (b.town)
+    for (let i = -1; i <= 1; i++)
+      for (let j = 0; j < 3; j++)
+        inset(b, x + i * 2.05, 4.79 + j * 2.23, z + 4.184, 2.05, 2.23, craft.limestone, 1.2, 0xffedd0);
   crenels(b, x, 11.81, z + 4.09, 8.86, plaster);
   for (const s of sides)
     for (const u of sides) {
