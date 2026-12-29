@@ -29,9 +29,9 @@ export function createAtlas(game, layer, app) {
     group.visible = false;
     earth.hide();
   }
-  function draw(ui, x, y, size, from, to, fraction, labels, choose, world, focus, overview = false) {
+  function draw(ui, x, y, size, from, to, fraction, labels, choose, world, focus, overview = false, desk = 0, mapWidth = size) {
     if (overview || from >= 4 || to >= 4)
-      return earth.draw(ui, x, y, size, from, to, fraction, labels, world, focus, overview, choose);
+      return earth.draw(ui, x, y, size, from, to, fraction, labels, world, focus, overview, choose, desk);
     prepare();
     if (!printed) return;
     group.visible = true;
@@ -40,7 +40,7 @@ export function createAtlas(game, layer, app) {
     printed.scaleX = printed.scaleY = size / 1200;
     const path = route(from, to),
       small = size < 315;
-    const key = [from, to, size, fraction, world?.day, focus?.id, focus?.pirate].join(':');
+    const key = [from, to, size, fraction, world?.day, focus?.id, focus?.pirate, desk, mapWidth].join(':');
     const g = symbols.graphics;
     const mark = (cx, cy, r, color) => g.beginFill(color).drawCircle(cx, cy, r).endFill();
     if (last !== key) {
@@ -69,13 +69,32 @@ export function createAtlas(game, layer, app) {
       const [cx, cy] = project(pt, size),
         active = id === to,
         home = id === from;
-      const w = small ? 52 : Math.min(88, size * 0.2),
-        h = small ? 24 : 31;
-      const tx = Math.max(7, Math.min(size - w - 7, id === 1 || id === 2 ? cx - w / 2 : cx - w - 10));
-      const ty = Math.max(
+      const w = desk ? Math.min(88 * desk, Math.max(70 * desk, size * 0.2)) : small ? 52 : Math.min(88, size * 0.2),
+        h = desk ? Math.min(33 * desk, Math.max(24 * desk, size * 0.1)) : small ? 24 : 31,
+        font = desk ? (size < 275 * desk ? 13 : 15) * desk : small ? 13 : 15,
+        target = desk ? 44 * desk : Math.max(36, h);
+      let tx = Math.max(7, Math.min(size - w - 7, id === 1 || id === 2 ? cx - w / 2 : cx - w - 10));
+      let ty = Math.max(
         8,
         Math.min(size - h - 8, id === 0 ? cy - h - 1 : id === 1 || id === 2 ? cy - h - 10 : cy - h / 2),
       );
+      // Preserve the plotted port and the chart scale. Stagger the callouts
+      // independently of the route so neighbouring touch targets never meet.
+      if (desk) {
+        const limit = size - 23 * desk;
+        if (size < 157 * desk) {
+          const dx = Math.max(3 * desk, Math.min(mapWidth / 2 - w - 2 * desk, size * 0.25));
+          tx = size / 2 + (id === 0 || id === 1 ? -w - dx : dx);
+          const offset = Math.max(23 * desk, size / 2 - 23 * desk);
+          ty = size / 2 + (id === 0 || id === 2 ? -offset : offset) - h / 2;
+        } else {
+          const middle = Math.min(size * 0.535, limit - 46 * desk);
+          tx = id === 2 ? Math.min(size - w - 4 * desk, cx - w / 2) : Math.max(4 * desk, cx - w - 8 * desk);
+          const center = [Math.min(middle - 46 * desk, cy - h / 2), Math.max(middle + 46 * desk, cy - h / 2 - 6 * desk),
+            cy - h / 2 - 7 * desk, middle][id];
+          ty = Math.max(23 * desk, Math.min(limit, center)) - h / 2;
+        }
+      }
       const color = home ? 0x7ffce2 : active ? 0xffcf77 : 0xf9f0ce;
       if (symbols.labelsKey !== key) {
         g.lineStyle(1.25, 0x282a2b)
@@ -95,15 +114,15 @@ export function createAtlas(game, layer, app) {
           'sailTo' + id,
           labels[id],
           x + tx - 1,
-          y + ty - (Math.max(36, h) - h) / 2,
+          y + ty - (target - h) / 2,
           w + 2,
-          Math.max(36, h),
+          target,
           () => choose(id),
           4,
           '',
-          small ? 13 : 15,
+          font,
         );
-      else ui.text(labels[id], x + tx + 3, y + ty, w - 6, h, small ? 13 : 15, color, 0.5, true);
+      else ui.text(labels[id], x + tx + 3, y + ty, w - 6, h, font, color, 0.5, true);
     }
     // Keep the map static while the HUD updates. A pennant is anchored at the
     // actual position, with an offset for fleets sharing a berth.
@@ -161,7 +180,7 @@ function createEarth(game, layer, app) {
   const sheet = group.addChild(game.scope.use(new DisplayObjectContainer()));
   const graphics = group.addChild(game.scope.use(new Sprite())).graphics;
   let ready, parts, oldKey;
-  function draw(ui, x, y, size, from, to, fraction, labels, world, focus, overview, choose) {
+  function draw(ui, x, y, size, from, to, fraction, labels, world, focus, overview, choose, desk) {
     if (!parts) {
       ready ??= game
         .loadTexture(new URL('../assets/earth.jpg', import.meta.url).href)
@@ -180,11 +199,11 @@ function createEarth(game, layer, app) {
     const { h, project } = m;
     const lang = app.c.lang,
       zh = lang === 'zh',
-      band = size < 246 ? 24 : 34;
+      band = desk ? 22 * desk : size < 246 ? 24 : 34;
     group.visible = true;
     group.x = x;
     group.y = y + (size - h) * 0.5;
-    const key = [size, from, to, fraction, world?.day, focus?.id, focus?.pirate, overview].join('/');
+    const key = [size, from, to, fraction, world?.day, focus?.id, focus?.pirate, overview, desk].join('/');
     const g = graphics;
     const dot = (x, y, r, col) => g.lineStyle(0).beginFill(col).drawCircle(x, y, r).endFill();
     const inside = ([x, y], pad = 0) => x >= pad && y >= pad && x <= size - pad && y <= h - pad;
@@ -268,7 +287,7 @@ function createEarth(game, layer, app) {
       }
     }
     const oy = group.y,
-      fs = size < 246 ? 12 : size < 380 ? 14 : 17;
+      fs = desk ? 14 * desk : size < 246 ? 12 : size < 380 ? 14 : 17;
     ui.text('●  ' + labels[from], x + 8, oy - band, size * 0.46, band, fs, 0x65f3d8, 0, true);
     ui.text(labels[to] + '  ●', x + size * 0.5, oy - band, size * 0.5 - 9, band, fs, 0xffce7b, 1, true);
     const via = path.via.slice(1, -1);

@@ -1,15 +1,15 @@
-import { markFor, plate } from './brass.mjs';
+import { markFor, plate, lettering, mount } from './brass.mjs';
 import { createAtlas } from './atlas.mjs';
 import { setPortrait, setCompanions } from './view/sculpt.mjs';
 import { copyImageData2DPixels, DisplayObjectContainer, Sprite, Bitmap } from '@egret/engine';
 import { createActionControl } from '@egret/engine/ui';
 
-export const gold = 0xffd38c,
+export const gold = 0xf0c67e,
   ivory = 0xfff2dc,
-  mist = 0xadd2d8,
-  jade = 0x78efda,
+  mist = 0xc6d4cc,
+  jade = 0x92dac6,
   red = 0xff9882;
-const serif = '"Songti SC", "STSong", Georgia, serif',
+const serif = '"STKaiti", "KaiTi", "Songti SC", "STSong", Georgia, serif',
   sans = '"PingFang SC", "Microsoft YaHei", Arial, sans-serif';
 // Display lists are reused. Changing a number neither reallocates controls nor drops held contacts.
 export function createInk(game, app, fail) {
@@ -34,6 +34,42 @@ export function createInk(game, app, fail) {
   function invalidate() {
     game.invalidate();
   }
+  function ornament(id, x, y, w, h, draw) {
+    const node = (fills[nf] ??= bg.addChild(scope.use(new Sprite())));
+    nf++;
+    node.visible = true;
+    node.x = x;
+    node.y = y;
+    const key = ['art', id, w, h].join('/');
+    if (node.paintKey === key) return;
+    node.graphics.clear();
+    node.graphics.lineStyle(0);
+    draw(node.graphics, w, h);
+    node.graphics.lineStyle(0);
+    node.paintKey = key;
+  }
+  let signature, requested = false;
+  function masthead(x, y, w, h) {
+    if (!requested) {
+      requested = true;
+      // Keep the typeset title usable while the brush lettering arrives.
+      game.loadTexture(new URL('../assets/masthead.webp', import.meta.url).href)
+        .then(texture => {
+          signature = photos.addChild(scope.use(new Bitmap(texture)));
+          signature.visible = false;
+          app.dirty = true;
+          invalidate();
+        })
+        .catch(() => { /* The typeset title remains available without the optional artwork. */ });
+    }
+    if (!signature) return false;
+    const k = Math.min(w / 896, h / 299);
+    signature.x = x;
+    signature.y = y + (h - k * 299) / 2;
+    signature.scaleX = signature.scaleY = k;
+    signature.visible = true;
+    return true;
+  }
   function block(x, y, w, h, style = 'glass', radius = 8) {
     const s = (fills[nf] ??= bg.addChild(scope.use(new Sprite())));
     nf++;
@@ -45,38 +81,20 @@ export function createInk(game, app, fail) {
     s.paintKey = cache;
     const g = s.graphics;
     g.clear();
+    g.lineStyle(0);
+    if (style === 'glass') return mount(g, w, h);
     if (typeof style === 'number') g.beginFill(style).drawRoundRect(0, 0, w, h, radius, radius).endFill();
     else {
       const dark = style === 'fade',
         wide = style === 'wash';
-      const stops =
-        wide || dark
-          ? [
-              { offset: 0, color: 0x031926, alpha: 0.99 },
-              { offset: wide ? 0.68 : 0.54, color: 0x052234, alpha: 0.83 },
-              { offset: 1, color: 0x0a2736, alpha: 0 },
-            ]
-          : [
-              { offset: 0, color: 0x0e3441, alpha: 0.96 },
-              { offset: 1, color: 0x021725, alpha: 0.94 },
-            ];
-      if (!wide && !dark) g.lineStyle(1, 0xf9d797, 0.36);
+      const stops = [
+        { offset: 0, color: 0x071a21, alpha: 0.997 },
+        { offset: wide ? 0.52 : 0.48, color: 0x0a202a, alpha: 0.92 },
+        { offset: wide ? 0.71 : 0.78, color: 0x0d2630, alpha: 0.68 },
+        { offset: 1, color: 0x092325, alpha: 0 },
+      ];
       g.beginLinearGradientFill(0, dark ? h : 0, wide ? w : 0, wide || dark ? 0 : h, stops)
-        .drawRoundRect(0, 0, w, h, radius, radius)
-        .endFill();
-      if (!dark && !wide && h >= 200 && w >= 240) {
-        g.lineStyle(1, 0xffdf9d, 0.24).drawRoundRect(5, 5, w - 10, h - 10, 9, 9);
-        for (const side of [1, -1]) {
-          const x = side > 0 ? 9 : w - 9;
-          g.lineStyle(1.4, gold, 0.67)
-            .moveTo(x, 28)
-            .lineTo(x, 16)
-            .lineTo(x + side * 7, 9)
-            .lineTo(x + side * 29, 9);
-          g.lineStyle(1, gold, 0.7).drawCircle(x + side * 5, 14, 2);
-        }
-        g.lineStyle(0);
-      }
+        .drawRect(0, 0, w, h).endFill();
     }
   }
   function preloadCrew() {
@@ -219,8 +237,7 @@ export function createInk(game, app, fail) {
   function text(value, x, y, w, h, size = 16, color = ivory, align = 0, bold = false) {
     // On the short harbour layout even a 25-unit caption can be only
     // 12 CSS pixels tall. Reserve the fine serif face for readable titles.
-    const port = app.page === 'home' || app.page === 'lookout';
-    const display = size >= 24 && (!port || size * game.screen.scale >= 16);
+    const display = size >= 24 && size * game.screen.scale >= 17;
     const px = display ? 60 : size <= 14 ? 26 : 36;
     const key = [px, color, bold].join('-');
     if (!labels.has(key)) labels.set(key, { used: 0, list: [] });
@@ -286,7 +303,7 @@ export function createInk(game, app, fail) {
     const focus = index === app.focus;
     const mark = markFor(id, w, h, style);
     const round = !!hold && w === h;
-    const key = [w, h, style, focus, mark, round].join('/');
+    const key = [w, h, style, focus, mark, round, style === 24 ? id : ''].join('/');
     if (hit.paint !== key) {
       hit.paint = key;
       f.hitArea = { x: 0, y: 0, width: w, height: h };
@@ -298,30 +315,18 @@ export function createInk(game, app, fail) {
           .endFill();
       } else plate(g, id, w, h, style, focus, mark, round);
     }
+    if (size === 0) return;
+    if (style >= 11) {
+      if (name) lettering(text, name, x, y, w, h, size, style, mark);
+      return;
+    }
     const shift = mark ? (w >= 136 ? 49 : 34) : 6;
     const end = mark && /^route[012]$/.test(id) ? 29 : 6;
-    const caption = app.page === 'chart' && (id === 'depart' || id === 'castOff');
-    if (name)
-      text(
-        name,
-        x + shift,
-        y + (caption ? 2 : 0),
-        w - shift - end,
-        caption ? 24 : h,
-        size,
-        hot ? 0x342212 : style === 5 ? 0x96b3bc : ivory,
-        0.5,
-        true,
-      );
-    if (caption) {
-      const zh = app.c.lang === 'zh';
-      const small =
-        id === 'depart' ? (zh ? '短程 · 自动入港' : 'Short · Auto dock') : zh ? '随时停船 · 改航' : 'Stop · Divert';
-      text(small, x + shift, y + 25, w - shift - end, 17, 12, hot ? 0x553416 : mist, 0.5);
-    }
+    if (name) text(name, x + shift, y, w - shift - end, h, size, hot ? 0x342212 : style === 5 ? 0x96b3bc : ivory, 0.5, true);
   }
   function begin() {
     atlasView.hide();
+    if (signature) signature.visible = false;
     nv = nf = nh = ni = 0;
     for (const t of labels.values()) t.used = 0;
   }
@@ -350,6 +355,8 @@ export function createInk(game, app, fail) {
     begin,
     end,
     block,
+    ornament,
+    masthead,
     text,
     button,
     portrait,

@@ -20,54 +20,7 @@ const sea = 0x092635,
   edge = 0x285463;
 const bearings = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 
-export function radar(B, a, x, y, width) {
-  const v = a.v,
-    q = v.ships[v.active],
-    r = v.roam,
-    mark = a.heading();
-  const radius = width / 2,
-    cx = x + radius,
-    cy = y + radius;
-  const ring = (d, color) => B(cx - d / 2, cy - d / 2, d, d, color, d);
-  ring(width, 0xc59b58);
-  ring(width - 3, sea);
-  ring(radius - 5, edge);
-  ring(radius - 7, 0x103744);
-  B(cx - 0.5, y + 4, 1, width - 8, edge, 0);
-  B(x + 4, cy - 0.5, width - 8, 1, edge, 0);
-  for (let i = 0; i < 12; i++) {
-    const theta = (i * Math.PI) / 6,
-      k = i % 3 ? 1.5 : 3;
-    B(cx + (radius - 4) * Math.sin(theta) - k / 2, cy - (radius - 4) * Math.cos(theta) - k / 2, k, k, gold, 1);
-  }
-  const c = Math.cos(q.yaw),
-    s = Math.sin(q.yaw);
-  function dot(t, selected = false) {
-    if (!t || (t === mark && !selected)) return;
-    const dx = t.x - q.x,
-      dz = t.z - q.z,
-      d = Math.hypot(dx, dz);
-    if (d > 160 && !selected) return;
-    const scale = (radius - 8) / Math.max(160, d);
-    const left = cx + scale * (c * dx + s * dz),
-      top = cy + scale * (c * dz - s * dx);
-    const col = t === v.goal ? gold : t.enemy ? red : t.merchant ? ivory : t.taken ? 0x617c83 : jade;
-    const shape = t.patrol || t.enemy ? 1 : 8;
-    if (selected) {
-      B(left - 6, top - 6, 12, 12, gold, 12);
-      B(left - 4.5, top - 4.5, 9, 9, sea, 9);
-    }
-    B(left - 3, top - 3, 6, 6, col, shape);
-  }
-  for (const t of r.sites) dot(t);
-  for (const t of r.contacts) if (!t.taken) dot(t);
-  for (const t of v.ships) if (t.hp > 0 && t.enemy) dot(t);
-  dot(v.goal);
-  dot(mark, true);
-  B(cx - 1.5, cy - 6, 3, 3, gold, 1);
-  B(cx - 3, cy - 3, 6, 3, gold, 1);
-  B(cx - 4.5, cy, 9, 3, gold, 1);
-}
+export { radar } from './nautical-hud.mjs';
 
 export function paintHelm(ui, a, screen) {
   const v = a.v,

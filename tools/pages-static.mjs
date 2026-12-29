@@ -65,7 +65,7 @@ export function packTidewake(root, html, files) {
   const data = gzipSync(Buffer.concat(parts), { level: 9 });
   const name = 'Tidewake/engine-' + createHash('sha256').update(data).digest('hex').slice(0, 20) + '.pack';
   writeFileSync(join(root, name), data, { flag: 'wx' });
-  return { name, offsets, length, integrity: 'sha256-' + digest(data) };
+  return { name, offsets, length, size: data.length, integrity: 'sha256-' + digest(data) };
 }
 
 // Serialized only into Tidewake's worker. A single cancelled import must
@@ -74,20 +74,45 @@ export function engineTransport(scope, pack) {
   let startup;
   async function download() {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    // A progressing transfer can legitimately take longer than five seconds.
+    // Fetch integrity mode withholds the body until EOF, so authenticate the
+    // bounded compressed body ourselves before decompressing any module.
+    let idle;
+    const progress = () => {
+      clearTimeout(idle);
+      idle = setTimeout(() => controller.abort(), 12000);
+    };
+    const deadline = setTimeout(() => controller.abort(), 60000);
     try {
+      progress();
       const response = await scope.fetch(new URL('/Demo/' + pack.name, scope.location.origin), {
         mode: 'same-origin', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
-        signal: controller.signal, integrity: pack.integrity,
+        signal: controller.signal,
       });
       if (response.status !== 200 || !response.body) return;
-      // Integrity covers the entire byte sequence, including module boundaries
-      // checked at build time. Reject a partial / incorrectly encoded response.
-      const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+      const data = new Uint8Array(pack.size);
+      const reader = response.body.getReader();
+      let offset = 0;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (offset + value.byteLength > data.length) {
+          controller.abort();
+          return;
+        }
+        if (value.byteLength) progress();
+        data.set(value, offset);
+        offset += value.byteLength;
+      }
+      if (offset !== data.length) return;
+      const hash = await crypto.subtle.digest('SHA-256', data);
+      if ('sha256-' + btoa(String.fromCharCode(...new Uint8Array(hash))) !== pack.integrity) return;
+      const stream = new Response(data).body.pipeThrough(new DecompressionStream('gzip'));
       const bytes = await new Response(stream).arrayBuffer();
       if (bytes.byteLength === pack.length) return bytes;
     } finally {
-      clearTimeout(timer);
+      clearTimeout(idle);
+      clearTimeout(deadline);
     }
   }
   return async (request, path, record) => {
