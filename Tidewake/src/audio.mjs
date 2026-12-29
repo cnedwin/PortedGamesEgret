@@ -1,5 +1,6 @@
 import { createBrowserAudio } from '@egret/engine/web/audio';
 import { opening } from './opening-cues.mjs';
+import { cueBytes, extendIntro } from './score-opening.mjs';
 import { createSeaSound } from './view/seasound.mjs';
 
 // Distances are in metres. Delayed transients run on voyage time so a
@@ -11,15 +12,18 @@ export function createSound(scope) {
   let contact = -Infinity, nextCall = 0, intensity = 0, announced = false;
   const report = cause => console.warn('Tidewake audio', cause);
   const trackUrl = key => new URL('../assets/' + key + '.m4a', import.meta.url).href;
+  let phrase;
+  const inOpening = () => track === 'strait-intro' || track === 'strait-lead';
+  function warmPhrase() {
+    // No audio context, decoding or autoplay before a player gesture.
+    return phrase ??= extendIntro(trackUrl('strait-lead')).catch(() => null);
+  }
   async function fetchTrack(key) {
-    // Decode only the cues the player needs. Keep the first phrase and
-    // blade in the launch bundle even if the media queue is saturated.
-    if (Object.hasOwn(opening, key)) {
-      const data = opening[key];
-      if (Uint8Array.fromBase64) return Uint8Array.fromBase64(data).buffer;
-      const raw = atob(data), bytes = new Uint8Array(raw.length);
-      for (let i = 0; i < bytes.length; i++) bytes[i] = raw.charCodeAt(i);
-      return bytes.buffer;
+    if (Object.hasOwn(opening, key)) return cueBytes(opening[key]).buffer;
+    if (key === 'strait-lead') {
+      const data = await warmPhrase();
+      phrase = null;
+      if (data) return data;
     }
     const response = await fetch(trackUrl(key));
     if (!response.ok) throw Error('Missing track ' + key);
@@ -27,7 +31,7 @@ export function createSound(scope) {
   }
   function loadingScore(v) {
     return enabled && mixer && v?.strait && v.t < 3 &&
-      (track !== 'strait' && track !== 'strait-lead' || music?.position < 0.1);
+      (track !== 'strait' && !inOpening() || music?.position < 0.1);
   }
   function need(key) {
     if (decoded.has(key)) return decoded.get(key);
@@ -38,14 +42,15 @@ export function createSound(scope) {
   function score(key, volume) {
     let sound = need(key);
     if (!sound && key === 'strait') {
-      key = 'strait-lead';
-      sound = need(key);
+      sound = need('strait-lead');
+      key = sound ? 'strait-lead' : 'strait-intro';
+      sound ??= need(key);
     }
     if (!sound || (key === track && intensity === volume)) return;
     if (track !== key) {
-      // Both clips use the same AAC packets and edit origin. Follow the
+      // All clips use the same AAC packets and edit origin. Follow the
       // mixer's playback clock across pauses, including any repeated phrase.
-      const joining = track === 'strait-lead' && key === 'strait';
+      const joining = inOpening() && (key === 'strait' || key === 'strait-lead');
       const offset = joining ? music.position : 0;
       music = mixer.playMusic(sound, { volume, fade: joining ? 0.12 : 1.3, offset });
       track = key;
@@ -87,6 +92,7 @@ export function createSound(scope) {
   }
   return {
     loadingScore,
+    warmPhrase,
     prepareSea() {
       if (!enabled || !mixer || sea) return true;
       sea = createSeaSound(mixer);
@@ -94,7 +100,7 @@ export function createSound(scope) {
     },
     brief(lang) {
       if (!enabled || !mixer) return;
-      for (const key of ['strait-lead', 'strait', lang + '-post', 'battery', 'steel']) need(key);
+      for (const key of ['strait-intro', 'strait-lead', 'strait', lang + '-post', 'battery', 'steel']) need(key);
     },
     set(on) {
       enabled = on;

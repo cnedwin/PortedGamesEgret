@@ -1131,6 +1131,7 @@ async function main() {
     }
     if (!ready && frames > 2 && !ui.pending && !failure) {
       ready = true;
+      if (c.sound && !navigator.connection?.saveData) void sound.warmPhrase();
       progress(100);
       loading.style.display = 'none';
       globalThis.egretLaunch?.ready();

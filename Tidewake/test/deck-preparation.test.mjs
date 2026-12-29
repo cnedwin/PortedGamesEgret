@@ -86,7 +86,7 @@ test('the same deck and both head materials survive late full portrait delivery'
 test('resident orders, broadside, blade and first phrase are the original audio samples', async () => {
   const { readFileSync } = await import('node:fs');
   const { opening } = await import('../src/opening-cues.mjs');
-  for (const key of ['zh-post', 'en-post', 'battery', 'steel', 'strait-lead']) {
+  for (const key of ['zh-post', 'en-post', 'battery', 'steel']) {
     const original = readFileSync(new URL('../assets/' + key + '.m4a', import.meta.url));
     assert.deepEqual(Buffer.from(opening[key], 'base64'), original);
   }
@@ -103,4 +103,27 @@ test('the buffered battle opening contains the exact first packets of the full s
   const intro = packets('strait-lead');
   assert.ok(intro.length > 120000);
   assert.deepEqual(packets('strait').subarray(0, intro.length), intro);
+});
+
+test('score pickup reads only the missing packets, rejoins all twelve seconds and accepts a whole-file host', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { opening, tail } = await import('../src/opening-cues.mjs');
+  const { extendIntro, cueBytes } = await import('../src/score-opening.mjs');
+  const intro = Buffer.from(cueBytes(opening['strait-intro']));
+  const lead = readFileSync(new URL('../assets/strait-lead.m4a', import.meta.url));
+  assert.equal(tail.start, intro.indexOf('mdat') + 4);
+  assert.ok(intro.length < 56000 && intro.length > 46000);
+  const start = lead.indexOf('mdat') + 4 + intro.length - tail.start;
+  const read = async (_, { headers }) => {
+    assert.equal(headers.Range, 'bytes=' + start + '-');
+    return new Response(lead.subarray(start), { status: 206,
+      headers: { 'Content-Range': 'bytes ' + start + '-' + (lead.length - 1) + '/' + lead.length } });
+  };
+  assert.deepEqual(Buffer.from(await extendIntro('score', read)), lead);
+  assert.deepEqual(Buffer.from(await extendIntro('score', () => new Response(lead))), lead);
+  await assert.rejects(extendIntro('score', () => new Response(lead, { status: 206 })), /range/);
+  await assert.rejects(extendIntro('score', async (...args) => {
+    const { headers } = await read(...args);
+    return new Response(lead.subarray(start + 1), { status: 206, headers });
+  }), /Incomplete/);
 });
