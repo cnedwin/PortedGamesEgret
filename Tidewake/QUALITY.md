@@ -1,5 +1,23 @@
 # 航海世家 · Quality
 
+## 初航与重炮改装 · First sail and heavy guns (2026-12-29)
+
+| 同条件复跑 · Paired runs | 改前 · Before | 改后 · After |
+|---|---|---|
+| PC 港口可操作 · Interactive harbour | 14.634 / 14.589 / 14.621 s | 12.930 / 12.964 / 13.253 s |
+| PC 游戏启动脚本 · Game launch module, gzip level 6 | 541,654 B | 449,153 B |
+| Fold7 松手到首次海战推进 · Release to first sea tick, median | 65.9 ms | 39.4 ms |
+| Fold7 出航首帧长任务 · First tick with a long task | 2/3 | 0/3 |
+| Fold7 首帧文字采样 · First-tick text samples, short / longer briefing | 13.5 / 32.5 ms | 10.9 / 15.0 ms |
+
+- PC 用 Windows、Edge 159、RTX 5090 Laptop，1360×800。用发布工具在本机生成两版，空会话按 ABBAAB 交替跑 `30ec9765` 与 `5a452659`。响应先等 120 ms，所有请求共享每 20 ms 定时器最多 2,500 字节的队列。取港口就绪且载入层不再挡输入的时点，中位数减少 1.657 s。同场按海峡、驻位和出航，松手后首个完整帧间隔为 43/79/71 → 42/37/42 ms。引擎包同为 473,663 B。英文按钮与换弹文案定稿后游戏脚本为 449,132 B。官网旧版另测 5.81–11.60 s，不能拿公网不同批次的极值估收益。
+- PC ran Edge 159 on a Windows laptop with RTX 5090 at 1360×800. Fresh contexts alternated local release builds in ABBAAB order, with a 120 ms response delay and a shared 2,500-byte budget per 20 ms timer tick. Median time to ready with input unblocked fell by 1.657 s. The first full frame interval after launch was 43/79/71 vs 42/37/42 ms. The compressed engine was unchanged at 473,663 B. Final caption edits put the game module at 449,132 B. Public network timings vary independently.
+- Fold7 SM-F966U1、Android 17、Chrome 159，用同机发布副本对比 `ad877b4f` 与 `5a452659`，两者都已提前造船。各三次普通触控，另各两次 CPU 采样。文字准备未阻挡首页输入。仍有一次采样中简报出现 63 ms 长任务，普通测试有两轮在开航后约 0.3–0.4 秒出现长间隔。采到 WebGL2 纹理页分配、hasRoom 和 poll 中的 getError，未单独测得 GPU 时间。保留宿主检查。
+- Fold7 SM-F966U1, Android 17 and Chrome 159. Compared local release builds before and after helm caption preparation with the same staged fleet. Three touch runs and two separate CPU profiles per build. One profiled briefing had a 63 ms task. Two ordinary runs had a gap 0.3–0.4 s into sailing. Samples included WebGL2 page allocation and error checks, not a GPU timer. All host checks remain enabled.
+- 空档战胜焚潮号、击沉两舰、返港。预览不扣银，确认 410 → 385，刷新后继续用重炮。另测英文触屏布局 852×393 → 393×852 → 852×393，转帆与两侧炮键互不混淆。延迟完整曲 30 s、延迟 12 s 前奏 3.5 s，核对短曲到长曲的播放位置。未用外置麦克风测手机扬声器。
+- From a fresh log, capture Ember Tide, sink two ships and return. Preview leaves the purse untouched, fitting costs 25 silver and persists after reload. Also checked English touch layout through rotation, and playback offsets with 30 s and 3.5 s delays on the full score and longer introduction. No acoustic phone recording.
+- `node --test test/*.test.mjs` 322/322，`node --test ../tools/pages-tidewake.test.mjs` 4/4，`node test/accept.mjs --gpu` 44/44，`node ../tools/check-standard.mjs Tidewake --strict` 通过 / passed. `node vendor/egret.mjs verify` 通过 / passed on the helm build. `node vendor/egret.mjs check` 0 errors, 1 warning for the unscanned shared browser helper. 基准图未改 / baseline unchanged.
+
 ## 黄昏海峡 · Dusk Strait (2026-12-29)
 
 ### 操作与结算 · Input and settlement
