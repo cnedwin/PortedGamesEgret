@@ -1133,6 +1133,7 @@ async function main() {
     preview: true,
   });
   measure('harbour', harbourStart);
+  if (c.sound) sound.prefetch();
   const programsStart = performance.now();
   await prepareSailingPrograms(renderer, scene, camera);
   measure('preparePrograms', programsStart);
