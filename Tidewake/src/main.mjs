@@ -284,7 +284,7 @@ async function main() {
     ammoIndex: 0,
     contract: 0, station: 0,
     calm: false, lowFlash: false, fixedView: false,
-    mouseAim: matchMedia('(any-pointer: fine)').matches,
+    mouseAim: matchMedia('(pointer: fine)').matches,
     forecast() {
       return forecast(c, a.dest);
     },

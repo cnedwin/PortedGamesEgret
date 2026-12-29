@@ -76,32 +76,24 @@ export function paint(ui, a, screen) {
   const center = (v, x, y, width, height, size = 16, col = ivory, b = false) => T(v, x, y, width, height, size, col, 0.5, b);
   const notice = () => {
     if (a.notice) {
-      if (page === 'sea' && a.v.wrecks.length) return;
+      if (page === 'sea') return; // Voyage messages share the compass, clear of the gun deck.
       const m = Math.min(W - 12, 420);
-      const base =
-        Y +
-        (page === 'sea' && a.v.roam
-          ? wide
-            ? 217
-            : 310
-          : page === 'sea' && a.spotted >= 0
-            ? wide
-              ? 175
-              : 274
-            : page === 'sea' || page === 'duel'
-              ? wide
-                ? 121
-                : 213
-              : 5);
+      const base = Y + (page === 'duel' ? wide ? 121 : 213 : 5);
       B(X + (W - m) / 2, base, m, 38);
       center(a.notice, X + (W - m) / 2 + 6, base + 1, m - 12, 36, 14, jade, true);
     }
   };
   function harbor() {
-    const width = wide ? Math.min(424, W * 0.405) : Math.min(W - 18, 460);
-    const height = 490;
-    const x = wide ? X + 18 : X + (W - width) / 2,
-      y = wide ? Y + (H - height) / 2 : Y + H - height - 10;
+    // A short landscape viewport can have a 540-unit stage but far fewer CSS pixels.
+    const result = page === 'result';
+    const scale = screen.scale || 1;
+    const choice = Math.max(46, Math.ceil(44 / scale));
+    const font = result ? Math.ceil(12 / scale) : 0;
+    const width = result ? Math.min(W - 18, Math.max(424, 415 / scale))
+      : wide ? Math.min(424, W * 0.405) : Math.min(W - 18, 460);
+    const height = result ? Math.min(H - 12, Math.max(490, 338 + 2 * choice)) : 490;
+    const x = wide && !result ? X + 18 : X + (W - width) / 2,
+      y = wide || result ? Y + (H - height) / 2 : Y + H - height - 10;
     const u = x + 18,
       len = width - 36,
       half = (len - 10) / 2;
@@ -112,7 +104,7 @@ export function paint(ui, a, screen) {
       btn(id + 'L', l, dy, fl, 0, 0, half, h, size);
       btn(id + 'R', r, dy, fr, style, half + 10, half, h, size);
     };
-    const line = (v, dy, size = 15, col = ivory, h = 25, b = false) => T(v, u, y + dy, len, h, size, col, 0, b);
+    const line = (v, dy, size = 15, col = ivory, h = 25, b = false) => T(v, u, y + dy, len, h, Math.max(font, size), col, 0, b);
     const pick = (key, title, value, count, set, yy) => {
       const [l, r] = arrow(key, value, count, set);
       btn(key + 'Prev', '‹', yy, l, 0, 0, 45, 44, 24);
@@ -182,7 +174,7 @@ export function paint(ui, a, screen) {
       result: L('港口来信', 'Letters ashore'),
     };
     line(headings[page], 13, 26, gold, 38, true);
-    T(w.ports[port] + '   /   ' + c.gold + ' ' + L('银', 'S'), u + len - 142, y + 17, 142, 29, 14, mist, 1);
+    T(w.ports[port] + '   /   ' + c.gold + ' ' + L('银', 'S'), u + len - (result ? len / 2 : 142), y + 17, result ? len / 2 : 142, 29, Math.max(font, 14), mist, 1);
     B(u, y + 57, len, 1, 0x547375, 0);
     if (page === 'captains' && a.signFrom === 'chart') btn('close', L('返回海图', 'Back to chart'), 431, to('chart'));
     else if (page === 'training') btn('backCrew', L('返回船员志', 'Back to crew'), 431, to('crew'));
@@ -798,7 +790,7 @@ export function paint(ui, a, screen) {
         id = msg.id;
       line(w.ports[dest] + '   ·   ' + w.paths[o.route] + (o.discovery ? '   /   ' + w.wonders[dest] : ''), 69, 16, jade);
       P(id, u, y + 110, 114);
-      T(w.names[id], u + 126, y + 114, len - 127, 31, 21, gold, 0, true);
+      T(w.names[id], u + 126, y + 114, len - 127, 31, Math.max(font, 21), gold, 0, true);
       T(
         o.strait ? L('击沉 ', 'Sunk ') + o.kills + L('   夺船 ', '   Prize ') + o.prizes + L('   打捞 ', '   Loot ') + o.salvaged : o.roam
           ? L('海获 +', 'Loot +') +
@@ -812,7 +804,7 @@ export function paint(ui, a, screen) {
         y + 152,
         len - 127,
         25,
-        14,
+        Math.max(font, 14),
         ivory,
       );
       T(
@@ -830,7 +822,7 @@ export function paint(ui, a, screen) {
         y + 187,
         len - 127,
         23,
-        14,
+        Math.max(font, 14),
         mist,
       );
       line(msg.headline, 232, 17, ivory, 26, true);
@@ -857,8 +849,11 @@ export function paint(ui, a, screen) {
         mist,
         20,
       );
-      btn('profit', msg.left, 315, () => a.finish(0), 0, 0, len, 46);
-      btn('accord', msg.right, 376, () => a.finish(1), 1, 0, len, 46);
+      const row = choice * 2 + 324 > height;
+      const bw = row ? half : len, step = row ? 0 : choice + 10;
+      const top = Math.max(315, height - choice - step - 17);
+      btn('profit', msg.left, top, () => a.finish(0), 0, 0, bw, choice, Math.max(font, 16));
+      btn('accord', msg.right, top + step, () => a.finish(1), 1, row ? half + 10 : 0, bw, choice, Math.max(font, 16));
     }
   }
   function voyage() {
@@ -883,7 +878,7 @@ export function paint(ui, a, screen) {
       split = wide && hit > 48,
       rail = split ? Math.min(152, Math.floor((W / 2 - 185) / 2)) : 139;
     const b = (id, t, x, y, w, h, fn, style = 0, hold = '', size = 15) =>
-      K(id, wide ? t : t.replace(/ [FCERPM]$/, ''), x, y, w, h, fn, style, hold, Math.max(size, caption));
+      K(id, wide && a.mouseAim ? t : t.replace(/ +[QEFGRMPCNHX]$/, ''), x, y, w, h, fn, style, hold, Math.max(size, caption));
     const target = battle ? null : a.nextTarget(),
       inReach = !battle && nearestWreck(v, RECOVER_RADIUS),
       wreck = inReach || (!battle && (a.recovery ?? nearestWreck(v))),
@@ -958,7 +953,7 @@ export function paint(ui, a, screen) {
           ? L('黑帆装甲 · 亲自开炮或按追击接舷', 'Citadel · Fire a broadside or close to board')
           : a.canBoard()
             ? wide
-              ? L('可抛钩！按 F 接舷', 'Grapple now! Press F')
+              ? a.mouseAim ? L('可抛钩！按 F 接舷', 'Grapple now! Press F') : L('已到钩距 · 点接舷', 'In range · Tap Board')
               : L('点「接舷」抛钩！', 'Tap Board!')
             : (target.boss
                 ? target.phase2
@@ -998,8 +993,8 @@ export function paint(ui, a, screen) {
             : tgt === v.goal
               ? L('驶入金色航标  ·  可用领航', 'Reach gold beacon · Pilot available')
               : L('靠近青色航标后收帆', 'Approach teal beacon, reduce sail');
-      const update = v.wrecks.length && a.notice;
-      center(update || info, hint + 12, hy + 30, hw - 24, 21, 14, update || near || (target && a.canBoard()) ? jade : ivory);
+      const update = !a.sight && a.notice;
+      center(update || info, hint + 12, hy + 30, hw - 24, 21, Math.max(14, caption), update || near || (target && a.canBoard()) ? jade : ivory);
     }
     if (!battle) {
       b('course', L('海图 M', 'Map M'), right - cap - gap - chart, top, chart, Math.max(45, hit), a.course, 2, '', 14);
@@ -1034,7 +1029,7 @@ export function paint(ui, a, screen) {
         : !line.ready ? side + L('装填中 ', ' reload ') + line.reload.toFixed(1) + ' s'
         : side + ' · ' + (line.inRange ? '' : L('极限 ', 'Max ')) + line.distance.toFixed(1) + ' m  /  ' +
           line.flightTime.toFixed(2) + ' s  ·  ' + L('松开发炮', 'Release'));
-      center(readout, hint + 12, hy + (wide ? 53 : 50), hw - 24, 22, 14,
+      center(readout, hint + 12, hy + (wide ? 53 : 50), hw - 24, 22, Math.max(14, caption),
         alert ? red : line ? !line.valid || line.blocked ? red : line.ready ? gold : mist : part || warn ? red : mist, !!line || !!part || warn);
     }
     const ctrl = (id, name, x, y, s = 0, width = k) =>
@@ -1237,7 +1232,16 @@ export function paint(ui, a, screen) {
     }
     if (wide)
       center(
-        battle
+        !a.mouseAim
+          ? battle
+            ? L('左手移动 · 右手格挡、斩击或闪避', 'Move on the left · Guard, cut or evade on the right')
+            : target
+              ? a.sight
+                ? L('松手开炮 · 滑到按钮上取消', 'Release to fire · Slide over a button to cancel')
+                : L('拖海面瞄准 · 点左右舷速射 · 点弹种切换', 'Drag to aim · Tap a side to fire or ammo to switch')
+              : r ? L('点瞭望看四周 · 靠近港口后点入港', 'Tap Lookout to scout · Dock near port')
+                : L('左手掌舵升降帆 · 点领航自动驶向目标', 'Steer and trim on the left · Tap Pilot for help')
+          : battle
           ? L('WASD 移动     Q 格挡     E 攻击     F 闪避', 'WASD move     Q guard     E attack     F evade')
           : target && a.mouseAim
             ? a.sight
@@ -1252,7 +1256,7 @@ export function paint(ui, a, screen) {
         bot - 29,
         360,
         27,
-        13,
+        Math.max(13, caption),
         ivory,
       );
   }

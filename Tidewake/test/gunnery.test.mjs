@@ -90,3 +90,14 @@ test('a deliberate touch drag aims once, without inheriting a tap or a second co
   assert.equal(state.manualShot.shipIndex,0);
   guns.dispose();
 });
+
+test('control hints follow the last pointer even on the wide deck', () => {
+  const { pointer, state } = setup();
+  state.mouseAim = true;
+  pointer('begin', 10, 0, { pointerType: 'touch' }, {});
+  assert.equal(state.mouseAim, false);
+  assert.ok(!state.sight);
+  pointer('begin', 10, 0, { pointerType: 'mouse' }, {});
+  assert.equal(state.mouseAim, true);
+  assert.ok(!state.sight);
+});

@@ -46,7 +46,7 @@ export function braceControls(ui, a, box) {
   ui.text(label,x+3,dial+1,lead-4,h*0.54,size,paper,0.5,true);
   ui.text(advice,x+lead,dial+1,effect?lead:width-lead-4,h*0.54,size,windward?warning:jade,0.5,true);
   if(effect) ui.text(effect,x+2*lead,dial+1,width-2*lead-3,h*0.54,size,gain<0?warning:gold,0.5,true);
-  const keys = wide && width / unit >= 178;
+  const keys = a.mouseAim && wide && width / unit >= 178;
   const font = (keys ? 15 : 13)*unit;
   const button = (id,caption,bx,bw,press,style,hold) =>
     ui.button(id,caption,bx,y,bw,key,press,style,hold,font);

@@ -30,6 +30,11 @@ export function bindGunnery(game, camera, a, ui, surface) {
   const off = game.pointer.observe(({ kind, contact, target }) => {
     const { session, globalX: x, globalY: y } = contact;
     if (kind === 'begin') {
+      // A wide screen can still be a phone. Prefer the hand operating the deck.
+      if (session.pointerType && a.mouseAim !== (session.pointerType === 'mouse')) {
+        a.mouseAim = session.pointerType === 'mouse';
+        a.dirty = true;
+      }
       if (target !== ui.gunPlane || a.page !== 'sea' ||
           !a.nextTarget() || overUI(x, y) || drag || a.manualShot) return;
       if (session.pointerType === 'touch') {
