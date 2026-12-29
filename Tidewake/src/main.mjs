@@ -26,10 +26,12 @@ import {
 import { createOcean } from './view/ocean.mjs';
 import { prepareSky } from './view/sea-sky.mjs';
 import { prepareSailingPrograms, prepareWaterProgram } from './view/sea.mjs';
-import { createDuelView, createStudy } from './view/duel.mjs';
+import { buildDeck, deckPasses, prepareDeckPrograms, createStudy } from './view/duel.mjs';
 import { createSound } from './audio.mjs';
 import { createInk } from './ink.mjs';
-import { clearChannel, obscured } from './sim/seamanship.mjs';
+import { deckKeys } from './deck-keys.mjs';
+import { boardingTarget, hookRange, hookState, inContact } from './sim/boarding.mjs';
+import { clearChannel } from './sim/seamanship.mjs';
 import { muster } from './sim/strait.mjs';
 import { bindGunnery } from './gunnery.mjs';
 import { paint } from './screens.mjs';
@@ -123,6 +125,8 @@ async function main() {
   renderer.shadowsEnabled = true;
   const scene = new Scene3D();
   let deck,
+    deckParts,
+    deckLinks,
     fightingAs = -1,
     shoreView,
     island;
@@ -198,6 +202,7 @@ async function main() {
   );
   const held = new Set(),
     taps = new Set();
+  const deckInput = scope.use(deckKeys(actions, taps));
   let shipView,
     snapshot = '',
     worldView,
@@ -221,7 +226,12 @@ async function main() {
   }
   function go(page) {
     gunnery.cancel();
+    if (page === 'sea' || page === 'duel') deckInput.cross();
     if (page === 'shore' || page === 'duel') waitForRelease = actions.pressed('interact');
+    if (page === 'briefing') {
+      ui.prepareFaces();
+      if (c.legacy.captain) ui.prepareCompanions();
+    }
     if (page === 'captains') a.signFrom = a.page;
     a.page = page;
     a.inspect = 0;
@@ -357,7 +367,7 @@ async function main() {
     },
     depart(finale = false, roaming = false, strait = null) {
       if (finale && !finalOpen(c)) return;
-      if (a.route === 2) {
+      if (a.route === 2 || roaming) {
         ui.prepareFaces();
         if (c.legacy.captain) ui.prepareCompanions();
       }
@@ -535,17 +545,7 @@ async function main() {
       else if (['sea', 'duel'].includes(a.page)) go('pause');
     },
     nextTarget() {
-      const q = a.v.ships[a.v.active];
-      let best = null;
-      for (const e of a.v.ships)
-        if (e.enemy && e.hp > 0 && (!a.v.roam || near(a.v, e, 65)) && (!best || distance(e, q) < distance(best, q)))
-          best = e;
-      return best;
-    },
-    canBoard() {
-      const e = a.nextTarget(),
-        q = a.v.ships[a.v.active];
-      return !!e && distance(q, e) <= (q.grapnels ? 13 : 11) && !obscured(a.v,q.x,q.z,e.x,e.z) && (e.sailHp < 0.65 || e.hp < e.maxHp * 0.55);
+      return boardingTarget(a.v, a.hunt);
     },
     interact() {
       const fighting = a.v.roam && a.nextTarget();
@@ -587,15 +587,17 @@ async function main() {
       if (!fighting && a.route !== 2) return;
       const mark = a.nextTarget();
       if (!mark) return;
-      if (!a.canBoard() && (mark.sailHp < 0.65 || mark.hp < mark.maxHp * 0.55)) {
+      const hook = hookState(a.v.ships[a.v.active], mark, a.v);
+      if (hook === 'close' || hook === 'blocked') {
         a.recovery = null;
         a.auto = true;
-        a.hunt = true;
-        const range = a.v.ships[a.v.active].grapnels ? 13 : 11;
+        a.hunt = mark;
+        const range = hookRange(a.v.ships[a.v.active]);
+        if (hook === 'blocked') return notice(L('礁石挡钩 · 绕到侧面', 'Reef in the way · Go around'));
         return notice(L('逼近敌舰，' + range + ' 米内接舷', 'Closing in · Board inside ' + range + ' m'));
       }
-      if (!a.canBoard()) return notice(L('先用霰弹破帆或重创船体，再逼近', 'Tear sails or damage hull, then close in'));
-      a.foe = a.nextTarget();
+      if (hook !== 'ready') return notice(L('先用霰弹破帆或重创船体，再逼近', 'Tear sails or damage hull, then close in'));
+      a.foe = mark;
       a.recovery = null;
       a.duel = createDuel(1 - a.foe.sailHp);
       a.auto = false;
@@ -604,12 +606,7 @@ async function main() {
         a.duel.boss = true;
         a.duel.enemyHp += 28;
       }
-      if (fightingAs !== c.legacy.captain) {
-        fightView?.dispose?.();
-        deck = new Scene3D();
-        fightingAs = c.legacy.captain;
-        fightView = createDuelView(deck, fightingAs);
-      }
+      prepareDeck(true);
       go('duel');
       personal('duel', a.duel);
     },
@@ -620,7 +617,7 @@ async function main() {
         if (v.ships[j].hp > 0) {
           if (a.v.roam?.anchored) anchorage(a.v, false);
           a.switchTo = j;
-          a.auto = false;
+          a.auto = a.hunt = false;
           a.ammoIndex = 0;
           return;
         }
@@ -703,6 +700,54 @@ async function main() {
       } else a.save(wasOpen && c.tales.ending ? r.result : growth);
     },
   };
+  // Keep preparation outside startup and skip routes with no boarding.
+  // An early grapple consumes the remaining pieces of this same build.
+  const parallelDeck = !!renderer.context.getExtension('KHR_parallel_shader_compile');
+  function prepareDeck(needed) {
+    const id = c.legacy.captain;
+    if (id !== fightingAs) {
+      fightView?.dispose();
+      fightView = null;
+      deck = new Scene3D();
+      deckLinks = null;
+      deckParts = buildDeck(deck, id);
+      fightingAs = id;
+    }
+    if (needed) deckLinks = null;
+    if (!deckParts && !deckLinks) return;
+    const start = performance.now();
+    if (deckLinks) {
+      const work = deckLinks;
+      do {
+        const pass = work.next();
+        if (pass.done) {
+          deckLinks = null;
+          break;
+        }
+        pass.value.catch(() => {
+          if (deckLinks === work) deckLinks = null;
+          measure('deckProgramRetry', start);
+        });
+      } while (performance.now() - start < 1);
+      return;
+    }
+    do {
+      const part = deckParts.next();
+      if (part.done) {
+        fightView = part.value;
+        deckParts = null;
+        if (!needed && !parallelDeck) deckLinks = deckPasses(renderer, deck);
+        if (!needed && parallelDeck) {
+          const before = performance.now();
+          void prepareDeckPrograms(renderer, deck).then(
+            () => measure('deckPrograms', before),
+            () => measure('deckProgramRetry', before),
+          );
+        }
+        return;
+      }
+    } while (needed || performance.now() - start < 1.6);
+  }
   const ui = createInk(game, a, fail);
   const gunnery = scope.use(bindGunnery(game, camera, a, ui, overlay.canvas.parentElement));
   const buttons = () => ui.hits.map(({ id, name, x, y, w, h }) => ({ id, name, x, y, w, h }));
@@ -740,7 +785,7 @@ async function main() {
     },
   };
   function pressed(k) {
-    return held.has(k) || taps.has(k) || (Object.hasOwn(binds, k) && actions.pressed(k));
+    return held.has(k) || taps.has(k) || (Object.hasOwn(binds, k) && deckInput.pressed(k));
   }
   function handle() {
     browser.poll();
@@ -754,6 +799,7 @@ async function main() {
     if (!actions.pressed('interact')) waitForRelease = false;
     const just = (k) => actions.justPressed(k);
     if (gunnery.cancelOnEscape(just('back'))) return;
+    if (a.page === 'duel' || (a.page === 'sea' && !a.sight)) deckInput.latch(a.page === 'duel', waitForRelease);
     if (just('back')) {
       if (['scope', 'parley', 'redirect'].includes(a.page)) go('sea');
       else if (a.page === 'course') a.course();
@@ -880,15 +926,12 @@ async function main() {
           if (turn === 'intercept') notice(L('海盗来袭 · 用侧舷对敌开炮', 'Pirates! Bring guns to bear'));
         }
       }
-      if (a.hunt && !a.nextTarget()) {
-        a.hunt = false;
-        if (v.roam) a.auto = false;
-      }
+      if (a.hunt && !inContact(v, a.hunt)) a.hunt = a.auto = false;
       const rescue = rescueTarget(v);
       if (a.auto && (a.recovery || (rescue && !a.hunt)) && !v.roam) {
         Object.assign(order, salvagePilot(v, a.recovery ?? rescue));
       } else if (a.auto && (!v.roam || a.hunt)) {
-        const target = a.hunt ? a.nextTarget() : (a.survey ?? v.goal);
+        const target = a.hunt || (a.survey ?? v.goal);
         const err = Math.atan2(target.x - q.x, q.z - target.z) - q.yaw;
         order.steer = clip(2.3 * Math.atan2(Math.sin(err), Math.cos(err)) - 0.75 * q.turnRate);
         if (!z)
@@ -902,6 +945,7 @@ async function main() {
       if(a.auto && !x) clearChannel(v,q,order);
       const crates = v.wrecks.length;
       stepVoyage(v, order, dt);
+      if (a.hunt && !inContact(v, a.hunt)) a.auto = a.hunt = false;
       if (v.wrecks.length < crates) notice(L('战利品已沉入海底', 'Unclaimed cargo sank'));
       if (a.recovery && (!v.wrecks.includes(a.recovery) || (!v.roam && q.sail === 0 && near(v, a.recovery, 10)))) {
         a.auto = false;
@@ -934,7 +978,8 @@ async function main() {
         if (e.type === 'rage') notice(L('黑帆号逼近 · 重炮射程 27 米', 'Black Sail closing · Heavy guns 27 m'));
         if (e.type === 'switch') {
           gunnery.cancel();
-          if (a.recovery) a.auto = false;
+          if (a.recovery || a.hunt) a.auto = false;
+          a.hunt = false;
           a.recovery = null;
           releaseYard();
           a.ammoIndex = 0;
@@ -980,6 +1025,12 @@ async function main() {
       bank -= 1 / 60;
     }
     actions.endFrame();
+    // Prioritise assets in order of first use. If the player sails at once,
+    // the same builders finish inline and the deck can continue at sea.
+    const canStageDeck = a.page === 'briefing'
+      ? ocean.prepareDusk() && ocean.prepareStraitFleet()
+      : a.page === 'sea' && (a.route === 2 || a.v.roam);
+    if (canStageDeck && a.facesReady && (!c.legacy.captain || a.companionsReady)) prepareDeck(false);
     const live = a.page === 'sea' || a.page === 'duel' || a.page === 'shore';
     sound.update(a.v, a.page === 'sea', c.lang);
     const geometry = game.screen,

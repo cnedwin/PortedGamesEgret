@@ -654,6 +654,10 @@ const clothDyes = [
 function fabric(enemy, reinforced = false, sailId = 0) {
   const key = (enemy ? 2 : 4 * sailId) + Number(reinforced);
   if (fabrics.has(key)) return fabrics.get(key);
+  return complete(weaveCanvas(key, enemy, reinforced, sailId));
+}
+
+function* weaveCanvas(key, enemy, reinforced, sailId) {
   const N = 384,
     data = new Uint8Array(2 * N * N * 4);
   const dyes = clothDyes[sailId];
@@ -663,7 +667,8 @@ function fabric(enemy, reinforced = false, sailId = 0) {
   const ropeEdge = enemy ? [88, 41, 37] : [144, 121, 90],
     doubleCloth = dyes?.[1] ?? (enemy ? [122, 57, 45] : [201, 182, 151]);
   let seed = 169;
-  for (let j = 0; j < N; j++)
+  for (let j = 0; j < N; j++) {
+    if (j && j % 8 === 0) yield;
     for (let i = 0; i < N; i++) {
       const u = (i + 0.5) / N,
         v = (j + 0.5) / N;
@@ -739,6 +744,7 @@ function fabric(enemy, reinforced = false, sailId = 0) {
       }
       data[at + 3] = data[at + 4 * N + 3] = 255;
     }
+  }
   const map = new Texture3D({ width: N * 2, height: N, data }, { name: 'Tidewake | moon and pilot star' });
   const mat = createLambertMaterial3D({ side: 'double', vertexColors: true, map });
   fabrics.set(key, mat);
@@ -1447,7 +1453,22 @@ function addMesh(parent, geometry, material, name) {
   return m;
 }
 
+function complete(parts) {
+  let step;
+  do step = parts.next(); while (!step.done);
+  return step.value;
+}
+
 export function createShip(kind = 'brig', enemy = false, livery = -1) {
+  return complete(buildShip(kind, enemy, livery));
+}
+
+// Yield between work units without changing geometry, material keys or noise order.
+export function* buildShip(kind, enemy = false, livery = -1) {
+  if (enemy && !fabrics.has(2)) {
+    yield* weaveCanvas(2, true, false, 0);
+    yield;
+  }
   const p = mould(kind, enemy);
   p.livery = Number.isInteger(livery) && finishes[livery] ? livery : -1;
   if (p.livery >= 0) {
@@ -1461,14 +1482,19 @@ export function createShip(kind = 'brig', enemy = false, livery = -1) {
   p.ports = [];
   p.stays = [];
   hull(b, p);
+  yield;
   deckWork(b, p);
+  yield;
   if (p.livery >= 0) localFittings(b, p);
   const rigStart = b.positions.length;
   const head = rig(b, p, cloth);
+  yield;
   const body = addMesh(node, yardGeometry(b), yardMaterial(), 'Hull, spars and standing rigging');
   const stress = createRigStress(body.geometry, p, rigStart);
-  const sail = cloth.finish(node),
-    flag = pennant(node, head, p);
+  yield;
+  const sail = cloth.finish(node);
+  yield;
+  const flag = pennant(node, head, p);
   const gear = cloth.gear(node),
     row = p.turtle ? oars(node, p) : null,
     refit = outfitting(node, p);
