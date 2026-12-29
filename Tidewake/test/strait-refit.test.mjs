@@ -4,7 +4,7 @@ import { assign, manifests, newLog, offer, settle, validLog } from '../src/sim/c
 import { beginTraffic } from '../src/sim/traffic.mjs';
 import { words } from '../src/i18n.mjs';
 
-await import('../vendor/node-register.mjs');
+await import(new URL('../vendor/node-register.mjs', import.meta.url));
 const { paint } = await import('../src/screens.mjs');
 
 function draw(a, width = 960, height = 540, scale = 1, inset = 0) {
@@ -37,6 +37,7 @@ test('a strait prize leads to a paid flagship refit without enlisting the prize 
     assert.equal(a.mod, 1);
     const preview = draw(a);
     assert.match(preview.text, lang === 'zh' ? /沈砚将撤下/ : /Shen Yan will leave/);
+    assert.match(preview.text, /×1\.8/);
     assert.equal(c.gold, 410);
     assert.deepEqual(c.owned, [0]);
     assert.equal(c.fleet[0].staff[0], 0);
@@ -47,7 +48,11 @@ test('a strait prize leads to a paid flagship refit without enlisting the prize 
     const restored = JSON.parse(JSON.stringify(c));
     assert.ok(manifests(restored, words(lang).ships)[0].mods.includes('heavy'));
     assert.equal(draw({ c: restored, page: 'home' }).button('logR').name, ordinary);
-    assert.match(draw(a).text, lang === 'zh' ? /快捷键 4/ : /Key 4/);
+    assert.match(draw(a).text, lang === 'zh' ? /点「火炮弹」/ : /Tap Solid/);
+    assert.doesNotMatch(draw(a).text, /快捷键|Key 4/);
+    assert.match(draw({ ...a, mouseAim: true }).text, lang === 'zh' ? /快捷键 4/ : /Key 4/);
+    assert.match(draw(a).text, /27 m/);
+    assert.doesNotMatch(draw(a).text, /(齐射|Volley) \+0/);
   }
 });
 

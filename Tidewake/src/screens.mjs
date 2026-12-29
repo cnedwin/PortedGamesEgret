@@ -1,3 +1,4 @@
+import { heavyRound } from './sim/naval.mjs';
 import { hookRange, hookState } from './sim/boarding.mjs';
 import { brief } from './strait-ui.mjs';
 import { rescueTarget } from './sim/commissions.mjs';
@@ -685,15 +686,23 @@ export function paint(ui, a, screen) {
       pick('mod', w.mods[m] + ' · ' + (m < 4 ? L('甲板', 'Deck') : L('舱内', 'Below')), m, 8,
         (n) => (a.mod = n), titleY, 0, span);
       detail(false, 0, shipName(f) + ' / ' + w.mods[ship.deck] + ' + ' + w.mods[ship.room]);
-      detail(false, 1, w.effects[m] + ' · ' + (active ? L('生效 ', 'Extra ') + info(power(c, f, m) - 1)
-        : L('替换', 'Replaces ') + w.mods[old]), jade);
+      const gain = power(c, f, m) - 1;
+      const effect = m === 1 ? L('重弹伤害', 'Heavy hit') + ' ×' + heavyRound.damage : w.effects[m];
+      const change = !active ? L('替换', 'Replaces ') + w.mods[old]
+        : gain ? info(gain) : m === 1 ? L('基础射程 ', 'Base range ') + heavyRound.range + ' m'
+          : L('已生效', 'Fitted');
+      detail(false, 1, effect + ' · ' + change, jade);
       const removed = ship.staff[old];
       if (!learned) detail(false, 2, m === 1 ? L('击沉或夺船，返港领图纸', 'Sink or capture a ship for this plan')
         : L('出航探索，返港领图纸', 'Explore and return for plans'));
-      else if (active) detail(false, 2, m === 1 ? L('海战换弹选重炮 · 快捷键 4', 'Cycle to Heavy at sea · Key 4')
+      else if (active) detail(false, 2, m === 1
+        ? a.mouseAim ? L('海战换弹选重炮 · 快捷键 4', 'Cycle to Heavy at sea · Key 4')
+          : L('海战时点「火炮弹」，切到「重炮」', 'Tap Solid to cycle to Heavy')
         : L('当前配置已生效', 'Fitted on this ship'), gold);
-      else detail(false, 2, removed >= 0 ? w.names[removed] + L('将撤下，需重新派驻', ' will leave this post')
-        : L('只改旗舰，原图纸保留', 'Flagship only · Plans kept'), removed >= 0 ? red : mist);
+      else if (removed >= 0) detail(false, 2, w.names[removed] + L('将撤下，需重新派驻', ' will leave this post'), red);
+      else if (m === 1) detail(false, 2, L('基础射程 ', 'Base range ') + heavyRound.range +
+        L(' 米 · 装填时间 +', ' m · Reload +') + Math.round(100 * (heavyRound.reload - 1)) + '%');
+      else detail(false, 2, L('只改旗舰，原图纸保留', 'Flagship only · Plans kept'));
       btn(
         'install',
         !learned ? L('图纸未得', 'Plan missing') : max ? L('已满级', 'Fully upgraded')
