@@ -248,8 +248,22 @@ export function createInk(game, app, fail) {
     d.y = y + (h - b.height * scale) / 2 - b.y * scale;
     d.visible = true;
   }
+  // Hidden slots from the previous menu must not keep whole atlas pages
+  // alive during a voyage. Keep prepared helm keys warm across overlays.
+  function retire(p) {
+    if (p.sticky || p.wait || !p.label || p.asleep) return;
+    p.label.setRasterActive(false);
+    p.asleep = true;
+  }
   function update(p) {
     if (!p.label || p.wait) return;
+    if (p.asleep) {
+      p.asleep = false;
+      p.label.text = p.value;
+      p.label.setRasterActive(true);
+      finish(p);
+      return;
+    }
     if (p.label.text === p.value) {
       place(p);
       return;
@@ -265,7 +279,7 @@ export function createInk(game, app, fail) {
       .then(() => {
         pending--;
         p.wait = false;
-        if (!p.slot) return;
+        if (!p.slot) return retire(p);
         if (shown !== p.value) update(p);
         else place(p);
         invalidate();
@@ -282,7 +296,7 @@ export function createInk(game, app, fail) {
     const face = [px, color, bold].join('-');
     // Rapidly changing readings must not fill and compact the shared caption
     // atlas. A TextField uses the same font, colour and layout in its own raster.
-    const moving = !reserve && app.page === 'sea' && !fixed.has(value) && /[0-9]/.test(value);
+    const moving = !reserve && (app.page === 'sea' || app.page === 'duel') && !fixed.has(value) && /[0-9]/.test(value);
     if (moving && bold && !display && readings.draw(String(value), x, y, w, h, size, color, align)) return;
     const key = moving ? 'meter:' + face : reserve || fixed.has(value) ? face + ':' + value : face;
     if (reserve) {
@@ -292,7 +306,7 @@ export function createInk(game, app, fail) {
     if (!labels.has(key)) labels.set(key, { used: 0, list: [] });
     const type = labels.get(key),
       index = reserve ? 0 : type.used++,
-      p = (type.list[index] ??= { px });
+      p = (type.list[index] ??= { px, sticky: reserve });
     p.value = String(value);
     p.slot = reserve ? null : { x, y, w, h, size, align };
     if (!p.start) {
@@ -397,6 +411,7 @@ export function createInk(game, app, fail) {
         const p = t.list[i];
         p.slot = null;
         if (p.label) p.label.display.visible = false;
+        retire(p);
       }
     invalidate();
   }

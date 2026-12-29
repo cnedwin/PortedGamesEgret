@@ -1058,10 +1058,12 @@ async function main() {
       firstHelm ??= helmCaptions(a, game.screen);
       if (firstHelm.length) for (const row of firstHelm.splice(0, 7)) ui.reserveCaption(...row);
     }
-    if (ready && !fleetReady && a.page === 'home' && !a.dirty) {
-      fleetReady = ocean.prepareStraitFleet(1.6);
+    if (ready && a.page === 'home' && !a.dirty) {
+      if (!fleetReady) fleetReady = ocean.prepareStraitFleet(1.6);
+      else if (!ui.pending) ocean.prepareDusk();
     }
-    if (a.page === 'briefing') {
+    if (a.page === 'briefing' && !a.dirty) {
+      // Give the first interactive chart frame its own submission.
       // The enemy canvas can consume dozens of short slices on a phone.
       // Advance the coast independently so it never waits for the last sail.
       const scenery = ocean.preparePassage(straitPort(), reefs);
