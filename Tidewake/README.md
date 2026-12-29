@@ -171,6 +171,7 @@ Compare sail plans under **Shipyard → Rigging**. Try Swallow for a light run, 
 | Kit / Web | 输入映射、存档迁移与校验 · Input actions and save migration | [main](src/main.mjs), [saves](src/saves.mjs) |
 | Pointer / World3D | 海面射线、炮线与扇形散布 · Sea picking, lead and spread | [gunnery](src/gunnery.mjs), [batteries](src/sim/naval.mjs) |
 | Mesh3D / Attribute3D | 齐射烟火沿炮门逐个展开，图集只更新变化的格子 · Rolling broadsides with a pooled atlas stream | [salvo](src/view/salvo-fx.mjs) |
+| BitmapText · textureFromPixels | 航速、帆角和距离复用字形，肖像按需显示 · Shared helm glyphs and on-demand crew portraits | [readings](src/helm-readings.mjs), [pixels](src/portrait-pixels.mjs), [overlay](src/ink.mjs) |
 | BrowserAudio | 交战配乐、方向与距离、双语口令 · Battle score, distance, panning and bilingual calls | [audio](src/audio.mjs), [sea](src/view/seasound.mjs) |
 
 ## 已验证 · Verified
