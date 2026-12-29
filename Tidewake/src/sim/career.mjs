@@ -294,6 +294,8 @@ export function offer(c, dest, route) {
   if (event === c.last) event = (event + 3) % 8;
   return { dest, route, event, seed: (key % 997) + 7, discovery: false, prizes: 0, kills: 0, salvaged: 0 };
 }
+export const passageFare = (route) => [48, 55, 55][route];
+
 export function settle(c, o, choice) {
   if (!o || !canSettleFinal(c, o) || o.dest === c.port || o.paid || (choice !== 0 && choice !== 1)) return false;
   const { route, dest: p, event } = o;
@@ -353,7 +355,7 @@ export function settle(c, o, choice) {
     first = o.discovery && !c.found[p];
   // A verdict at this port affects only the next voyage.
   const passage =
-    [48, 55, 55][route] +
+    passageFare(route) +
     spoils(o) +
     commissionSilver(o) +
     (o.discovery ? 50 : 0) +

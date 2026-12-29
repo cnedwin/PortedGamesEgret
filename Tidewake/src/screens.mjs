@@ -1,5 +1,6 @@
 import { brief } from './strait-ui.mjs';
-import { commissionSilver, rescueTarget } from './sim/commissions.mjs';
+import { rescueTarget } from './sim/commissions.mjs';
+import { straitReceipt } from './strait-receipt.mjs';
 import { braceControls } from './brace-controls.mjs';
 import { passageDesk } from './passage-desk.mjs';
 import { paintHelm, radar, chartName } from './helm-ui.mjs';
@@ -788,43 +789,68 @@ export function paint(ui, a, screen) {
       const o = a.offer,
         msg = o.finale ? finalLetter(c, o) : letter(c, o, c.lang),
         id = msg.id;
-      line(w.ports[dest] + '   ·   ' + w.paths[o.route] + (o.discovery ? '   /   ' + w.wonders[dest] : ''), 69, 16, jade);
-      P(id, u, y + 110, 114);
-      T(w.names[id], u + 126, y + 114, len - 127, 31, Math.max(font, 21), gold, 0, true);
-      T(
-        o.strait ? L('击沉 ', 'Sunk ') + o.kills + L('   夺船 ', '   Prize ') + o.prizes + L('   打捞 ', '   Loot ') + o.salvaged : o.roam
-          ? L('海获 +', 'Loot +') +
-              (o.roam.silver + spoils(o)) +
-              L(' 银 · 劫掠 ', ' S · Raids ') +
-              o.roam.infamy
-          : msg.job && !o.raid
-            ? msg.job
-            : L('击沉 ', 'Sunk ') + o.kills + L('  打捞 ', '  Loot ') + o.salvaged + L('  夺船 ', '  Prize ') + o.prizes,
-        u + 126,
-        y + 152,
-        len - 127,
-        25,
-        Math.max(font, 14),
-        ivory,
-      );
-      T(
-        o.strait ? L('海峡 ', 'Strait ') + Math.ceil(o.action.seconds) + 's  ·  ' + L('委托 +', 'Bonus +') + commissionSilver(o) : o.raid?.defeated
-          ? L('击退海盗 · 悬赏 +', 'Bounty +') + o.raid.strength * 2
-          : o.island
-            ? (dest >= 4 ? w.wonders[dest] : seals[dest][language]) +
-              '  +' +
-              (dest >= 4 ? (c.seas.charts[dest - 4] ? 24 : 86) : islandReward(c, o)) +
-              L(' 银', ' S')
-            : o.finale
-              ? L('四海归帆  ·  凯旋', 'Black Sail · Victory')
-              : L('货物留舱，入港后可出售', 'Sell your cargo in port'),
-        u + 126,
-        y + 187,
-        len - 127,
-        23,
-        Math.max(font, 14),
-        mist,
-      );
+      const receipt = straitReceipt(c, o);
+      if (receipt) {
+        const duration = Math.ceil(o.action.seconds) + 's';
+        const destination = w.ports[dest] + L(' · 黄昏海峡', ' · Dusk Strait');
+        const size = Math.max(font, 16);
+        const face = Math.min(96, Math.floor(len * 0.27));
+        const detail = u + face + 12, span = len - face - 12;
+        const item = (dy, label, value, heading = false) => {
+          T(label, detail, y + dy, span * 0.51, 30, heading ? Math.max(20, size) : size, heading ? gold : ivory, 0, heading);
+          T(value, detail + span * 0.52, y + dy, span * 0.48, 30, size, heading ? mist : gold, 1, !heading);
+        };
+        T(destination, u, y + 64, len * 0.75, 30, size, jade);
+        T(duration, u + len * 0.75, y + 64, len * 0.25, 30, size, jade, 1);
+        P(id, u, y + 99 + (96 - face) / 2, face);
+        item(99, w.names[id], L('击沉 ', 'Sunk ') + o.kills, true);
+        item(132, L('夺船 ', 'Captured ') + o.prizes, L('拖航 +', 'Tow +') + receipt.tow + L(' 银', ' S'));
+        item(165, L('打捞 ', 'Salvaged ') + o.salvaged, '+' + receipt.salvage + L(' 银', ' S'));
+        B(u, y + 199, len, 1, 0x547375, 0);
+        line(
+          L('航费 +', 'Fare +') + receipt.fare + L('   ·   委托 +', '   ·   Bonus +') + receipt.bonus +
+            (receipt.extra ? L('   ·   其他 +', '   ·   Other +') + receipt.extra : ''),
+          201, 15, jade, 29,
+        );
+      } else {
+        line(w.ports[dest] + '   ·   ' + w.paths[o.route] + (o.discovery ? '   /   ' + w.wonders[dest] : ''), 69, 16, jade);
+        P(id, u, y + 110, 114);
+        T(w.names[id], u + 126, y + 114, len - 127, 31, Math.max(font, 21), gold, 0, true);
+        T(
+          o.roam
+            ? L('海获 +', 'Loot +') +
+                (o.roam.silver + spoils(o)) +
+                L(' 银 · 劫掠 ', ' S · Raids ') +
+                o.roam.infamy
+            : msg.job && !o.raid
+              ? msg.job
+              : L('击沉 ', 'Sunk ') + o.kills + L('  打捞 ', '  Loot ') + o.salvaged + L('  夺船 ', '  Prize ') + o.prizes,
+          u + 126,
+          y + 152,
+          len - 127,
+          25,
+          Math.max(font, 14),
+          ivory,
+        );
+        T(
+          o.raid?.defeated
+            ? L('击退海盗 · 悬赏 +', 'Bounty +') + o.raid.strength * 2
+            : o.island
+              ? (dest >= 4 ? w.wonders[dest] : seals[dest][language]) +
+                '  +' +
+                (dest >= 4 ? (c.seas.charts[dest - 4] ? 24 : 86) : islandReward(c, o)) +
+                L(' 银', ' S')
+              : o.finale
+                ? L('四海归帆  ·  凯旋', 'Black Sail · Victory')
+                : L('货物留舱，入港后可出售', 'Sell your cargo in port'),
+          u + 126,
+          y + 187,
+          len - 127,
+          23,
+          Math.max(font, 14),
+          mist,
+        );
+      }
       line(msg.headline, 232, 17, ivory, 26, true);
       line(msg.detail, 261, 15, gold, 24);
       const t = o.talent;
@@ -852,8 +878,21 @@ export function paint(ui, a, screen) {
       const row = choice * 2 + 324 > height;
       const bw = row ? half : len, step = row ? 0 : choice + 10;
       const top = Math.max(315, height - choice - step - 17);
-      btn('profit', msg.left, top, () => a.finish(0), 0, 0, bw, choice, Math.max(font, 16));
-      btn('accord', msg.right, top + step, () => a.finish(1), 1, row ? half + 10 : 0, bw, choice, Math.max(font, 16));
+      if (receipt) {
+        const decision = (index, key, label) => {
+          const dy = top + index * step, dx = index && row ? half + 10 : 0;
+          const total = L('合计入账 +', 'Total +') + receipt.totals[index] + L(' 银', ' S');
+          btn(key, label + ' · ' + total, dy, () => a.finish(index), index, dx, bw, choice, 0);
+          const h = (choice - 6) / 2;
+          center(label, u + dx + 9, y + dy + 3, bw - 18, h, Math.max(font, 15), index ? 0x342212 : ivory);
+          center(total, u + dx + 9, y + dy + 3 + h, bw - 18, h, Math.max(font, 16), index ? 0x342212 : gold, true);
+        };
+        decision(0, 'profit', msg.left);
+        decision(1, 'accord', msg.right);
+      } else {
+        btn('profit', msg.left, top, () => a.finish(0), 0, 0, bw, choice, Math.max(font, 16));
+        btn('accord', msg.right, top + step, () => a.finish(1), 1, row ? half + 10 : 0, bw, choice, Math.max(font, 16));
+      }
     }
   }
   function voyage() {
