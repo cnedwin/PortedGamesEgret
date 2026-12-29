@@ -91,3 +91,16 @@ test('resident orders and broadside are the original audio samples', async () =>
     assert.deepEqual(Buffer.from(opening[key], 'base64'), original);
   }
 });
+
+test('the buffered battle opening contains the exact first packets of the full score', async () => {
+  const { readFileSync } = await import('node:fs');
+  function packets(track) {
+    const bytes = readFileSync(new URL('../assets/' + track + '.m4a', import.meta.url));
+    const start = bytes.indexOf('mdat');
+    assert.ok(start > 4);
+    return bytes.subarray(start + 4, start - 4 + bytes.readUInt32BE(start - 4));
+  }
+  const intro = packets('strait-lead');
+  assert.ok(intro.length > 120000);
+  assert.deepEqual(packets('strait').subarray(0, intro.length), intro);
+});

@@ -20,24 +20,36 @@ export function createSound(scope) {
     if (!response.ok) throw Error('Missing track ' + key);
     return response.arrayBuffer();
   }
+  // Fetch only the first phrase while shaders link. There is no playback
+  // before the first gesture. A slow or failed lead cannot hold up the score.
+  let lead;
+  function prefetch() {
+    lead ??= fetchTrack('strait-lead').catch(() => null);
+  }
   function loadingScore(v) {
     return enabled && mixer && v?.strait && v.t < 3 &&
-      (track !== 'strait' || music?.position < 0.1);
+      (track !== 'strait' && track !== 'strait-lead' || music?.position < 0.1);
   }
   function need(key) {
     if (decoded.has(key)) return decoded.get(key);
     decoded.set(key, null);
-    const decode = async () => mixer.decode(await fetchTrack(key));
-    // The first broadside can arrive within a second of leaving the harbour.
-    // Open the fast-start score in the briefing. Keep short cues sample-triggered.
-    const ready = key === 'strait' ? mixer.stream(trackUrl(key)).catch(decode) : decode();
-    ready.then(sound => decoded.set(key, sound)).catch(report);
+    const bytes = key === 'strait-lead' && lead ? lead : fetchTrack(key);
+    bytes.then(data => data && mixer.decode(data))
+      .then(sound => decoded.set(key, sound)).catch(report);
   }
   function score(key, volume) {
-    const sound = need(key);
+    let sound = need(key);
+    if (!sound && key === 'strait') {
+      key = 'strait-lead';
+      sound = need(key);
+    }
     if (!sound || (key === track && intensity === volume)) return;
     if (track !== key) {
-      music = mixer.playMusic(sound, { volume, fade: 1.3 });
+      // Both clips use the same AAC packets and edit origin. Follow the
+      // mixer's playback clock across pauses, including any repeated phrase.
+      const joining = track === 'strait-lead' && key === 'strait';
+      const offset = joining ? music.position : 0;
+      music = mixer.playMusic(sound, { volume, fade: joining ? 0.12 : 1.3, offset });
       track = key;
     } else music?.setVolume(volume, { fade: 0.42 });
     intensity = volume;
@@ -76,10 +88,11 @@ export function createSound(scope) {
     sea?.stop();
   }
   return {
+    prefetch,
     loadingScore,
     brief(lang) {
       if (!enabled || !mixer) return;
-      for (const key of ['strait', lang + '-post', 'battery']) need(key);
+      for (const key of ['strait-lead', 'strait', lang + '-post', 'battery']) need(key);
     },
     set(on) {
       enabled = on;
