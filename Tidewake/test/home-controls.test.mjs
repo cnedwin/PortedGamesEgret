@@ -8,6 +8,7 @@ test('the quay menu and viewpoint controls keep 44 CSS px and stay apart in both
   for (const [width, height, scale, inset] of [
     [1170, 540, 393 / 540, 0],
     [1450, 540, 325 / 540, 24],
+    [1750, 540, 269.4 / 540, 0],
     [960, 540, 1, 14],
     [390, 845, 393 / 390, 26],
     [429, 760, 568 / 760, 16],
