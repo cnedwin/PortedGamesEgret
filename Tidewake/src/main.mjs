@@ -21,6 +21,8 @@ import {
   startWorld3DLoop,
 } from '@egret/engine/webgl2/world3d';
 import { createOcean } from './view/ocean.mjs';
+import { prepareSky } from './view/sea-sky.mjs';
+import { prepareSailingPrograms, prepareWaterProgram } from './view/sea.mjs';
 import { createDuelView, createStudy } from './view/duel.mjs';
 import { createSound } from './audio.mjs';
 import { createInk } from './ink.mjs';
@@ -61,6 +63,13 @@ function fail(cause) {
   loading.querySelector('span').textContent = '载入失败，请重新加载 · Reload to retry';
 }
 const progress = (p) => (loading.querySelector('progress').value = p);
+function measure(name, start) {
+  try {
+    performance.measure?.('Tidewake/' + name, { start });
+  } catch {
+    // Older User Timing implementations only accept named marks.
+  }
+}
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clip = (n) => Math.max(-1, Math.min(1, n));
 const binds = {
@@ -110,7 +119,18 @@ async function main() {
   scene.addChild(camera);
   globalThis.egretLaunch?.stage('scene');
   progress(28);
-  const overlay = await createWorld3DOverlay(canvas, {
+  // Without parallel linking the single combined batch below is faster.
+  if (renderer.context.getExtension('KHR_parallel_shader_compile')) {
+    const waterStart = performance.now();
+    // The real scene requests this program again, joining the same link or
+    // retrying a failed speculative request with the normal error handler.
+    void prepareWaterProgram(renderer).then(
+      () => measure('waterProgram', waterStart),
+      () => measure('waterProgramRetry', waterStart),
+    );
+  }
+  const overlayStart = performance.now();
+  const overlayReady = createWorld3DOverlay(canvas, {
     width: 960,
     height: 540,
     portrait: { width: 390, height: 760 },
@@ -120,15 +140,25 @@ async function main() {
     renderMode: 'on-demand',
     hover: true,
     onError: fail,
+  }).then(layer => {
+    measure('overlay', overlayStart);
+    return layer;
   });
+  const skyStart = performance.now();
+  const [overlay, sky] = await Promise.all([overlayReady, prepareSky().then(texture => {
+    measure('sky', skyStart);
+    return texture;
+  })]);
   overlay.canvas.parentElement.style.zIndex = 2;
   scope.use({
     dispose: () => {
       void overlay.dispose();
     },
   });
-  const ocean = createOcean(scene, overlay.game),
-    sound = createSound(scope);
+  const oceanStart = performance.now();
+  const ocean = createOcean(scene, overlay.game, sky);
+  measure('createOcean', oceanStart);
+  const sound = createSound(scope);
   const game = overlay.game;
   let problem = false;
   const store = openSave(browserSaveStorage(), () => {
@@ -871,12 +901,31 @@ async function main() {
   scope.use({ dispose: () => window.removeEventListener('blur', blur) });
   globalThis.egretLaunch?.stage('ui');
   progress(81);
+  paint(ui, a, game.screen);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  // Assemble the real harbour without running controls, advancing time or
+  // drawing a mirror yet. The overlay can lay out its text while GL links.
+  const harbourStart = performance.now();
+  renderer.resizeToDisplaySize(Math.min(devicePixelRatio || 1, 1.65));
+  camera.aspect = canvas.width / canvas.height;
+  ocean.update(0, 0, preview(true), true, c.port, camera, undefined, {
+    reduced,
+    wide: camera.aspect >= 1.12,
+    preview: true,
+  });
+  measure('harbour', harbourStart);
+  const programsStart = performance.now();
+  await prepareSailingPrograms(renderer, scene, camera);
+  measure('preparePrograms', programsStart);
   worldView = createWorld3DView(engine, scope, {
     renderer,
     scene,
     camera,
     maxPixelRatio: 1.65,
     onUpdate: frame,
+    onFrameTiming(sample) {
+      if (sample.id === 1 && sample.outcome === 'rendered') measure('firstSubmission', sample.callbackStartMs);
+    },
     onError: fail,
   });
   startWorld3DLoop(engine, fail);

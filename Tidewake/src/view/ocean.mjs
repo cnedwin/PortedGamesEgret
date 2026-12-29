@@ -580,10 +580,10 @@ function flagship(root) {
   };
 }
 
-export function createOcean(scene, game) {
+export function createOcean(scene, game, sky) {
   const root = scene.addChild(new Object3D());
   root.name = 'Tidewake | ships and signals';
-  const sea = createSea(scene),
+  const sea = createSea(scene, sky),
     openSea = createOpenSea(root, sea),
     boats = flotilla(root, sea),
     encounter = createEncounter(root, sea),

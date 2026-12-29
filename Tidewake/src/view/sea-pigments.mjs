@@ -2,6 +2,7 @@
 // colour so wet stone, kiln-fired tile and fibres react to the moving camera.
 import { copyImageData2DPixels } from '@egret/engine';
 import { createStandardMaterial3D, createLambertMaterial3D, Texture3D } from '@egret/engine/world3d';
+import { wallTexture, craftTexture } from '../harbour-assets.mjs';
 import { noiseField } from './sea-sky.mjs';
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
@@ -23,8 +24,8 @@ export function loadCityWalls(game, material) {
   // Both loads start without blocking the first frame. Write only the
   // destination rows, regardless of which texture finishes first.
   return Promise.all([
-    install(game, material, new URL('../../assets/harbour-walls.webp', import.meta.url), 2),
-    install(game, material, new URL('../../assets/harbour-craft.webp', import.meta.url), 6),
+    install(game, material, wallTexture, 2),
+    install(game, material, craftTexture, 6),
   ]);
 }
 
