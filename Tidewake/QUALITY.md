@@ -4,6 +4,16 @@
 
 2026-12-29，macOS arm64，Apple M4 Pro，Node v26.7.0。Edge 使用 ANGLE Metal，白鹭自动核验另用无头 Chromium。浏览器在隔离上下文运行，不使用玩家存档。测试结束关闭上下文和临时服务器。
 
+## 首航加载 · First departure
+
+2026-12-29，官网旧版 `ac621122`，每轮采用独立浏览器上下文。以导航开始至启动遮罩放行、主菜单能点「自由远航」为准。Fold7 外屏 873×269，Android 17 / Chrome 159，三轮为 36.83、13.67、16.36 秒。PC 1600×900，Edge 159 / RTX 5090 Laptop，三轮为 7.91、7.68、5.89 秒。每轮 157 个脚本，Fold7 最后一个启动脚本与可操作相隔 0.12–0.24 秒。网络有波动，不能拿最慢一次代表平均值。
+
+- 发布目录将游戏源码打成一个入口，引擎仍由导入表加载。官网支持完整性校验与解压的浏览器可以一次取回启动所需的共享模块，仍以原地址逐个解析。传输包失败时回到本站逐文件加载。独立源码、GitHub Pages 和节省流量模式不依赖传输包。
+- 复查用 `performance.getEntriesByType('measure')` 的 `Tidewake/` 记录。水面着色程序、界面与天空准备有重叠，港口组装、场景程序准备、首帧提交另列。它们是墙钟时间，不能相加当作 GPU 执行时间。出航后继续转向至少五秒，另查逐帧间隔及新程序链接。
+- 在本机暂存站（每请求额外延时 95 毫秒）用同一台 PC 对照，单独优化传输时首次出航仍需 511 毫秒，加上程序预热与分批天空后为 101 毫秒。故意截断包、禁用并行编译扩展和加载中恢复图形上下文均单独验证。无并行扩展时仍可能有较长的同步等待。
+
+Cold navigation to the first actionable Free Sail button on production `ac621122` took 36.83/13.67/16.36 s on Fold7 and 7.91/7.68/5.89 s on PC. The game entry stays separate from the shared engine. The official mirror can deliver its verified modules together, with same-origin individual requests on failure. The browser still resolves each native module at its original URL. On a local PC stage with 95 ms added per request, the first departure took 511 ms with transport changes alone and 101 ms after prewarming. These local checks do not measure public network speed. Inspect overlapping `Tidewake/` User Timing spans separately, then steer for five seconds. They include CPU and scheduling time. Browsers without parallel shader compilation can still block during preparation.
+
 ## 泉州街市与 28 港复测 · Market streets and 28 ports
 
 2026-12-29 · 美术对照 a3e5d60b → 90c48d29，港口触控另行复测。以上一轮港城为对照，早期记录保留在下方。 / Compared with the preceding city build. The subsequent touch pass is recorded separately.

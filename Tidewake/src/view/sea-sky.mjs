@@ -27,14 +27,18 @@ export function noiseField() {
   };
 }
 
-export function seaSky(size = 416) {
+function skyProbe(size) {
   const noise = noiseField();
-  const faces = [];
   // Cube directions in +X -X +Y -Y +Z -Z order. Deriving the cloud plane
   // from the ray rather than the face UV keeps it continuous across the seams.
-  for (let face = 0; face < 6; face++) {
-    const data = new Uint8Array(size * size * 4);
-    for (let iy = 0, i = 0; iy < size; iy++) {
+  const faces = Array.from({ length: 6 }, () => ({ width: size, height: size, data: new Uint8Array(size * size * 4) }));
+  let row = 0;
+  function step() {
+    const face = Math.floor(row / size);
+    const first = row % size;
+    const limit = Math.min(first + 16, size);
+    const { data } = faces[face];
+    for (let iy = first, i = first * size * 4; iy < limit; iy++) {
       const v = (2 * iy + 1) / size - 1;
       for (let ix = 0; ix < size; ix++) {
         const u = (2 * ix + 1) / size - 1;
@@ -85,7 +89,28 @@ export function seaSky(size = 416) {
         data[i++] = 255;
       }
     }
-    faces.push({ width: size, height: size, data });
+    row += limit - first;
+    return row < size * 6;
   }
-  return new CubeTexture3D(faces, { mipmaps: true });
+  return { step, finish: () => new CubeTexture3D(faces, { mipmaps: true }) };
+}
+
+export function seaSky(size = 416) {
+  const sky = skyProbe(size);
+  while (sky.step()) { /* Small secondary skies build synchronously. */ }
+  return sky.finish();
+}
+
+// Use the time spent waiting on overlay modules and shaders. Keep the
+// browser responsive without changing the sample positions or mipmaps.
+export async function prepareSky() {
+  const sky = skyProbe(416);
+  let start = performance.now();
+  while (sky.step()) {
+    if (performance.now() - start < 9) continue;
+    if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+    else await new Promise(resolve => setTimeout(resolve, 0));
+    start = performance.now();
+  }
+  return sky.finish();
 }

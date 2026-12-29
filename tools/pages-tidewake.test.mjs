@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { pagesEngine } from './pages-engine.mjs';
+import { bundlePagesModules } from './pages-modules.mjs';
+import { engineTransport, protectStatic, stageRecovery } from './pages-static.mjs';
+
+const repo = fileURLToPath(new URL('../', import.meta.url));
+const shared = 'shared/egret/' + pagesEngine.revision;
+const origin = 'https://egret.com';
+const site = origin + '/Demo/';
+const read = file => readFileSync(file, 'utf8');
+
+test('Tidewake keeps Egret external and delivers every launch module at its original URL', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'pages-voyage-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'showcase'));
+  writeFileSync(join(root, 'showcase/games.js'), '');
+  for (const name of [shared, 'Tidewake/src', 'Tidewake/vendor/importmap.json', 'Tidewake/engine-files.json']) {
+    cpSync(join(repo, name), join(root, name), { recursive: true });
+  }
+  const dir = join(root, 'Tidewake');
+  const page = join(dir, 'index.html');
+  writeFileSync(page, read(join(repo, 'Tidewake/index.html')).replaceAll('./vendor/', '../' + shared + '/'));
+  const { games } = await bundlePagesModules(root);
+  assert.deepEqual(games, ['Tidewake']);
+  const html = read(page);
+  const entry = html.match(/<script type="module" src="(src\/launch-[a-f0-9]{20}\.mjs)">/)[1];
+  const bundle = read(join(dir, entry));
+  assert.match(bundle, /from["']@egret\/engine\/world3d["']/);
+  assert.doesNotMatch(bundle, /\.\.\/\.\.\/assets\/|from["']\.\.?\//);
+  for (const type of ['walls', 'craft']) {
+    assert.ok(bundle.includes('../assets/harbour-' + type + '.webp'));
+  }
+  assert.deepEqual(stageRecovery(root), ['Tidewake']);
+  assert.ok(read(page).includes('await import("./' + entry + '")'));
+  const worker = read(join(dir, 'demo-static.js'));
+  const pack = JSON.parse(worker.match(/\(self,(\{"name":"Tidewake\/engine-.+?\})\)\);/)[1]);
+  const bytes = readFileSync(join(root, pack.name));
+  assert.equal('sha256-' + createHash('sha256').update(bytes).digest('base64'), pack.integrity);
+  const names = Object.keys(pack.offsets);
+  for (const module of ['webgl2', 'text', 'input/BrowserHoverInput']) {
+    assert.ok(names.includes(shared + '/engine/dist/web/' + module + '.js'));
+  }
+  let calls = 0;
+  const scope = { location: { origin }, fetch(url, options) {
+    ++calls;
+    assert.equal(url.href, site + pack.name);
+    assert.equal(options.integrity, pack.integrity);
+    assert.equal(options.redirect, 'error');
+    return new Response(bytes);
+  }};
+  const transport = engineTransport(scope, pack);
+  await Promise.all(names.map(async name => {
+    const file = readFileSync(join(root, name));
+    const response = await transport(new Request(site + name), name, [file.length, '', 'text/javascript']);
+    assert.equal(response.headers.get('content-type'), 'text/javascript');
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), file);
+  }));
+  assert.equal(calls, 1);
+});
+
+test('unavailable or invalid transport falls back once to protected local modules and ignores query URLs', async () => {
+  const path = shared + '/engine/dist/index.js';
+  const pack = { name: 'Tidewake/engine-test.pack', offsets: { [path]: 0 }, length: 9, integrity: 'test' };
+  for (const broken of [() => new Response('bad gzip'), () => { throw Error('integrity'); }]) {
+    let transfers = 0, reads = 0, receive;
+    const scope = {
+      location: { origin }, navigator: {},
+      addEventListener(type, handler) { if (type === 'fetch') receive = handler; },
+      async fetch(req) {
+        if (req instanceof URL) { transfers++; return broken(); }
+        assert.ok(req.url.startsWith(site + path));
+        reads++;
+        return new Response('export {}');
+      },
+    };
+    protectStatic(scope, { [path]: [9, 'test', 'text/javascript'] }, engineTransport(scope, pack));
+    async function load(suffix) {
+      let job;
+      receive({request: new Request(site + path + suffix), respondWith(p) { job = p; }});
+      assert.equal(await (await job).text(), 'export {}');
+    }
+    await load('?bypass=1');
+    assert.equal(transfers, 0);
+    await Promise.all([load(''), load('')]);
+    assert.equal(transfers, 1);
+    assert.equal(reads, 3);
+  }
+});

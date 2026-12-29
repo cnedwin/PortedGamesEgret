@@ -1,5 +1,6 @@
 // Protect native module and image requests that never pass through window.fetch.
 // No navigation handling, persistent asset cache, game data or save routes.
+import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -40,7 +41,69 @@ export async function enableRecovery(folder, version) {
   } catch { /* Private browsing or unsupported workers use the existing loader. */ }
 }
 
-export function protectStatic(scope, files) {
+// One verified transfer for the menu's shared modules. The browser still
+// links native ESM at the original URLs. Never concatenate executable code.
+export function packTidewake(root, html, files) {
+  const paths = [...new Set([...html.matchAll(/<link rel="modulepreload" href="\.\.\/(shared\/egret\/[a-f0-9]{40}\/[\w/.-]+\.js)">/g)]
+    .map(match => match[1]))];
+  if (!paths.length) return;
+  const offsets = {};
+  let length = 0;
+  const parts = paths.map(path => {
+    if (path.includes('..')) throw Error('Invalid startup URL ' + path);
+    const bytes = readFileSync(join(root, path));
+    // Two esbuild side-effect imports are intentionally empty. They still
+    // need a successful module response before the browser can start.
+    if (!bytes.length) files[path] = [0, 'sha256-' + digest(bytes), 'text/javascript'];
+    if (files[path]?.[2] !== 'text/javascript') throw Error('Unverified startup URL ' + path);
+    if (bytes.length !== files[path][0] || 'sha256-' + digest(bytes) !== files[path][1]) throw Error('Changed module ' + path);
+    offsets[path] = length;
+    length += bytes.length;
+    return bytes;
+  });
+  if (length > 5 * 1024 * 1024) throw Error('Review Tidewake startup graph size');
+  const data = gzipSync(Buffer.concat(parts), { level: 9 });
+  const name = 'Tidewake/engine-' + createHash('sha256').update(data).digest('hex').slice(0, 20) + '.pack';
+  writeFileSync(join(root, name), data, { flag: 'wx' });
+  return { name, offsets, length, integrity: 'sha256-' + digest(data) };
+}
+
+// Serialized only into Tidewake's worker. A single cancelled import must
+// neither cancel the shared transfer nor consume a module recovery slot.
+export function engineTransport(scope, pack) {
+  let startup;
+  async function download() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await scope.fetch(new URL('/Demo/' + pack.name, scope.location.origin), {
+        mode: 'same-origin', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+        signal: controller.signal, integrity: pack.integrity,
+      });
+      if (response.status !== 200 || !response.body) return;
+      // Integrity covers the entire byte sequence, including module boundaries
+      // checked at build time. Reject a partial / incorrectly encoded response.
+      const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+      const bytes = await new Response(stream).arrayBuffer();
+      if (bytes.byteLength === pack.length) return bytes;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return async (request, path, record) => {
+    if (!Object.hasOwn(pack.offsets, path) || typeof DecompressionStream !== 'function') return;
+    request.signal.throwIfAborted();
+    const bytes = await (startup ??= download().catch(() => null));
+    request.signal.throwIfAborted();
+    if (!bytes) return;
+    const start = pack.offsets[path];
+    return new Response(new Uint8Array(bytes, start, record[0]), {
+      headers: { 'Content-Type': record[2], 'Cache-Control': 'no-store' },
+    });
+  };
+}
+
+export function protectStatic(scope, files, transport) {
   const origin = 'https://egret.com';
   if (scope.location.origin !== origin) return;
   scope.addEventListener('install', event => event.waitUntil(scope.skipWaiting()));
@@ -51,6 +114,10 @@ export function protectStatic(scope, files) {
   let modules = 0;
   const queue = [];
   async function readModule(request, path, record) {
+    if (transport && !new URL(request.url).search) {
+      const response = await transport(request, path, record);
+      if (response) return response;
+    }
     if (modules < 6) ++modules;
     else await new Promise(resolve => queue.push(resolve));
     try {
@@ -180,7 +247,9 @@ export function stageRecovery(directory) {
     const src = attrs.match(/^ src="([a-zA-Z0-9._/?=-]+)"( onerror="window.showCampusRetry\(\)")?$/);
     if (attrs && !src) continue;
     const table = { ...assets.get(folder), ...(html.includes('../shared/egret/') ? assets.get('shared') : {}) };
-    const worker = '(' + protectStatic + ')(self,' + JSON.stringify(table) + ');\n';
+    const pack = folder === 'Tidewake' && packTidewake(root, html, table);
+    const transport = pack ? ',(' + engineTransport + ')(self,' + JSON.stringify(pack) + ')' : '';
+    const worker = '(' + protectStatic + ')(self,' + JSON.stringify(table) + transport + ');\n';
     const version = digest(worker).replace(/[^a-zA-Z0-9]/g, '').slice(0, 20);
     // Speculative preloads can retain a failed response even after a worker
     // has taken control. Restore the hints before the first module executes.

@@ -5,12 +5,16 @@ import {
   createAmbientLight3D,
   createDirectionalLight3D,
   createHemisphereLight3D,
+  createStandardMaterial3D,
   createWater3D,
+  Mesh3D,
+  Water3D,
   linearColor3D,
   setColor3D,
   disposeSubtree3D,
 } from '@egret/engine/world3d';
 import { buildQuay, buildCoasts } from './sea-coasts.mjs';
+import { buildContact } from './islets.mjs';
 import { foreignWaters } from './world-harbours.mjs';
 import { coastMaterials } from './sea-pigments.mjs';
 import { createQuayLife } from './quay-life.mjs';
@@ -27,8 +31,70 @@ const waters = [
   ...foreignWaters,
 ];
 
-export function createSea(scene) {
-  const sky = seaSky();
+function waterDraw(mesh) {
+  return {
+    mesh,
+    material: mesh.material,
+    fog: true,
+    environment: true,
+    receiveShadows: true,
+    softDepth: true,
+    transmission: true,
+  };
+}
+
+// Start the longest link before either the overlay or the harbour is built.
+// The vertex layout and the mirror match the real surface, at one cell.
+export async function prepareWaterProgram(renderer) {
+  const water = createWater3D({ segments: 1, reflectionSize: 1 });
+  try {
+    tideSurface(water);
+    await renderer.preparePrograms([waterDraw(water)]);
+  } finally {
+    water.dispose();
+  }
+}
+
+// Prepare the actual colour, reflection and depth draws while the launch
+// cover is up. Hidden navigation marks are first used on casting off.
+export async function prepareSailingPrograms(renderer, scene, camera) {
+  const water = scene.children.find((mesh) => mesh instanceof Water3D);
+  const reflection = water.reflection.createPass(camera, [water]);
+  const requests = [];
+  function include(mesh) {
+    if (!(mesh instanceof Mesh3D)) return;
+    if (mesh === water) {
+      requests.push(waterDraw(water));
+      return;
+    }
+    const material = mesh.material;
+    const draw = { mesh, material, fog: true, environment: true, receiveShadows: true };
+    requests.push(draw, { ...draw, reflection });
+    if (mesh.castShadow) requests.push({ mesh, material, pass: 'shadow' });
+    else if (material.depthWrite && material.alphaMode === 'opaque') {
+      requests.push({ mesh, material, pass: 'depth-prepass' });
+    }
+  }
+  scene.traverse(include);
+  // Distant contacts have an untextured hull unlike the player's ship.
+  // Match open-sea's shared material without creating a voyage or a live NPC.
+  const contact = buildContact('sloop', true, createStandardMaterial3D({ vertexColors: true, side: 'double' }));
+  try {
+    include(contact);
+    await renderer.preparePrograms(requests).catch(async (cause) => {
+      if (cause?.code !== 'WORLD3D_CONTEXT_LOST') throw cause;
+      // The old context's pending programs cannot be used after restoration.
+      if (renderer.isContextLost) {
+        await new Promise((resolve) => renderer.canvas.addEventListener('webglcontextrestored', resolve, { once: true }));
+      }
+      await renderer.preparePrograms(requests);
+    });
+  } finally {
+    disposeSubtree3D(contact);
+  }
+}
+
+export function createSea(scene, sky = seaSky()) {
   scene.background = sky;
   scene.environment = sky;
   scene.environmentIntensity = 0.47;
@@ -101,8 +167,6 @@ export function createSea(scene) {
   const tide = tideSurface(sea);
   sea.reflection.interval = 3;
   sea.reflection.shadows = false;
-  const mirror = sea.reflection.texture;
-  sea.material.reflectionMap = undefined;
   scene.addChild(sea);
 
   const animate = seaLife(scene, sea);
@@ -212,11 +276,6 @@ export function createSea(scene) {
     animate(t, v, atRest, port);
   }
   function reflect(renderer, camera) {
-    if (!sea.material.reflectionMap) {
-      sea.material.reflectionMap = mirror;
-      sea.material.touch();
-      sea.reflection.invalidate();
-    }
     sea.renderReflection(renderer, scene, camera);
   }
   return { update, reflect, materials, heightAt: (x, z) => sea.heightAt(x, z) };

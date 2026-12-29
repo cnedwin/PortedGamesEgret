@@ -136,9 +136,41 @@ async function compile(base, files, aliases) {
   return { output, graph };
 }
 
+// Bundle only the game's own code in the disposable site. Its imports still
+// resolve through the same reviewed import map as every other game.
+async function tidewakeEntry(page) {
+  const folder = dirname(page.file);
+  const tag = '<script type="module" src="src/main.mjs"></script>';
+  if (!page.html.includes(tag)) throw Error('Unexpected Tidewake entry');
+  const { imports } = JSON.parse(read(join(folder, 'vendor/importmap.json')));
+  const result = await esbuild('esbuild').build({
+    absWorkingDir: folder, entryPoints: ['src/main.mjs'], write: false, metafile: true,
+    bundle: true, format: 'esm', platform: 'browser', target: 'es2022', packages: 'external',
+    minify: true, keepNames: true, legalComments: 'inline', logLevel: 'silent',
+  });
+  if (result.outputFiles.length !== 1) throw Error('Unexpected Tidewake assets');
+  const entries = Object.values(result.metafile.outputs)[0].imports.map(edge => {
+    if (!edge.external || !Object.hasOwn(imports, edge.path) || edge.kind !== 'import-statement') {
+      throw Error('Unexpected Tidewake dependency: ' + edge.path);
+    }
+    return edge.path;
+  });
+  for (const key of Object.keys(result.metafile.inputs)) {
+    if (!/^src\/[\w./-]+\.mjs$/.test(key) || key.includes('..')) throw Error('Outside Tidewake/src: ' + key);
+    if (posix.dirname(key) !== 'src' && read(join(folder, key)).includes('import.meta.url')) {
+      throw Error('Move asset URL resolution beside src/main.mjs: ' + key);
+    }
+  }
+  const bytes = result.outputFiles[0].contents;
+  const entry = 'src/launch-' + createHash('sha256').update(bytes).digest('hex').slice(0, 20) + '.mjs';
+  writeFileSync(join(folder, entry), bytes, { flag: 'wx' });
+  page.html = page.html.replace(tag, tag.replace('src/main.mjs', entry));
+  return { entry, entries };
+}
+
 // Warm large, statically used chunks only. Lazy renderers and feature imports
 // remain under each game's control.
-function warm(page, aliases, graph, output) {
+async function warm(page, aliases, graph, output) {
   if (page.game === 'JY') return;
   const source = join(dirname(page.file), 'src/main.mjs');
   if (!existsSync(source)) return;
@@ -148,9 +180,19 @@ function warm(page, aliases, graph, output) {
     seen.add(key);
     for (const dep of graph.get(key).static) visit(dep);
   }
-  for (const match of read(source).matchAll(/\bfrom\s*['"](@egret\/[^'"]+)['"]/g)) visit(aliases.get(match[1]));
-  const links = [...seen].filter(k => output.get(k).length >= 16384)
+  const launch = page.game === 'Tidewake' ? await tidewakeEntry(page) : null;
+  if (launch) {
+    for (const name of launch.entries) visit(aliases.get(name));
+    // These are dynamic in the engine but mandatory for the very first menu.
+    for (const name of ['webgl2', 'hover', 'input/BrowserHoverInput', 'text']) {
+      visit('engine/dist/web/' + name + '.js');
+    }
+  } else {
+    for (const match of read(source).matchAll(/\bfrom\s*['"](@egret\/[^'"]+)['"]/g)) visit(aliases.get(match[1]));
+  }
+  const links = [...seen].filter(k => launch || output.get(k).length >= 16384)
     .map(k => '<link rel="modulepreload" href="../' + shared + k + '">');
+  if (launch) links.unshift('<link rel="modulepreload" href="' + launch.entry + '" fetchpriority="high">');
   if (links.length) writeFileSync(page.file, page.html
     .replace(/(<script\s+type=["']importmap["']\s*>[\s\S]*?<\/script>)/i, tag => tag + '\n' + links.join('\n')));
 }
@@ -231,7 +273,7 @@ export async function bundlePagesModules(directory) {
     if (k.startsWith('chunks/')) chunks++;
   }
   for (const redirect of redirects) redirect();
-  for (const page of pages) warm(page, aliases, graph, output);
+  for (const page of pages) await warm(page, aliases, graph, output);
   if (pages.some(page => page.game === 'JY')) {
     const { finalizeJyClient } = await import('./pages-jy.mjs');
     await finalizeJyClient(root, revision, graph);
