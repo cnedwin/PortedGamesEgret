@@ -54,25 +54,35 @@ function stream(root) {
   }
   const geo = new Geometry3D().setAttribute('position', xyz).setAttribute('color', rgba).setAttribute('uv', uv)
     .setIndex(indices);
-  const mesh = root.addChild(new Mesh3D(geo, createUnlitMaterial3D({
+  // World3D honours index groups on material arrays. Draw only the live prefix.
+  const mesh = root.addChild(new Mesh3D(geo, [createUnlitMaterial3D({
     map: atlas(), side: 'double', alphaMode: 'blend', depthWrite: false, fog: false, vertexColors: true,
-  })));
+  })]));
   mesh.name = 'Rolling broadside, powder and splinters';
   mesh.renderOrder = 2;
   mesh.visible = mesh.pickable = mesh.castShadow = mesh.receiveShadow = mesh.frustumCulled = false;
-  let at = 0, previous = 0;
+  // Most particles keep their atlas cell for their entire lifetime.
+  const cells = new Uint8Array(capacity).fill(255);
+  let at = 0, previous = 0, remap = false;
   // The two half-axes live in world space. Slanted planes hold their shape
   // both at deck height and from the high, oblique combat camera.
   function patch(tile, x, y, z, ax, ay, az, bx, by, bz, rgb, opacity) {
     if (opacity < 0.005) return;
     let p = at * 12, c = at * 16, t = at * 8;
+    const changed = cells[at] !== tile;
+    if (changed) {
+      cells[at] = tile;
+      remap = true;
+    }
     for (let j = 0; j < 4; j++) {
       const u = j === 0 || j === 3 ? -1 : 1, v = j < 2 ? -1 : 1;
       xyz.data[p++] = x + u * ax + v * bx;
       xyz.data[p++] = y + u * ay + v * by;
       xyz.data[p++] = z + u * az + v * bz;
-      uv.data[t++] = (tile + 0.5 + 0.48 * u) * 0.25;
-      uv.data[t++] = 0.5 + 0.48 * v;
+      if (changed) {
+        uv.data[t++] = (tile + 0.5 + 0.48 * u) * 0.25;
+        uv.data[t++] = 0.5 + 0.48 * v;
+      }
       rgba.data[c++] = rgb[0];
       rgba.data[c++] = rgb[1];
       rgba.data[c++] = rgb[2];
@@ -86,11 +96,13 @@ function stream(root) {
       xyz.data.fill(0, at * 12, previous * 12);
       rgba.data.fill(0, at * 16, previous * 16);
     }
-    if (at || previous) {
+    if (at && at !== previous) geo.clearGroups().addGroup(0, at * 6);
+    if (at) {
       xyz.touch();
       rgba.touch();
-      uv.touch();
+      if (remap) uv.touch();
     }
+    remap = false;
     previous = at;
     at = 0;
   }

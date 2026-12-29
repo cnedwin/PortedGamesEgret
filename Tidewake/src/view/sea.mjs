@@ -67,7 +67,7 @@ export async function prepareSailingPrograms(renderer, scene, camera) {
       requests.push(waterDraw(water));
       return;
     }
-    const material = mesh.material;
+    const material = mesh.materialAt(0);
     const draw = { mesh, material, fog: true, environment: true, receiveShadows: true };
     requests.push(draw, { ...draw, reflection });
     if (mesh.castShadow) requests.push({ mesh, material, pass: 'shadow' });

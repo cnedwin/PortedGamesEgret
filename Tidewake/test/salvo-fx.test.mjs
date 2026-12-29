@@ -24,6 +24,10 @@ function rig(t, kind = 'brig') {
       const center = (j) => (xyz.data[i * 3 + j] + xyz.data[i * 3 + j + 6]) / 2;
       patches.push({ x: center(0), y: center(1), z: center(2), tile: Math.floor(uv.data[i * 2] * 4) });
     }
+    if (patches.length) {
+      assert.ok(Array.isArray(mesh.material));
+      assert.deepEqual(mesh.geometry.groups.map(g => [g.start, g.count]), [[0, patches.length * 6]]);
+    }
     return patches;
   }
   return { v, root, fx, draw, xyz, rgba, mesh };
@@ -153,7 +157,21 @@ test('one fixed stream survives overlapping volleys with finite positions and re
   assert.ok(xyz.data.every(Number.isFinite));
   assert.ok(rgba.data.every((n, i) => Number.isFinite(n) && (i % 4 !== 3 || (n >= 0 && n <= 1))));
   assert.equal(root.children.length, 1);
-  assert.ok(!mesh.castShadow && !mesh.pickable && !mesh.material.depthWrite);
+  assert.ok(!mesh.castShadow && !mesh.pickable && !mesh.materialAt(0).depthWrite);
   assert.deepEqual(draw(v.t, true), []);
   assert.deepEqual(draw(10), []);
+});
+
+test('moving smoke does not upload unchanged atlas coordinates', (t) => {
+  const { v, fx, draw, mesh } = rig(t, 'sloop');
+  const uv = mesh.geometry.getAttribute('uv');
+  stepVoyage(v, { fire: 1 });
+  fx.onEvents(v);
+  const smoke = draw(0.58);
+  const rev = uv.version;
+  const later = draw(0.6);
+  assert.ok(later.length > 0);
+  assert.deepEqual(smoke.map(p => p.tile), later.map(p => p.tile));
+  assert.equal(uv.version, rev);
+  assert.notEqual(later[0].y, smoke[0].y);
 });
