@@ -246,8 +246,38 @@ function tidewakeProfiles(page, files, aliases) {
   return profiles;
 }
 
-// Warm large, statically used chunks only. Lazy renderers and feature imports
-// remain under each game's control.
+// Shanhai's two entry transports contain the same ESM. Its blob URL only
+// becomes available after download and inflation, so waiting for the browser
+// to discover those imports creates a second network waterfall.
+async function chapterEntries(page, aliases) {
+  const folder = dirname(page.file);
+  const file = join(folder, 'bundle/chapter.mjs');
+  const manifest = JSON.parse(read(join(folder, 'bundle/manifest.json')));
+  const bytes = readFileSync(file);
+  if (manifest.engine !== revision || manifest.sha256 !== createHash('sha256').update(bytes).digest('hex')) {
+    throw Error('Unreviewed Shanhai chapter');
+  }
+  const scan = await esbuild('esbuild').build({
+    stdin: { contents: bytes, sourcefile: 'chapter.mjs' }, write: false, metafile: true,
+    bundle: true, format: 'esm', external: ['*'], logLevel: 'silent',
+  });
+  const entries = new Set();
+  for (const edge of scan.metafile.inputs['chapter.mjs'].imports) {
+    if (edge.kind !== 'import-statement') continue;
+    if (!aliases.has(edge.path)) throw Error('Unknown Shanhai chapter dependency: ' + edge.path);
+    entries.add(aliases.get(edge.path));
+  }
+  // The stylesheet precedes the recovery barrier. Inline this small sheet
+  // in the staged page so the barrier and its hints need no extra round trip.
+  const css = read(join(folder, 'style.css'));
+  if (Buffer.byteLength(css) <= 4096 && !/<\/style/i.test(css)) {
+    page.html = page.html.replace('<link rel="stylesheet" href="./style.css">', () => '<style>' + css + '</style>');
+  }
+  return entries;
+}
+
+// Warm the first view only. Lazy renderers and feature imports remain under
+// each game's control.
 async function warm(page, aliases, graph, output, profiles) {
   if (page.game === 'JY') return;
   const source = join(dirname(page.file), 'src/main.mjs');
@@ -259,17 +289,34 @@ async function warm(page, aliases, graph, output, profiles) {
     for (const dep of graph.get(key).static) visit(dep);
   }
   const launch = page.launch;
+  const chapter = page.game === 'Shanhai' ? await chapterEntries(page, aliases) : null;
+  let primary;
   if (launch) {
     for (const name of launch.entries) visit(profiles.get(name)?.path ?? aliases.get(name));
     // These are dynamic in the engine but mandatory for the very first menu.
     for (const name of ['webgl2', 'hover', 'input/BrowserHoverInput', 'text', 'game/browserGameGlyphFont']) {
       visit('engine/dist/web/' + name + '.js');
     }
+  } else if (chapter) {
+    for (const key of chapter) visit(key);
+    primary = new Set(seen);
+    // Play requests these only after the world and the glyph atlas start.
+    // Keep them behind the chapter's own imports and the active hero.
+    for (const name of ['webgl2', 'game/browserGameGlyphFont', 'text']) {
+      visit('engine/dist/web/' + name + '.js');
+    }
   } else {
     for (const match of read(source).matchAll(/\bfrom\s*['"](@egret\/[^'"]+)['"]/g)) visit(aliases.get(match[1]));
   }
-  const links = [...seen].filter(k => launch || output.get(k).length >= 16384)
-    .map(k => '<link rel="modulepreload" href="../' + shared + k + '">');
+  const links = [], deferred = [];
+  for (const k of seen) {
+    const large = output.get(k).length >= 16384;
+    if (!launch && !chapter && !large) continue;
+    const low = chapter && (!primary.has(k) || (!large && !chapter.has(k)));
+    (low ? deferred : links).push('<link rel="modulepreload" href="../' + shared + k + '"' +
+      (low ? ' fetchpriority="low"' : '') + '>');
+  }
+  links.push(...deferred);
   if (launch) links.unshift('<link rel="modulepreload" href="' + launch.entry + '" fetchpriority="high">');
   if (links.length) writeFileSync(page.file, page.html
     .replace(/(<script\s+type=["']importmap["']\s*>[\s\S]*?<\/script>)/i, tag => tag + '\n' + links.join('\n')));

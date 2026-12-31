@@ -14,7 +14,8 @@ for(const low of [false,true]){
   test('the opening links shore and first warning but skips hidden subtrees, low='+low,async()=>{
     const scene=new Scene3D(),s=createGame(722);
     scene.environment=createGradientCubeTexture3D([117,167,214],[196,157,121],[29,42,55],8);
-    const coast=createEnvironment(scene,{low}),fx=createEffects(scene,{low});
+    const first=s.objects[0];
+    const coast=createEnvironment(scene,{low}),fx=createEffects(scene,{low,firstMonument:first});
     const renderer={shadowsEnabled:!low,preparePrograms:async requests=>requests};
     try{
       coast.update(s,0,{x:0,z:56,title:true});
@@ -27,9 +28,24 @@ for(const low of [false,true]){
       assert.ok(shadows.every(r=>r.mesh.castShadow));
       assert.ok(colors.every(r=>r.fog&&r.environment&&r.receiveShadows===(!low&&r.mesh.receiveShadow)));
       assert.equal(keys[0],'liubo-stone');
+      const base=colors.find(r=>r.mesh.name===first.id+' · base');
+      const seal=colors.find(r=>r.mesh.name===first.id+' · disc');
+      assert.ok(base&&seal);
+      assert.equal(base.receiveShadows,!low);
       fx.update(s,0,{title:true});
       const hidden=await prepareVisible(renderer,scene);
       assert.equal(hidden.some(r=>r.material.shader?.key==='liubo-danger'),false);
+      assert.ok(hidden.every(r=>r.mesh!==base.mesh&&r.mesh!==seal.mesh));
+      first.active=true;
+      s.player.x=first.x;s.player.z=first.z;
+      fx.update(s,0);
+      const near=await prepareVisible(renderer,scene);
+      for(const sample of [base,seal]){
+        const parts=near.filter(r=>r.mesh.name===sample.mesh.name);
+        assert.equal(parts.length,1);
+        assert.equal(parts[0].mesh,sample.mesh);
+        assert.equal(parts[0].material,sample.material);
+      }
     }finally{fx.dispose();coast.dispose();scene.environment.dispose()}
   });
   test('the streamed guard links the same variant as its independent posing rigs, low='+low,async()=>{

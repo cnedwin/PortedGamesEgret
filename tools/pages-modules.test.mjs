@@ -72,6 +72,41 @@ test('share the reviewed ESM graph, retain dynamic imports, import aliases and o
   await assert.rejects(bundlePagesModules(root), /unstamped/);
 });
 
+test('Shanhai warms its verified chapter and title glyphs behind the recovery barrier', async t => {
+  const { stageRecovery } = await import('./pages-static.mjs');
+  const root = stage(t);
+  cpSync(join(repository, original), join(root, original), { recursive: true });
+  const dir = join(root, 'Shanhai');
+  for (const name of ['vendor/importmap.json', 'engine-files.json', 'bundle/chapter.mjs',
+    'bundle/manifest.json', 'bundle/chapter.gz', 'src/main.mjs', 'style.css']) {
+    cpSync(join(repository, 'Shanhai', name), join(dir, name));
+  }
+  const file = join(dir, 'index.html');
+  put(file, read(join(repository, 'Shanhai/index.html')).replaceAll('./vendor/', '../' + original));
+  await bundlePagesModules(root);
+  assert.deepEqual(stageRecovery(root), ['Shanhai']);
+  const html = read(file);
+  assert.ok(html.includes('<style>' + read(join(dir, 'style.css')) + '</style>'));
+  assert.doesNotMatch(html, /<link rel="(?:stylesheet|modulepreload)"/);
+  assert.match(html, /await globalThis.demoStaticReady;/);
+  assert.match(html, /chapterBlob\('\.\/bundle\/chapter\.gz\?v=/);
+  assert.match(html, /import\('\.\/bundle\/chapter\.mjs\?v=/);
+  const hints = [...html.matchAll(/<link data-demo-hint="modulepreload" href="([^"]+)"([^>]*)>/g)];
+  const urls = new Map(hints.map(([, href, attrs]) => [href, attrs]));
+  assert.equal(urls.size, hints.length);
+  for (const href of urls.keys()) {
+    assert.ok(href.startsWith('../' + original) && existsSync(join(dir, href)), href);
+    assert.doesNotMatch(href, /webgpu|hover|compat/i);
+  }
+  const imports = JSON.parse(read(join(dir, 'vendor/importmap.json'))).imports;
+  for (const name of ['@egret/engine', '@egret/engine/bitmapfont', '@egret/engine/web/audio']) {
+    assert.equal(urls.get(imports[name].replace('./vendor/', '../' + original)), '', name);
+  }
+  for (const name of ['webgl2', 'game/browserGameGlyphFont', 'text']) {
+    assert.match(urls.get('../' + original + 'engine/dist/web/' + name + '.js'), /fetchpriority="low"/);
+  }
+});
+
 test('unreviewed revisions and unsupported maps stay on their original module paths', async t => {
   const root = stage(t);
   const old = page(root, 'FengshenChronicle', 'f'.repeat(40));

@@ -292,6 +292,7 @@ cd Shanhai
 node --test test/*.test.mjs
 node vendor/egret.mjs check
 node test/accept.mjs
+node test/delivery.mjs
 node test/realms.mjs
 node test/origins.mjs
 node test/ranger-touch.mjs
@@ -411,6 +412,10 @@ Check the character ID, existing models and task receipts before requesting new 
 
 ## 已验证 · Verified
 
+[启动分段测试](test/delivery.mjs)默认从本地进入首战。设 `SITE_DIR` 指向发布目录根，或设 `ENTRY_URL` 指向以 `/Shanhai/` 结尾的试玩网址。每次启动一个新浏览器，输出网站、章节、主角、共享引擎的资源计时和标题、首次操作的时点。`EDGE=1` 使用 Windows Edge，`DELAY_MS=180` 对每个请求附加相同延迟。丢包演练只在本地发布目录运行，分别用 `RETRY=once` 和 `RETRY=outage` 检查单次失败与点按重试。
+
+[Startup probe](test/delivery.mjs) opens the local game by default. Set `SITE_DIR` to a staged site root or `ENTRY_URL` to a game URL ending in `/Shanhai/`. Each invocation starts a fresh browser and reports resource timing, title readiness and first input. Use `EDGE=1` for Windows Edge and `DELAY_MS=180` for a fixed per-request delay. On a local Pages build, `RETRY=once` drops one module request and `RETRY=outage` keeps it offline until the retry action.
+
 7.7.0 首屏优化后，Windows Edge 在高、低画质下都完成首章并读回存档。延迟主角与守卫的测试分别覆盖标题与首战等待。[冷启动与画面对照](QUALITY.md)区分本地网页、独立取景和软件渲染。
 
 After the startup changes, Windows Edge cleared and reloaded chapter one at both quality levels. Separate hero and guard delays exercised the title and combat gates. [Measurements](QUALITY.md) distinguish the local page, isolated scene and software rendering.
@@ -479,6 +484,10 @@ The previous build passed all 330 Node tests. On an iPhone 15 Pro Max in Edge, b
 - 品质验收未达标 · Quality items failing（[QUALITY.md](QUALITY.md)，2026-12-12，无头 Chromium + SwiftShader · headless, software rendering）：F1 桌面帧时间 p95 ≤ 16.7 ms（p95 1616.6 ms over 7 frames）；L1 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4）（3.4 s to the first playable screen, 3.0 MB）。
 
 ## 已解决 · Solved
+
+- [网页打包](../tools/pages-modules.mjs)从已校验的章节入口找出首屏共用模块，在恢复机制就绪后分优先级加载。章节与主角仍优先下载。祭坛、宝箱的石座与发光印记沿用游戏内同一套材质，在[标题准备阶段](src/main.mjs)一起预热，避免首战靠近时同步链接。
+
+  The [Pages build](../tools/pages-modules.mjs) discovers first-view imports from the verified chapter and prioritizes them after static recovery is ready. The chapter and selected hero retain their head start. The [opening scene](src/main.mjs) prepares the actual shrine and chest materials, avoiding a synchronous link on approach.
 
 - 海岸浪花与海面共用连续坐标，桥侧和相邻岸段的接缝随潮起伏。远处石面削弱不足一像素的细碎反光。3D 场景前进但界面尚未提交时，加载页仍保持可见。桌面软件渲染自动使用轻量档并限制 3D 像素比，`?quality=high` 仍可指定完整效果。
 

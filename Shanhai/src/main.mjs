@@ -16,7 +16,7 @@ import {prepareVisible} from './first-light.mjs';
 import {createActors} from './actors.mjs';
 import {creatureTemplate} from './actors/creatures.mjs';
 import {creatureLibrary} from './creature-library.mjs';
-import {withModelURL} from './model-url.mjs';
+import {creatureBytes,withModelURL} from './model-url.mjs';
 import {loadHero} from './actors/wuzu.mjs';
 import {createEffects} from './effects.mjs';
 import {vista} from './vista.mjs';
@@ -43,6 +43,9 @@ const low=params.has('quality')?params.get('quality')==='low':touch||software;
 const verify=params.get('verify')==='1';
 const still=verify&&params.has('still');
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// One-shot marks for a cold navigation. The model, HUD and scene overlap,
+// so their durations must not be added together.
+const mark=phase=>performance.mark('shanhai:'+phase);
 async function warrior(scene,id,signal){
   const request=window.egretGame?.heroIndex===id&&window.egretGame.warrior;
   if(window.egretGame)delete window.egretGame.warrior;
@@ -54,6 +57,7 @@ async function warrior(scene,id,signal){
   finally{URL.revokeObjectURL(url)}
 }
 async function run(){
+  mark('entry');
   const shared=browserSaveStorage(),saves=campaigns(shared);
   let active=saves.current(),storage=saves.slots[active];
   const saved=saves.read(active);
@@ -79,24 +83,28 @@ async function run(){
   let finale=-1,finished=null;
   const typeReady=document.fonts?.load('88px LiuboTitle','山海夺天').catch(()=>{});
   let fitting,originSlots=[];
-  const model=warrior(scene,active).then(hero=>({hero}),error=>({error}));
+  const model=warrior(scene,active).then(hero=>{mark('hero-bound');return {hero}},error=>({error}));
+  mark('world-start');
   const opening=createWebGL2Renderer3D({canvas:document.querySelector('#world'),antialias:!low,shadows:!low,toneMapping:'none'});
   // The coast, scene buffers and FX don't depend on the model. Assemble them
   // while a cold connection is still receiving its texture data.
-  const environment=createEnvironment(scene,{low,reduced,sky:loadSky}),actors=createActors(scene,{low}),fx=createEffects(scene,{low,reduced});
+  const environment=createEnvironment(scene,{low,reduced,sky:loadSky}),actors=createActors(scene,{low});
+  const fx=createEffects(scene,{low,reduced,firstMonument:s.objects[0]});
   const renderer=await opening;
+  mark('world-built');
   Object.assign(renderer.postProcess,{enabled:!low,bloom:!low,bloomThreshold:.79,bloomIntensity:.235,bloomLevels:3,fxaa:true,contrast:1.095,saturation:.96,vignette:.27});
   // Link the title shore while Play starts its own display and the active
   // hero finishes loading. Include the empty combat streams before they are
   // hidden, so the first warning ring won't link on the player's first tap.
   environment.update(s,0,eye.move(s,0,true,reduced,still));
   actors.update(s,0,{title:true,eye});
-  const coast=prepareVisible(renderer,scene).then(()=>null,error=>({error}));
+  mark('coast-start');
+  const coast=prepareVisible(renderer,scene).then(()=>{mark('coast-ready');return null},error=>({error}));
   fx.update(s,0,{title:true});
   const audio=soundscape();audio.setMute(settings.muted);
   const library=creatureLibrary(async(kind,options)=>{
     const asset=await withModelURL('assets/creatures/'+kind+'.glb',
-      url=>loadGltfFromUrl3D(url,options),options.signal);
+      async url=>loadGltfFromUrl3D(url,{...options,bytes:await creatureBytes(url,options)}),options.signal);
     // Keep late arrivals in the existing streaming gate while linking.
     // The library also owns disposal if a realm changes during this wait.
     if(!options.signal.aborted){
@@ -691,10 +699,12 @@ async function run(){
       if(frameTimes.length>1600)frameTimes.shift();
     }
   }
+  mark('play-start');
   await play3dAttached({
     parent:document.querySelector('#game'),width:1100,height:630,fit:'expand',backend:'webgl2',audio:false,
     webgl2PageBatching:'single-page',pixelRatio:low?1.25:undefined,
     async setup(play){
+      mark('play-setup');
       game=play;
       for(const resource of [scene.environment,environment,actors,fx,audio,library])game.scope.use(resource);
       const fighter=model.then(async({hero,error})=>{
@@ -709,6 +719,7 @@ async function run(){
       });
       const [hero,failure]=await Promise.all([fighter,coast,typeReady]);
       if(failure)throw failure.error;
+      mark('scene-ready');
       boot.style.setProperty('--loaded','.9');
       fitting=fittingRoom(hero,active,(id,signal)=>warrior(scene,id,signal),actors.setHero);
       game.scope.use(fitting);
@@ -741,6 +752,7 @@ async function run(){
       // The world can advance while the overlay skips a frame under load.
       // Reveal only an accepted HUD submission after the glyphs are ready.
       if(!ready&&textReady&&renderer.info.frame>prepared&&sample.outcome==='submitted'){
+        mark('title');
         ready=true;boot.hidden=true;
         delete window.egretGame.transfer;
       }
