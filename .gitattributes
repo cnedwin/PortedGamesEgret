@@ -6,6 +6,10 @@ shared/egret/** -text
 */vendor/SOURCE.md text eol=lf
 */vendor/importmap.json text eol=lf
 */vendor/egret-copy.json text eol=lf
+*/vendor/LICENSE text eol=lf
+*/vendor/NOTICE text eol=lf
+*/vendor/importmap.js text eol=lf
+*/vendor/*.mjs text eol=lf
 FiveRegiments/assets/five-regiments.mjs text eol=lf
 Shanhai/tools/bundle.mjs text eol=lf
 IroncladBlitz/src/**/*.mjs text eol=lf
