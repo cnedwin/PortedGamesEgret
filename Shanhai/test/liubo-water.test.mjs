@@ -60,6 +60,15 @@ for(const low of [false,true])test('Liubo water and horizon share the coast acro
     }
     assert.ok(map && map===water.material.map);
     assert.equal(water.material.shader.key,'liubo-sea');
+    const pos=water.geometry.getAttribute('position').data;
+    const uv=water.geometry.getAttribute('uv').data;
+    assert.ok(pos.length>12 && pos.length/3<=(low?625:2304));
+    assert.ok(water.material.shader.uniforms[5]>0);
+    for(let j=0,k=0;j<pos.length;j+=3,k+=2){
+      assert.ok(Math.abs(pos[j+1]+.68)<1e-5);
+      assert.ok(Math.abs(uv[k]*144-72-pos[j])<.0001);
+      assert.ok(Math.abs(uv[k+1]*144-64-pos[j+2])<.0001);
+    }
     assert.equal(water.material.shader.uniforms[15],Number(low));
     assert.ok(!water.material.shader.glsl.includes('texture('));
     const {width,height,data}=map.source;
@@ -73,4 +82,15 @@ for(const low of [false,true])test('Liubo water and horizon share the coast acro
     assert.ok(city.parent.visible && sky.visible);
   }finally{world.dispose()}
   assert.ok(map.isDisposed && sky.geometry.isDisposed && water.geometry.isDisposed);
+});
+
+test('reduced motion holds the surface still without dropping the shore material',()=>{
+  const scene=new Scene3D(),world=createEnvironment(scene,{reduced:true});
+  try{
+    const game=createGame(722),eye=framing(createPerspectiveCamera3D());
+    world.update(game,1/60,eye.move(game,1,true,false,true,false,null));
+    const sea=scene.getObjectByName('East Sea');
+    assert.equal(sea.material.shader.uniforms[5],0);
+    assert.equal(sea.material,scene.getObjectByName('Foam · shore').material);
+  }finally{world.dispose()}
 });

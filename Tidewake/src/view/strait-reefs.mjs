@@ -5,6 +5,7 @@ import {
 } from '@egret/engine/world3d';
 import { loft } from './ship.mjs';
 import { noiseField } from './sea-sky.mjs';
+import { coastalRock } from './coastal-nature.mjs';
 
 const { sin, cos, PI, max, min, abs, hypot } = Math;
 const tau = 2 * PI;
@@ -132,7 +133,12 @@ function landform(rocks) {
         const lee = Math.exp(-11 * ((u - 0.43) ** 2 + (v + 0.18) ** 2));
         const h = !d ? base : 0.79 + (base - 0.78) * (1 - d) + 0.43 * sin(a) + 0.48 * u + 0.84 * lee;
         const peak = max(0.78, h);
-        column(b, px, pz, r * 0.176, peak, a, index);
+        // Surf breaks the outer columns into tilted blocks. Keep their full
+        // horizontal envelope inside the charted waterline.
+        if (d > 0.59 && index % 3) {
+          coastalRock(b, index % 4 ? 'basalt' : 'granite', px, 0.09, pz,
+            r * 0.191, peak - 0.09, basalt[index % basalt.length], a, 0.94);
+        } else column(b, px, pz, r * 0.176, peak, a, index);
         if ((i === -2 && j === 0) || (i === 1 && j === 1) || (i === -1 && j === 1))
           pine(b, px, peak, pz, scale * (0.84 + 0.16 * sin(a)), phase + 0.18 * sin(j));
       }

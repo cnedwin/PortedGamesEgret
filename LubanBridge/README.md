@@ -121,13 +121,19 @@ The December workshop build passed 53 Node checks, 24 browser checks, five inter
 
 ## 引擎副本 · Engine copy
 
+在仓库根目录运行以下命令，从共享快照还原本地引擎。 · Run this at the repository root to restore the local engine from the shared snapshot.
+
+```sh
+node tools/engine-files.mjs hydrate --game LubanBridge
+```
+
 更新源码或引擎后，在仓库根目录运行 `node tools/field-bundle.mjs LubanBridge`，再运行 `node --test tools/field-bundle.test.mjs`。启动包和源文件共用资源路径。用 `?modules=1` 单独复测源模块。
 
 After editing sources or updating Egret, rebuild from the repository root with `node tools/field-bundle.mjs LubanBridge` (esbuild 0.28.2), then run `node --test tools/field-bundle.test.mjs`. Use `?modules=1` for a direct source comparison.
 
-引擎提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0，见 `vendor/SOURCE.md`），在引擎仓库用 `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <入口…>` 生成。用到的入口：`@egret/engine`、`play`、`kit`、`web/kit`、`ui/semantics`、`web/semantics`、`physics2d`、`web/gestures`、`web/hover`、`web/screen`、`web/view`、`ui/testing`、`audio`、`web/audio`、`shader2d`。
+引擎提交 `8bf75d8048779bd53515ecd39a01f39942d65e81`（v7.7.0，见 `vendor/SOURCE.md`），在引擎仓库用 `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <入口…>` 生成。用到的入口：`@egret/engine`、`play`、`kit`、`web/kit`、`ui/semantics`、`web/semantics`、`physics2d`、`web/gestures`、`web/hover`、`web/screen`、`web/view`、`ui/testing`、`audio`、`web/audio`、`shader2d`、`display`。
 
-Engine commit `ebe0a1984fa517f1a98365ffd75a57297c5d5c45` (v7.6.0, see `vendor/SOURCE.md`), made in the engine repository with `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <entries…>`. Entries used: `@egret/engine`, `play`, `kit`, `web/kit`, `ui/semantics`, `web/semantics`, `physics2d`, `web/gestures`, `web/hover`, `web/screen`, `web/view`, `ui/testing`, `audio`, `web/audio`, `shader2d`.
+Engine commit `8bf75d8048779bd53515ecd39a01f39942d65e81` (v7.7.0, see `vendor/SOURCE.md`), made in the engine repository with `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <entries…>`. Entries used: `@egret/engine`, `play`, `kit`, `web/kit`, `ui/semantics`, `web/semantics`, `physics2d`, `web/gestures`, `web/hover`, `web/screen`, `web/view`, `ui/testing`, `audio`, `web/audio`, `shader2d`, `display`.
 
 ## 开发 · Development
 

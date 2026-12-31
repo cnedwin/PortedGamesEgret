@@ -6,7 +6,21 @@ import '../vendor/node-register.mjs';
 const { createMemorySaveStorage } = await import('@egret/engine/kit');
 const { openProgress, recordClear, recordStand } = await import('../src/progress.mjs');
 const { openSave } = await import('../src/saves.mjs');
-const { snowSaveStorage } = await import('../src/web-page.mjs');
+const { openSnowPage } = await import('../src/web-page.mjs');
+
+// Exercise the game's own storage entry with an isolated browser storage port.
+function pageStorage(localStorage) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const page = { querySelector: () => ({ addEventListener() {} }) };
+  const browser = { location: { search: '' }, navigator: {}, matchMedia: () => ({ matches: false }), localStorage };
+  try {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: localStorage });
+    return openSnowPage(page, browser).saveStorage();
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else delete globalThis.localStorage;
+  }
+}
 
 test('browser storage stays available for reads when writes exceed quota', () => {
   const legacy = { open: 3, tier: 2, marks: { 1: '乙' }, wave: 7 };
@@ -16,13 +30,20 @@ test('browser storage stays available for reads when writes exceed quota', () =>
     writes++;
     throw new Error('quota');
   };
-  const storage = snowSaveStorage(() => stored);
+  const storage = pageStorage(stored);
   assert.equal(writes, 0);
-  assert.deepEqual(openProgress(storage).progress, legacy);
+  assert.equal(storage.persistent, true);
+  const { progress, save } = openProgress(storage);
+  assert.deepEqual(progress, legacy);
+  assert.ok(recordStand(progress, 9));
+  assert.equal(save(), false);
+  assert.equal(progress.wave, 9);
+  assert.equal(stored.getItem('snow-temple-progress'), JSON.stringify(legacy));
 });
 
 test('unreadable browser storage uses memory for the current visit', () => {
-  const storage = snowSaveStorage(() => ({ getItem() { throw new Error('denied'); } }));
+  const storage = pageStorage({ getItem() { throw new Error('denied'); } });
+  assert.equal(storage.persistent, false);
   const { progress, save } = openProgress(storage);
   recordClear(progress, 1, '甲');
   assert.ok(save());

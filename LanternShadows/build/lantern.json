@@ -1,5 +1,5 @@
 {
-  "inputs": "68bd108ad4e826d54ea038cade4f8039fe8a2004398a48720b1cde87cf6f52fb",
+  "inputs": "8c7de1f4f4ca050a79b80556e9ecb39d250e84fff44100a639497b0b80c1233d",
   "esbuild": "0.28.2",
   "modules": 23,
   "bytes": 182657,
@@ -28,11 +28,11 @@
   },
   "paths": {
     "webgl2": {
-      "bytes": 1301732,
+      "bytes": 1308663,
       "modules": 38
     },
     "webgpu": {
-      "bytes": 1287253,
+      "bytes": 1294184,
       "modules": 38
     }
   }

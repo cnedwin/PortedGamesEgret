@@ -40,6 +40,6 @@ test('no Chinese is written into the interface or simulation code outside the wo
 test('the page and both title screens name the same Egret release', async () => {
   const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const version = /白鹭引擎 (\d+\.\d+\.\d+)/.exec(page)?.[1];
-  assert.equal(version, '7.6.0');
+  assert.equal(version, '7.7.0');
   for (const lang of ['zh', 'en']) assert.ok(WORDS.subtitle[lang].endsWith(version));
 });

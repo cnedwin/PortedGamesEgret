@@ -1,5 +1,5 @@
 {
-  "engine": "ebe0a1984fa517f1a98365ffd75a57297c5d5c45",
+  "engine": "8bf75d8048779bd53515ecd39a01f39942d65e81",
   "esbuild": "0.28.2",
   "inputs": {
     "src/apex-marks.mjs": "e27a62e9a9195c34c3db8c25d0ddc6b5e5b948e48a339bad972ef3087dc6795d",
@@ -41,7 +41,7 @@
     "src/ui/race-touch.mjs": "2b238f8541fa11b1c7cb5924b26a6bf3593f6fe2dc27f3a61aaa071e0860a6f4",
     "src/ui/race-trial.mjs": "575c3a3c76971e825f6c0b2f340c21959d739b496a0e8f0deec157ca508b2db1",
     "src/view.mjs": "88b12a9e03b7260aa17029f458ab74ce3dd8bc1a9c6355cd47a3f28c61be52a4",
-    "vendor/SOURCE.md": "db38476a57436b910524c0494f0b9e8755692ea6a7e24cd539b51101ea7b2c18",
+    "vendor/SOURCE.md": "4f60da1109cf9be790e3e53844ae386b886aba6e97ef7520834ec7c2a04bc9b8",
     "vendor/importmap.json": "5f2f9e8b17148eaef1c34db3d06f56478cc623a7f5c74b6bce297615647aa706"
   },
   "outputs": {

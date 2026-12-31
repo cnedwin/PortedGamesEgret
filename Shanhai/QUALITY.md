@@ -1,5 +1,15 @@
 # 品质验收 · Quality — 山海·夺天 · Shanhai — The Stolen Heavens
 
+## 7.7.0 · 海岸与建筑 / Coast and architecture
+
+白鹭 `8bf75d80`。Node 24 的 375 项测试通过。Windows 无头 Edge 159（RTX 5090 Laptop，D3D11）模拟触控，验证语言、缩放、背包、地图、首章三枚印记、击败夔和刷新读档。标题与原基线差异 3.63%，限值 4.5%。没有改基线。手机实机、Safari、Firefox 未运行。
+
+At Egret `8bf75d80`, 375 Node 24 tests passed. Headless Windows Edge 159 on RTX 5090 Laptop / D3D11 with touch emulation covered language, zoom, inventory, map, three marks, the first boss and reloading. Title difference was 3.63% against the original 4.5% limit. No phone, Safari or Firefox run.
+
+用同一版引擎在精修前后各取十章首领镜头。1280×720，跳过 12 帧后采 42 帧，不含 HUD 和输入。流波雷渊的绘制仍为 22 次，三角面从 79,767 增至 83,643，帧间隔中位数 / p95 均为 4.2 / 4.3 ms。独立取景的首次绘制从 10,975 到 11,072 ms，冷启动仍值得单独排查。其余九章仅取景，未逐章通关。
+
+Run `EDGE=1 MEASURE=42 node tools/realm-lens.mjs <output>` from this folder. The ten boss views use 1280×720 with 12 warm-up frames, excluding HUD and input. Liubo held at 22 draws and 4.2 / 4.3 ms median / p95 while triangles rose from 79,767 to 83,643. The first isolated draw took 10,975 / 11,072 ms before / after. Cold rendering remains a separate concern. Chapters 2–10 received visual checks only.
+
 ## 7.6.0 · 2026-12-28 · 技能取消与读档 / Cancelling skills and restoring progress
 
 Mac 上 367 项 Node 测试通过。技能触点被系统取消后，下一帧不再补放，左手仍可持续移动。Edge 159 Metal 模拟触屏完成首章，从海岸进入实战、缩放、地图、背包，到击败夔和重新读档。标题与原参考图差异 2.42%，低于 4.5% 阈值。首次隔离测试目录遗漏自动战斗脚本，补齐原脚本后整条流程通过。本轮未测手机。

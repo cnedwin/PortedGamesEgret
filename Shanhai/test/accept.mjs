@@ -11,7 +11,8 @@ const host=await serve();
 let browser,page;
 const issues=[],receipts=[];
 try{
- browser=process.env.EDGE?await chromium.launch({channel:'msedge',args:['--use-angle=metal','--autoplay-policy=no-user-gesture-required']}):await launch();
+ const angle=process.platform==='win32'?'d3d11':process.platform==='darwin'?'metal':'gl';
+ browser=process.env.EDGE?await chromium.launch({channel:'msedge',args:['--enable-gpu','--use-angle='+angle,'--autoplay-policy=no-user-gesture-required']}):await launch();
  page=await browser.newPage({viewport:{width:1280,height:720},locale:'zh-CN',hasTouch:true,reducedMotion:'no-preference'});
  page.on('pageerror',e=>{issues.push(e.message);console.error(String(e.stack).slice(0,680))});
  page.on('console',m=>{if(['error','warning'].includes(m.type())&&!/favicon|ReadPixels/.test(m.text())){console.log(m.text().slice(0,500));if(m.type()==='error')issues.push(m.text().slice(0,250))}});

@@ -5,6 +5,7 @@ import {TAU} from './batch.mjs';
 const stone=0x647775, ebon=0x251e20, russet=0x823827, cedar=0x492724;
 const bronze=0xae8350, tile=0x274353, lip=0x476876, gold=0xdfb470;
 const paper=[2.8,.71,.135], interior=[1.2,.31,.068];
+const glaze=[0x385664,0x2c4757,0x324e60,0x274353], patina=0x396565;
 
 export function roof(b,x,y,z,w,depth,h,detail=true) {
   const half=w*.5;
@@ -13,8 +14,8 @@ export function roof(b,x,y,z,w,depth,h,detail=true) {
     const surface=(a,t,dy=0)=> {
       const u=right?sign:a,v=right?a:sign;
       const xx=u*half*(1-.73*t),zz=v*depth*.5*(1-.975*t);
-      const arc=Math.pow(Math.abs(a),3)*(1-t)*.32;
-      const lift=h*(.52*t+.48*t*t+arc)+dy;
+      const arc=Math.pow(Math.abs(a),3.5)*(1-t)*.39;
+      const lift=h*(.43*t+.57*t*t+arc)+dy;
       return [x+xx,y+lift,z+zz];
     };
     const pieces=detail?14:8;
@@ -25,24 +26,62 @@ export function roof(b,x,y,z,w,depth,h,detail=true) {
         const l=k/layers,t=(k+1)/layers;
         const pts=[surface(a,l),surface(d,l),surface(d,t),surface(a,t)];
         if((side===1||side===2)) pts.reverse();
-        const slope=sign*h*(.52+.48*(l+t))/(right?w*.365:depth*.4875);
-        const fy=1/Math.hypot(1,slope);
-        b.face(j%2?tile:0x2f4a54,pts,undefined,right?[slope*fy,fy,0]:[0,fy,slope*fy]);
+        // Let the actual curved tile faces turn the moonlight at the hips.
+        b.face(glaze[(j+side+2*k)%4],pts);
         if(detail && j%2===0) b.bar(lip,surface(a,l,.015*h),surface(a,t,.015*h),.035*h);
       }
-      b.bar(ebon,surface(a,0,-.072*h),surface(d,0,-.072*h),h*.14,h*.18);
-      b.bar(bronze,surface(a,0),surface(d,0),h*.052);
-      if(detail) b.bar(cedar,surface(a,.04,-.21*h),surface(d,.04,-.21*h),h*.105);
+      // Share the eave profile at each tile joint. The underside is visible
+      // from the shore, while the chase camera sees the copper drip edge.
+      const fascia=(color,l,t,back=0)=>{
+        const row=[surface(a,back,l*h),surface(d,back,l*h),surface(d,0,t*h),surface(a,0,t*h)];
+        if(side===1||side===2)row.reverse();
+        b.face(color,row);
+      };
+      fascia(cedar,-.37,-.16,.21);
+      fascia(ebon,-.16,-.062);
+      fascia(j%2?bronze:gold,-.062,0);
+      if(detail) {
+        b.bar(j%2?russet:cedar,surface(a,0,-.157*h),surface(a,.18,-.408*h),h*.086);
+        if(!(j%2))b.block(bronze,...surface(a,0,-.135*h),h*.069,h*.077,h*.068);
+      }
     }
     const signA=right===true?-sign:sign;
     for(let i=0;i<4;i++)b.bar(bronze,surface(signA,i/4,.025*h),surface(signA,(i+1)/4,.025*h),.09*h);
-    const a=surface(signA,0), tip=[a[0]+(a[0]-x)*.045,a[1]+.27*h,a[2]+(a[2]-z)*.045];
-    b.bar(gold,a,tip,.061*h);
-    b.column(gold,a[0],a[1]-.38*h,a[2],.068*h,.165*h,.035*h,5);
-    b.column(cedar,a[0],a[1]-.2*h,a[2],.011*h,.31*h,.011*h,4);
+    const a=surface(signA,0), horn=(d,v)=>[a[0]+(a[0]-x)*d,a[1]+v*h,a[2]+(a[2]-z)*d];
+    b.bar(bronze,a,horn(.051,.093),.116*h);
+    b.bar(gold,horn(.051,.093),horn(.068,.291),.069*h);
+    b.column(bronze,a[0],a[1]-.37*h,a[2],.088*h,.14*h,.029*h,6);
+    b.column(ebon,a[0],a[1]-.2*h,a[2],.014*h,.31*h,.014*h,4);
+    if(detail)b.column(gold,a[0],a[1]-.463*h,a[2],.023*h,.063*h,.037*h,5);
   }
   b.block(lip,x,y+h,z,half*.72,.135*h,.14*h);
   b.block(bronze,x,y+h*1.08,z,half*.75,.032*h,.072*h);
+  for(const side of [-1,1]){
+    const end=x+half*.35*side;
+    b.bar(patina,[end,y+h,z],[end+side*.17*h,y+1.21*h,z],.127*h);
+    b.bar(gold,[end+side*.17*h,y+1.21*h,z],[end+side*.107*h,y+1.32*h,z],.063*h);
+  }
+}
+
+// Each window sits on an opaque wall. Only the front faces of its paper,
+// transom and lattice are needed, even when the whole tower can be circled.
+function windowBay(b,x,y,z,side,alongX,f,d,h,j,floor,detail){
+  const at=(a,t,depth)=>{
+    const p=f+a*d,q=side*d*depth;
+    return [x+(alongX?p:q),y+t*h,z+(alongX?q:p)];
+  };
+  const pane=(color,l,r,bottom,top,depth)=>{
+    const row=[at(l,bottom,depth),at(r,bottom,depth),at(r,top,depth),at(l,top,depth)];
+    if((side<0)===alongX)row.reverse();
+    b.face(color,row);
+  };
+  const glow=j===0?paper:(floor+j+side)%3?interior:[.58,.16,.054];
+  pane(glow,-.143,.143,.218,.618,1.017);
+  pane(interior,-.143,.143,.65,.791,1.017);
+  if(detail){
+    pane(ebon,-.012,.012,.218,.791,1.024);
+    pane(bronze,-.158,.158,.18,.212,1.035);
+  }
 }
 
 export function tower(b,x,y,z,size,floors=3,detail=false,shore=false){
@@ -56,26 +95,18 @@ export function tower(b,x,y,z,size,floors=3,detail=false,shore=false){
     for(const axis of [-1,1]) {
       for(let j=-2;j<=2;j++) {
         const f=j*d*.38;
-        const c=j===0?paper:interior;
         // The title camera never passes the towers. Their far windows
         // and mullions stay behind solid cedar even at the widest reveal.
-        if(!shore||axis===1){
-          b.block(c,x+f,y+h*.51,z+axis*d*1.008,d*.28,h*.56,d*.02);
-          if(detail)b.block(ebon,x+f,y+h*.51,z+axis*d*1.03,d*.022,h*.62,d*.03);
-        }
-        if(!shore||x*axis<0){
-          b.block(c,x+axis*d*1.008,y+h*.51,z+f,d*.02,h*.56,d*.28);
-          if(detail)b.block(ebon,x+axis*d*1.03,y+h*.51,z+f,d*.03,h*.62,d*.022);
-        }
+        if(!shore||axis===1)windowBay(b,x,y,z,axis,true,f,d,h,j,i,detail);
+        if(!shore||x*axis<0)windowBay(b,x,y,z,axis,false,f,d,h,j,i,detail);
       }
       for(let j=-1;j<=1;j++) {
         b.block(russet,x+j*d,y+h*.5,z+axis*d*1.087,d*.12,h*1.07,d*.13);
         b.block(russet,x+axis*d*1.087,y+h*.5,z+j*d,d*.13,h*1.07,d*.12);
-        b.block(bronze,x+j*d,y+h*.88,z+axis*d*1.087,d*.29,h*.08,d*.175);
-      }
-      if(detail) {
-        b.block(cedar,x,y+h*.56,z+axis*d*1.045,d*2,h*.035,d*.03);
-        b.block(cedar,x+axis*d*1.045,y+h*.56,z,d*.03,h*.035,d*2);
+        // Outward arms carry the eave beyond the lacquered columns.
+        b.block(bronze,x+j*d,y+h*.827,z+axis*d*1.087,d*.31,h*.09,d*.175);
+        b.bar(patina,[x+j*d,y+h*.81,z+axis*d*1.09],[x+j*d,y+h*.97,z+axis*d*1.48],d*.132);
+        b.bar(patina,[x+axis*d*1.09,y+h*.81,z+j*d],[x+axis*d*1.48,y+h*.97,z+j*d],d*.132);
       }
     }
     b.block(ebon,x,y+.95*h,z,d*2.72,h*.163,d*2.72);
@@ -115,14 +146,37 @@ export function gate(b,x,z,scale,canopy){
   b.block(cedar,x,4.49*s,z,9.44*s,.54*s,1.5*s);
   b.block(bronze,x,4.28*s,z,9.65*s,.067*s,1.55*s);
   b.block(bronze,x,4.68*s,z,9.84*s,.04*s,1.57*s);
+  // Stepped cantilevers above the paired posts belong to the retracting
+  // canopy. They disappear with it before the player crosses the gate.
+  for(const side of [-1,1]){
+    const px=x+side*3.27*s;
+    b.block(patina,px,4.79*s,z,1.32*s,.17*s,1.95*s);
+    b.block(russet,px,4.91*s,z,2.04*s,.15*s,2.19*s);
+    for(const hand of [-1,1]){
+      const end=px+hand*.68*s;
+      b.bar(cedar,[px,4.28*s,z+.78*s],[end,4.85*s,z+1.11*s],.165*s);
+      b.block(gold,end,4.86*s,z+1.11*s,.225*s,.132*s,.135*s);
+      b.bar(patina,[end,4.87*s,z+1.04*s],[end+hand*.24*s,4.79*s,z+1.61*s],.122*s);
+    }
+  }
   for(let j=-10;j<=10;j++){
+    if(Math.abs(j)<3)continue;
     const px=x+j*.414*s;
-    b.block(0x33474c,px,4.51*s,z+.74*s,.24*s,.24*s,.14*s);
-    b.block(bronze,px,4.51*s,z+.82*s,.1*s,.1*s,.05*s);
+    b.block(patina,px,4.51*s,z+.74*s,.24*s,.24*s,.14*s);
+    b.face(bronze,[[px-.085*s,4.51*s,z+.82*s],[px,4.421*s,z+.82*s],
+      [px+.085*s,4.51*s,z+.82*s],[px,4.599*s,z+.82*s]]);
   }
   roof(b,x,4.96*s,z,10.08*s,3.9*s,1.59*s);
   b.block(bronze,x,4.43*s,z+.88*s,1.92*s,1.27*s,.09*s);
   b.block(0x122d37,x,4.43*s,z+.95*s,1.82*s,1.17*s,.09*s);
+  // Inlaid stepped corners leave the original eight-sided seal legible.
+  for(const a of [-1,1])for(const c of [-1,1]){
+    const corner=(u,v)=>[x+a*u*s,(4.43+c*v)*s,z+1.009*s];
+    b.bar(gold,corner(.48,.504),corner(.81,.504),.035*s);
+    b.bar(gold,corner(.81,.504),corner(.81,.19),.035*s);
+    b.bar(bronze,corner(.81,.305),corner(.637,.305),.057*s);
+    b.bar(bronze,corner(.637,.305),corner(.637,.397),.057*s);
+  }
   for(let i=0;i<8;i++){
     const pos=k=>[x+Math.sin(TAU*k/8)*.46*s,(4.43+Math.cos(TAU*k/8)*.46)*s,z+1.015*s];
     b.bar(gold,pos(i),pos(i+1),.05*s);
@@ -135,16 +189,30 @@ export function gate(b,x,z,scale,canopy){
 
 export function lamp(b,x,y,z,s=1) {
   b.column(ebon,x,y+.43*s,z,.019*s,s*.51,.019*s,4);
-  b.column(paper,x,y,z,.195*s,.42*s,.195*s,8);
-  for(const i of [-1,1]){
-    b.column(bronze,x,y+.224*s*i,z,.22*s,.058*s,.21*s,8);
-    b.column(ebon,x,y+.163*s*i,z,.203*s,.015*s,.207*s,8);
-  }
-  if(s>1)for(let j=0;j<8;j++) {
+  // Bellied silk shade. Folded ends are darker than the lit centre.
+  const ring=(height,radius)=>Array.from({length:8},(_,j)=>{
     const a=j*TAU/8;
-    b.column(ebon,x+.193*s*Math.cos(a),y,z+.193*s*Math.sin(a),.012*s,.416*s,.012*s,4);
+    return [x+radius*s*Math.cos(a),y+height*s,z+radius*s*Math.sin(a)];
+  });
+  const rings=[ring(-.215,.145),ring(-.112,.217),ring(.112,.217),ring(.215,.145)];
+  for(let i=0;i<3;i++){
+    b.band(i===1?paper:interior,rings[i],rings[i+1]);
   }
-  b.column(russet,x,y-.394*s,z,.054*s,.34*s,.025*s,5);
+  for(const i of [-1,1]){
+    b.column(bronze,x,y+.226*s*i,z,.166*s,.055*s,.167*s,8);
+    if(s>1)b.band(ebon,ring(.106*i-.009,.221),ring(.106*i+.009,.221));
+  }
+  if(s>1)for(let j=0;j<8;j++){
+    // A folded rib follows the shoulders as well as the straight waist.
+    const a=j*TAU/8,c=Math.cos(a),d=Math.sin(a);
+    const rib=(i,side)=>{
+      const [u,v,w]=rings[i][j];
+      return [u+s*(.003*c-.009*d*side),v,w+s*(.003*d+.009*c*side)];
+    };
+    for(let i=0;i<3;i++)b.face(ebon,[rib(i,-1),rib(i+1,-1),rib(i+1,1),rib(i,1)]);
+  }
+  b.column(gold,x,y-.286*s,z,.044*s,.067*s,.071*s,4);
+  b.column(russet,x,y-.44*s,z,.065*s,.255*s,.018*s,5);
 }
 
 export function brazier(b,x,z,s=1){

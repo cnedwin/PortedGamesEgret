@@ -78,12 +78,12 @@
     "@egret/engine/webgl2/world3d",
     "@egret/engine/world3d"
   ],
-  "engine": "ebe0a1984fa517f1a98365ffd75a57297c5d5c45",
+  "engine": "8bf75d8048779bd53515ecd39a01f39942d65e81",
   "esbuild": "0.28.2",
-  "bytes": 370372,
-  "gzipBytes": 151369,
-  "sha256": "98314228d7c6ee967ee48b234f3acd0d8ccb134e8e2b4e0bf7ec0578131235cd",
-  "sources": "1df2ba87dcef71da5417dbc1ecb1c4610a88df71a48408fa79dc7961fca83325",
+  "bytes": 370194,
+  "gzipBytes": 151307,
+  "sha256": "3b2c8ab2d293ee0c69fedb6b99d0ecdf328834f6b9f5fdaa0718d0431d9565ee",
+  "sources": "324feb506b6eb9888e7264e64fabb3757d68049df0d78ff6c3c880526a2d072f",
   "inputs": [
     "src/audio-palette.mjs",
     "src/audio.mjs",

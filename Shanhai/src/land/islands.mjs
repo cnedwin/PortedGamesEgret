@@ -3,9 +3,10 @@ import {Batch, TAU, random} from './batch.mjs';
 import {brazier, gate, lamp, tower, standard, mask, drums} from './pavilions.mjs';
 import {landmarks} from './relics.mjs';
 import {stormBank,spill,seaFog} from './storm.mjs';
+import {pine,reeds} from './coastal-plants.mjs';
+import {volcanicRock} from './volcanic-rock.mjs';
 
 const rocks=[0x435352,0x52656b,0x253949,0x3a4d57,0x394548,0x41565c];
-const bark=0x332c27;
 
 
 function stone(b,x,y,z,r,h,rng,colour) {
@@ -18,72 +19,26 @@ function stone(b,x,y,z,r,h,rng,colour) {
     cap.push([x+dx*e+tilt*r,y+h*(.75+.3*rng()),z+dz*e]);
   }
   const c=colour??rocks[Math.floor(rng()*rocks.length)];
+  const first=b.vertices;
   b.band(c,base.reverse(),cap.reverse());
   b.face(c,cap.reverse(),cap.map(()=>[0,0]));
+  // Tide-darkened feet, exposed chipped facets and pale top surfaces.
+  for(let i=first;i<b.vertices;i++){
+    const j=i*3, py=b.pos[j+1], t=(py-y)/h;
+    const k=(.65+.38*Math.min(1,Math.max(0,(py+.16)*3)))*(.82+.39*t);
+    b.tint[j]*=k;b.tint[j+1]*=k;b.tint[j+2]*=k;
+  }
 }
 
 // Split volcanic basalt columns fold in and out of the cliff at every level.
 function crag(batch,x,y,z,r,h,rng,far=false){
-  const n=far?8:10;
   const face=rocks[Math.floor(rng()*rocks.length)];
   const yaw=TAU*rng(), tilt=rng()-.43;
-  let last;
-  for(const depth of [0,.37,.69,.89,1]){
-    const u=1.-depth*.47-depth**8*.28;
-    const ring=[];
-    for(let j=0;j<n;j++){
-      const angle=yaw+TAU*j/n;
-      const w=u*r*(.69+.59*rng());
-      ring.push([x+tilt*depth*r+Math.cos(angle)*w,y+h*(depth+(.068*rng()-.034)),z+Math.sin(angle)*w]);
-    }
-    if(last)batch.band(face,last,ring);
-    last=ring;
-  }
-  batch.face(0x3d5759,last.reverse(),last.map(()=>[0,0]),[0,1,0]);
+  volcanicRock(batch,x,y,z,r,h,rng,far,face,yaw,tilt);
   const count=far?3:8;
   for(let i=0;i<count;i++){
     const a=i*TAU/count+tilt,dist=r*(.64+.19*rng());
     stone(batch,x+dist*Math.cos(a),y,z+dist*Math.sin(a),r*(.16+rng()*.31),h*(rng()*.64+.20),rng);
-  }
-}
-
-// Crossed branchlets, with a ragged needle cutout in the relief shader.
-// Keeping the foliage in the same batch as its tree is important on mobile.
-function pine(b,x,y,z,h,rng,red=false){
-  const bend=rng()-.53;
-  let p=[x,y,z];
-  for(let k=1;k<=6;k++){
-    const q=[x+(Math.sin(k*.81)+.36*k)*h*bend*.35,y+h*k/6,z+.052*h*Math.cos(k*1.22)];
-    b.bar(bark,p,q,h*(.052-k*.0065));
-    if(k>1){
-      for(let j=0;j<3;j++){
-        const a=TAU*(j/3+k*.22),w=h*(.5-k*.068)*(.6+rng()*.54);
-        const tip=[q[0]+w*Math.cos(a),q[1]+.09*h*rng(),q[2]+w*Math.sin(a)];
-        const branch=[q[0],q[1]-.087*h,q[2]];
-        b.bar(bark,branch,tip,h*(.016-k*.0013));
-        const c=red?[.28,1.12,.03]:[.02,1.05,.031];
-        for(let u=0;u<4;u++){
-          const size=h*(.115+rng()*.085);
-          const v=u===0?.41:.78+rng()*.39;
-          const X=branch[0]+v*(tip[0]-branch[0]),Y=branch[1]+v*(tip[1]-branch[1]),Z=branch[2]+v*(tip[2]-branch[2]);
-          const angle=j+u*1.96,rx=size*Math.cos(angle),rz=size*Math.sin(angle);
-          const rise=(.26+.58*rng())*size;
-          b.face(c,[[X-rx,Y-rise*.23,Z-rz],[X+rx,Y-rise*.35,Z+rz],
-            [X+rx-rz*.55,Y+rise,Z+rz+rx*.55],[X-rx-rz*.44,Y+rise,Z-rz+rx*.44]]);
-        }
-      }
-    }
-    p=q;
-  }
-}
-
-function reeds(b,x,z,h,rng) {
-  const lean=.12+rng()*.4;
-  for(let i=0;i<8;i++){
-    const a=x+(rng()-.5)*h*.9,c=z+(rng()-.5)*h*.7;
-    const top=h*(.65+rng()*.6);
-    const shade=[0x808459,0x5a6c3d,0x365c41][i%3];
-    b.face(shade,[[a,-.03,c],[a+.07*h,0,c+.026],[a+top*(lean+.2*rng()),top,c+top*(rng()-.5)]]);
   }
 }
 

@@ -31,6 +31,16 @@ const waters = [
   ...foreignWaters,
 ];
 
+// The prevailing swell persists through gusts. Use the same shader family
+// for preflight and sailing, including depth rejection against the pier.
+const bearing = (yaw) => [Math.sin(yaw), -Math.cos(yaw)];
+const surfaceOptions = {
+  direction: bearing(0.55),
+  windDirection: bearing(0.55),
+  reflectionMask: true,
+  refractionDepthTest: true,
+};
+
 function waterDraw(mesh) {
   return {
     mesh,
@@ -46,7 +56,7 @@ function waterDraw(mesh) {
 // Start the longest link before either the overlay or the harbour is built.
 // The vertex layout and the mirror match the real surface, at one cell.
 export async function prepareWaterProgram(renderer) {
-  const water = createWater3D({ segments: 1, reflectionSize: 1 });
+  const water = createWater3D({ ...surfaceOptions, segments: 1, reflectionSize: 1 });
   try {
     tideSurface(water);
     await renderer.preparePrograms([waterDraw(water)]);
@@ -120,6 +130,7 @@ export function createSea(scene, sky = seaSky()) {
     width = 452,
     depth = 564;
   const sea = createWater3D({
+    ...surfaceOptions,
     width,
     depth,
     segments,
@@ -161,9 +172,7 @@ export function createSea(scene, sky = seaSky()) {
     pos.touch();
     sea.reflection.invalidate();
   }
-  // The native water shader exposes wave direction as its second vector,
-  // and foam coverage in the fourth. Soften the white fringe under a hull.
-  const waves = sea.material.shader.uniforms;
+  let wind = 0.55, lastHarbor;
   const tide = tideSurface(sea);
   sea.reflection.interval = 3;
   sea.reflection.shadows = false;
@@ -339,11 +348,17 @@ export function createSea(scene, sky = seaSky()) {
       quay.setPosition(v?.goal?.x ?? 0, 0, (v?.goal?.z ?? -180) - 14).setRotation(0, 0, 0);
     }
 
+    const resetWind = lastHarbor !== harbor || t < sea.time;
     sea.time = t;
     sea.amplitude = atRest ? 0.047 : (port === 2 ? 0.157 : 0.12) + 0.217 * (weather?.rain ?? 0);
     const direction = v?.wind ?? 0.55;
-    waves[4] = Math.sin(direction);
-    waves[5] = -Math.cos(direction);
+    // Let the short waves turn in simulation time. Ignore sub-degree
+    // changes so continuously varying winds can finish their easing.
+    if (resetWind || Math.cos(direction - wind) < 0.9994) {
+      sea.turnWind(bearing(direction), resetWind ? 0 : 1.48);
+      wind = direction;
+      lastHarbor = harbor;
+    }
     tide(weather?.rain ?? 0, palette[5], atRest);
     animate(t, v, atRest, port);
   }

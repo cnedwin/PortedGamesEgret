@@ -1,7 +1,7 @@
 {
-  "engine": "ebe0a1984fa517f1a98365ffd75a57297c5d5c45",
+  "engine": "8bf75d8048779bd53515ecd39a01f39942d65e81",
   "esbuild": "0.28.2",
-  "bundle": "e75b4586625b076ce83da9c84216e713a144ff3b4d2be657d8537de4d3b64468",
+  "bundle": "4e23cfce170dff927303145bb624afef92db3772f85d99477bb6175768dbd292",
   "bytes": 180448,
   "external": [
     "@egret/engine",
@@ -17,7 +17,7 @@
     "@egret/engine/world3d"
   ],
   "inputs": {
-    "engine-files.json": "2f0b1bf6361c1372d4b497d80781b771f1493caca0fbf91466dad039e67ec0ee",
+    "engine-files.json": "65d00082cc95ea8b51c08e5db0399505516b4404859049f8370756860697b685",
     "src/audio/arrangement.mjs": "555a41710c67e8e7b936f5f4255f2c9fff0597789bcbe28099093a6401250e55",
     "src/audio/instruments.mjs": "9d8f63ffe674b7e64fb0716da4d5a7060680e40b857b16d49616a24482f4fd5d",
     "src/audio/score.mjs": "f1e14cb7f8ac90d57c5fc6a456a64355edcaf0dacfaee1addf154fd5ef477abe",
@@ -62,13 +62,13 @@
     "src/world/workshop.mjs": "6526df15b523c1f58478d700bf5b6e0fb5cb3a3e7f00a7bf93f235ef0ae0728a",
     "vendor/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "vendor/NOTICE": "45ca1fe45273afe691d3bf0d34d22c7541dac7da389a85665a8df9d8b992f070",
-    "vendor/SOURCE.md": "ecc5b1385752a997aff368ede3632acd311794347f472c08e34254832a70aaf7",
-    "vendor/egret-copy.json": "4d54f55f7e5f71b18ca4a34bd1674d14090be7295588bc64caba249fac8aed0e",
+    "vendor/SOURCE.md": "6f61e3642c3d3b42e87388c1aac5c7fe82c783bb1e085da2895ca5fd1f61639e",
+    "vendor/egret-copy.json": "d49ca3eb5e54a6e7cf7aef3fd994ca60f3bf03fe5d40e7acd5e9cc6cc577fa1a",
     "vendor/engine/dist/bitmapfont.js": "7efb99b0e324251195c2a7c4ebc67021167328b88a8f523a0fb8a13dcc8fbc80",
     "vendor/engine/dist/gamepad.js": "45ace6245d8110059ebe69d29a9e61dd0297b10d1c80e5a9aa6a3bae0e2d1685",
     "vendor/engine/dist/index.js": "c969602d49f96c766f0e5e7cdef7a382fcddc13e27ece6d6f99cbe454cf1c9a7",
     "vendor/engine/dist/kit.js": "525f4c23d193ef8ae991825dab19a36640a5c1f65c65fc85a7a43d7fe2204fdd",
-    "vendor/engine/dist/rendering/world3d/index.js": "b3582bba9ef0fc8704b655d47ea4523a83483bd329ee29893e5d1c732f8eb78c",
+    "vendor/engine/dist/rendering/world3d/index.js": "ae9563900fe1fcde66b4752cbd976868832859c721e31a994f9af102590d18b4",
     "vendor/engine/dist/semantics.js": "a74a83b88ea7b5c51acdbf6cc7cd790ae2de8b590c4c388e4d822e7c9f7a5127",
     "vendor/engine/dist/ui/index.js": "2b22cb75678b154230775a86f1f7e77e46d2ddead18e2f3fa744615aaa1f3dd6",
     "vendor/engine/dist/web/audio.js": "1a9eae7a8e89a948281ad24db05f0a6a1a6d61dcb731b983b8c96dd960992068",

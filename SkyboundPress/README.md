@@ -84,6 +84,6 @@ Published builds use one versioned entry. The title and seal retry once each, th
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.6.0，提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`。引擎仓库的 `tools/vendor-game.mjs` 按 [vendor/SOURCE.md](vendor/SOURCE.md) 中列出的入口生成副本，`node tools/engine-files.mjs record SkyboundPress` 登记了 605 个文件。入口映射以 `vendor/importmap.json` 为准。最初的副本取自 main 提交 `bbcaff3a`。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.7.0，提交 `8bf75d8048779bd53515ecd39a01f39942d65e81`。引擎仓库的 `tools/vendor-game.mjs` 按 [vendor/SOURCE.md](vendor/SOURCE.md) 中列出的入口生成副本，`node tools/engine-files.mjs record SkyboundPress` 登记了 821 个文件。入口映射以 `vendor/importmap.json` 为准。最初的副本取自 main 提交 `bbcaff3a`。
 
-The engine copy comes from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.6.0, commit `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`. The engine's `tools/vendor-game.mjs` generated the entries listed in [vendor/SOURCE.md](vendor/SOURCE.md), and `node tools/engine-files.mjs record SkyboundPress` registered 605 files. `vendor/importmap.json` is the entry map. The first copy came from main commit `bbcaff3a`.
+The engine copy comes from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.7.0, commit `8bf75d8048779bd53515ecd39a01f39942d65e81`. The engine's `tools/vendor-game.mjs` generated the entries listed in [vendor/SOURCE.md](vendor/SOURCE.md), and `node tools/engine-files.mjs record SkyboundPress` registered 821 files. `vendor/importmap.json` is the entry map. The first copy came from main commit `bbcaff3a`.

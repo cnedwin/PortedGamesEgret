@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "engine": "ebe0a1984fa517f1a98365ffd75a57297c5d5c45",
+  "engine": "8bf75d8048779bd53515ecd39a01f39942d65e81",
   "inputs": {
     "index.html": "f30051aefb9b6ac0f500bee2e5f94f7d6e9a71786eba08fc77fd71a62dc4a7d2",
     "src/core/auto-pass.mjs": "f2a36a456791af9320b4fa59d4e16faf5eba364fe6407c59752ecb833d315406",
@@ -97,7 +97,7 @@
     "vendor/@esotericsoftware__spine-core/dist/attachments/index.js": "4c02c43f385a5210c19563e11a0d51e2dc7f191ae33a1be43a861726c350ddc6",
     "vendor/@esotericsoftware__spine-core/dist/index.js": "98dd997bbc4a70cfd526644865c7871847d46190e0281f09472f40638fcee44a",
     "vendor/@esotericsoftware__spine-core/dist/polyfills.js": "ea6080d0bc3cf57feb033ed51f33163d3abfac21d3d0d356d5e5d30a67b48452",
-    "vendor/SOURCE.md": "f377a5792442cef26f73ce00965b990e0f076744429fb31bdbf5fccb17c2096f",
+    "vendor/SOURCE.md": "736b6a952fd292870fa22b61494983cd95e5a5e51812c07c907a2765ea6684ed",
     "vendor/importmap.json": "c67ecfb8e1478d5058ab0cef709d628769109ba45c01bac0c7a615b7319406ba",
     "vendor/spine/dist/assetAuthority.js": "9c81759fba08589ce084ab671d39827448c0adab8a5b662a5cf70e27663a0b18",
     "vendor/spine/dist/binaryAdmission.js": "67dccd2434e0ed59b4ab8475ccc4c037cb05774ed6175f44bb3d4e19b255d925",

@@ -12,18 +12,18 @@ import { planJyClient } from './pages-jy.mjs';
 const repository = fileURLToPath(new URL('../', import.meta.url));
 // Review both the dependency graph and the source-mode games before updating.
 export const pagesEngine = Object.freeze({
-  revision: 'ebe0a1984fa517f1a98365ffd75a57297c5d5c45',
-  fingerprint: '77fd9fec4fc328d48655f3041e08023caee18f27379e707284d8b21efa3f3378',
+  revision: '8bf75d8048779bd53515ecd39a01f39942d65e81',
+  fingerprint: 'dc9c046b19df025324fb512db2221ea7180e2146a9d3a10746fd8409ed74b02f',
 });
 const reviewed = new Map([[pagesEngine.revision, pagesEngine.fingerprint]]);
 const nodeLauncherHash = '2fe5b1ecc55ce86bf582056fdaabf89c90cd89f8b9bc40feb9d7fcdf055af1fd';
 const read = path => readFileSync(path, 'utf8');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
-// The reviewed 7.6 loader builds its worker from a Blob. Both transcoder URLs
+// The reviewed 7.7 loader builds its worker from a Blob. Both transcoder URLs
 // resolve against the document, so moving this exact module cannot move them.
 function reviewedWorker(revision, name, bytes) {
-  return revision === 'ebe0a1984fa517f1a98365ffd75a57297c5d5c45' &&
+  return revision === '8bf75d8048779bd53515ecd39a01f39942d65e81' &&
     name === 'engine/dist/web/ktx2/BrowserKtx2.js' &&
     sha256(bytes) === '432ef3d58911c2ecc304924444329f4c6850a74a69c319766853fb1dbf5c7ce0';
 }

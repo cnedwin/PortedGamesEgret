@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《山海·夺天》是基于[新白鹭引擎 7.6.0](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45)的单人 3D 动作角色扮演游戏。选一位执印者，从流波雷渊走到钟山永夜。十章各有 21 个区域、三名守卫和一位首领。你可以引雷反击夔，把穷奇引向骨桩，也可以从九宫落星中找出生门。
+《山海·夺天》是基于[新白鹭引擎 7.7.0](https://github.com/cnedwin/Egret_rebuild/commit/8bf75d8048779bd53515ecd39a01f39942d65e81)的单人 3D 动作角色扮演游戏。选一位执印者，从流波雷渊走到钟山永夜。十章各有 21 个区域、三名守卫和一位首领。你可以引雷反击夔，把穷奇引向骨桩，也可以从九宫落星中找出生门。
 
-*Shanhai — The Stolen Heavens* is a single-player 3D action RPG built with [Egret Rebuild 7.6.0](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45). Choose one of four heroes and travel from Tidal Thunder to Endless Night. Each of the ten chapters has 21 areas, three guardians and a boss. Turn Kui’s lightning against it, lure Qiongqi into a bone pillar and find a safe square as stars fall on the Nine Gates.
+*Shanhai — The Stolen Heavens* is a single-player 3D action RPG built with [Egret Rebuild 7.7.0](https://github.com/cnedwin/Egret_rebuild/commit/8bf75d8048779bd53515ecd39a01f39942d65e81). Choose one of four heroes and travel from Tidal Thunder to Endless Night. Each of the ten chapters has 21 areas, three guardians and a boss. Turn Kui’s lightning against it, lure Qiongqi into a bone pillar and find a safe square as stars fall on the Nine Gates.
 
 [GitHub Pages 试玩入口 · Play on GitHub Pages](https://cnedwin.github.io/PortedGamesEgret/Shanhai/)
 
@@ -388,6 +388,8 @@ Check the character ID, existing models and task receipts before requesting new 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `waterPreset3D` · `createPlaneGeometry3D` | 流波海面按海岸预设细分，浅滩、浪尖和栈桥共用水深图。天瀑与泽国使用河流、湖泊参数。 · Coastal swell and wash share a depth chart. River and lake presets tune the floodplain and marsh. | [海面 / Sea](src/environment.mjs), [浪花 / Wash](src/land/weather.mjs), [水域 / Basins](src/land/frontier-light.mjs) |
+| `createRockGeometry3D` · `createGrovePlan3D` | 拼合近岸岩柱，沿九章岩岸延续矿脉，按湿度分布芦苇和莎草。 · Batch split outcrops, carry mineral seams around the other nine coasts and place reeds by moisture. | [岩石 / Rock](src/land/volcanic-rock.mjs), [植被 / Plants](src/land/coastal-plants.mjs) |
 | `sdfSweep` · `createSdfGeometry3D` (7.4) | 雷庭双列兽角沿弧线收尖，镜像面反转绕序后并入原有石雕，低画质沿用折线 · Tapered horns line the thunder court. Reversing the mirrored faces keeps the normals outward in the existing stone batch. Low quality keeps the angular silhouette. | `src/land/relics.mjs` |
 | `game.text` · `shadow` (7.5) | 带投影的界面文字只排一次，计数器继续使用位图字 · Shadowed labels use one text object. Counters keep the bitmap font. | `src/ui/hud.mjs` |
 | `play3dAttached` | 让 3D 世界与白鹭 2D 界面共用更新循环 · Run the world and 2D HUD together | `src/main.mjs` |
@@ -404,6 +406,10 @@ Check the character ID, existing models and task receipts before requesting new 
 | `createBrowserAudio` | 播放探索曲、神殿鼓声和命中音效 · Play exploration music, temple drums and hit cues | `src/audio/sound.mjs` |
 
 ## 已验证 · Verified
+
+7.7.0 在 Windows Edge 验证首章战斗、通关读档及十章首领场景。塔檐、斗拱、门阙和灯笼继续使用[分区合批](src/land/pavilions.mjs)。[记录](QUALITY.md)单列首次绘制耗时与稳定帧间隔。
+
+Windows Edge covered the first chapter, a save reload and ten boss views. [Pavilion details](src/land/pavilions.mjs) remain in the existing regional batches. [Measurements](QUALITY.md) separate first draw from steady frame intervals.
 
 基于白鹭 7.2.6 的 main 提交 `8335e0d4`，342 项 Node 测试全部通过。Mac 版 Edge 使用 Metal 验证了首章战斗、击败夔、结算和重新读档。iPhone 15 Pro Max 的 Safari 已按默认触屏画质进入十条猎线的首战。
 
@@ -503,9 +509,9 @@ The previous build passed all 330 Node tests. On an iPhone 15 Pro Max in Edge, b
 
 ## 引擎副本 · Engine copy
 
-本版采用白鹭引擎 7.6.0 正式版。This build uses the Egret 7.6.0 release.
+本版采用白鹭引擎 7.7.0 正式版。This build uses the Egret 7.7.0 release.
 
-副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45) `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
+副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/8bf75d8048779bd53515ecd39a01f39942d65e81) `8bf75d8048779bd53515ecd39a01f39942d65e81`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
 
 See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance and licences. Run the following in the engine checkout with the game directory as the destination.
 
@@ -515,7 +521,7 @@ node tools/vendor-game.mjs /path/to/PortedGamesEgret/Shanhai \
   @egret/engine/kit @egret/engine/web/kit @egret/engine/web/game \
   @egret/engine/audio @egret/engine/web/audio @egret/engine/text @egret/engine/web/text \
   @egret/engine/world3d @egret/engine/webgl2/world3d @egret/engine/play \
-  @egret/engine/web/gestures @egret/engine/input @egret/engine/input/gamepad
+  @egret/engine/web/gestures @egret/engine/input @egret/engine/input/gamepad @egret/engine/display
 ```
 
 从案例仓库根目录运行 `node tools/engine-files.mjs record Shanhai` 登记共享快照。检查页面导入映射与 `vendor/importmap.json` 一致，再重建启动包。

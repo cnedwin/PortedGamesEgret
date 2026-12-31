@@ -1,6 +1,6 @@
 // One set of Egret passes for the outer realms. The artwork is selected by
 // a constant per draw, never by adding lights, framebuffers or texture sets.
-import {createLambertMaterial3D,createCustomShader3D,createUnlitMaterial3D} from '@egret/engine/world3d';
+import {createLambertMaterial3D,createCustomShader3D,createUnlitMaterial3D,waterPreset3D} from '@egret/engine/world3d';
 import {responseShader,gustShader} from './surface-response.mjs';
 import {weather} from './weather.mjs';
 
@@ -305,6 +305,7 @@ vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
   return vec4(c,1.);
 }`;
 
+const current=waterPreset3D('river'),pond=waterPreset3D('lake');
 const basin=`
 vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
   float t=uCustom[0].x,realm=uCustom[1].z;
@@ -339,16 +340,25 @@ vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
     float age=fract(seed+.34*t);
     float r=length(fract(cell)-.5+.34*vec2(seed-.5,fract(seed*13.)-.5));
     c+=vec3(.09,.18,.104)*ink(r-.26*age,.008)*(1.-age)*murk*step(.62,seed);
+    // Patches of sky between the trees break into ripples at grazing angles.
+    float sky=1.-abs(normalize(uCameraPosition.xyz-p).y);
+    float reflection=smoothstep(.39,.68,algae+.12*wave)*sky*sky;
+    c+=vec3(.097,.22,.20)*reflection*murk*(.48+gleam+${pond.rippleStrength}*sin(q.y*7.+t));
   }else if(realm==10.){
     vec3 sky=mix(vec3(.055,.047,.162),vec3(.282,.076,.037),uCustom[1].w);
     float arc=sin(q.x*.33+q.y*.22+t*.39+drift);
     c=sky*(.26+wave)+vec3(.029,.147,.198)*drift*drift;
     c+=vec3(.099,.361,.411)*pow(abs(arc),17.)*wave*drift;
   }else{
+    // Elongate the current under the cataracts and soften the white crest
+    // as it recedes. Dust, lava, cloud and ice retain their own palettes.
     float white=grain(q*vec2(2.47,12.39)+1.6*wave-t*.72);
+    float ripple=abs(fract((q.y+.8*drift+.3*wave-.78*t)/${current.wavelength})-.5);
+    float thread=1.-smoothstep(.01,${current.foamWidth/current.wavelength},ripple);
     c=mix(vec3(.003,.049,.087),vec3(.022,.236,.248),drift);
     c+=vec3(.33,.61,.62)*smoothstep(.45,.82,white*wave);
     c+=vec3(.042,.071,.076)*wave;
+    c+=vec3(.13,.32,.33)*thread*white*(1.-smoothstep(13.,38.,length(p-uCameraPosition.xyz)));
   }
   return vec4(c,1.);
 }`;

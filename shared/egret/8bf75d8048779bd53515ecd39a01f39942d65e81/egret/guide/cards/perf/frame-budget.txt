@@ -1,0 +1,51 @@
+---
+id: frame-budget
+title: Find where a frame's time goes with @egret/devtools
+applies: [engine, web, world3d]
+triggers: [attachPerformanceMonitor, createEngineProbe, evaluateHints, frameLoopSource, world3DSource, recordWorld3DFrame, cpu-bound, present-bound, slow-frames, recent-hitch, "low fps", "frame rate drops", "slow frame", "jank", "stutter", "performance monitor", "debug mode", "frame budget", "profile", "性能分析", "测帧", "帧耗时", "性能面板", "卡顿原因", "卡顿", "掉帧", "帧率", "gpuPassLimit", "GPU 计时溢出"]
+local: []
+evidence:
+  - { repo: cnedwin/Egret_rebuild, path: devtools/src/core/hints.ts, line: 47, commit: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb, pin: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb }
+  - { repo: cnedwin/Egret_rebuild, path: devtools/README.md, line: 16, commit: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb, pin: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb }
+  - { repo: cnedwin/PortedGamesEgret, path: jelly-pandas/src/main.mjs, line: 352, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+engine: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb
+---
+
+# Find where a frame's time goes with @egret/devtools
+
+Time page work separately from waiting for the GPU and display.
+
+```js
+import { createEngineProbe, frameLoopSource } from '@egret/devtools';
+import { attachPerformanceMonitor, world3DSource } from '@egret/devtools/web';
+
+const { monitor } = attachPerformanceMonitor({ canvas, backend: 'webgl2' });
+monitor.addSource('world3d', world3DSource(renderer));
+
+function frame(dt) {            // a game with its own loop
+  monitor.beginFrame();
+  monitor.measure('rules', () => game.update(dt, input));
+  monitor.measure('view', () => view.update(game));
+  monitor.endFrame();
+}
+```
+
+Open the page with `?egretDebug=1`. Outside debug mode the monitor is inert and costs one empty call.
+
+Check the hints.
+
+| Hint | Means | Do |
+| --- | --- | --- |
+| `cpu-bound` | p95 interval over 1.5 budgets and page work over budget; `subject` is the largest section | shrink that section: fewer steps, cheaper searches, less per-frame allocation |
+| `present-bound` | slow intervals but page work under half a budget | draw less: triangles, draw calls, shadow maps, reflections, pixel ratio (see `world3d-draw-cost`) |
+| `slow-frames` | slow, and neither of the above clearly | split the frame into more `measure` sections |
+| `recent-hitch` | one long frame in the last 600 | open the Hitches tab; first-use shader links are common (see `prepare-programs`) |
+
+- `BrowserGameOptions.webgl2MaxPendingFrames` defaults to 2. Try 1 to reuse a busy HUD target and check tap latency. On-demand World3D overlays already do this on WebGL2.
+- Time `rules`, `view` and `draw` separately, as in Jelly Pandas `?stats=1`.
+- Give `createEngineProbe` the Host and loop the game makes itself to split the engine's share into `clock`, `capture` and `submit`. `createBrowserGame` makes them inside, so only frame pacing is seen there.
+- A 3D game made with `createWorld3DApp` can show `createWorld3DStats` instead: frame time, the game's laps, draw calls, triangles and lights dropped.
+- In the World3D example, use `?trace=1` for bounded timing. Align loading, input, 3D and HUD callbacks on the same clock. A CPU submission does not establish GPU completion or presentation. Repeat without tracing for the comparison.
+- Compare before and after on the same device, quality and scene, and write both numbers in the commit. A desktop number says nothing about a phone.
+- On WebGPU, `WebGPUFrameMetrics3D.allPasses` lists every pass in submission order. Read `frame.allPasses ?? frame.passes` across versions. `frame.passes` keeps the original stage and kind keys. Frame totals and GPU coverage count all passes.
+- For WebGPU `overflow` above 64 passes, try `renderer.measureFrame(draw, { gpuTiming: true, gpuPassLimit: 128 })` (limit 1–256). Later call `renderer.pollFrameTimings()`. Only `ready` spans give GPU time.

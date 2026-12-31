@@ -71,7 +71,7 @@ function chapterBlob(file){
   }).catch(()=>null);
 }
 if(typeof DecompressionStream==='function'&&!new URLSearchParams(location.search).has('source')){
-  window.egretGame.chapter=chapterBlob('./bundle/chapter.gz?v=5169b7d63044');
+  window.egretGame.chapter=chapterBlob('./bundle/chapter.gz?v=d2097360e452');
 }
 // Safari can download a large, in-flight fetch preload a second time. Start
 // exactly one request in parallel with the module and hand it to Egret once.
@@ -246,7 +246,7 @@ async function enter(){
       if(url)URL.revokeObjectURL(url);
     }
   }
-  return import('./bundle/chapter.mjs?v=5169b7d63044');
+  return import('./bundle/chapter.mjs?v=d2097360e452');
 }
 enter().catch(window.retryChapter);
 </script>

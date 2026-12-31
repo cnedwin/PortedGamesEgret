@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-从虹桥到东水门，守城和运粮共用两道水闸。闸落早了，官粮堵在城外。闸落迟了，敌船就会冲进城门。这款基于[新白鹭引擎 Egret Rebuild 7.6.0](https://github.com/cnedwin/Egret_rebuild)的单人 3D 塔防游戏有三卷战役、十五波水陆交锋。原作《漕河守闸》的十二波守城和五波双闸截漕收在「经典演武」里。
+从虹桥到东水门，守城和运粮共用两道水闸。闸落早了，官粮堵在城外。闸落迟了，敌船就会冲进城门。这款基于[新白鹭引擎 Egret Rebuild 7.7.0](https://github.com/cnedwin/Egret_rebuild)的单人 3D 塔防游戏有三卷战役、十五波水陆交锋。原作《漕河守闸》的十二波守城和五波双闸截漕收在「经典演武」里。
 
-From Rainbow Bridge to the East Water Gate, grain barges and raiders share two sluices. Shut a gate too early and the city loses grain. Wait too long and the raiders break through. This single-player 3D tower defence game uses [Egret Rebuild 7.6.0](https://github.com/cnedwin/Egret_rebuild) for a three-chapter campaign spanning fifteen waves. **Challenges** also includes the original *Canal Watch* twelve-wave defence and five-wave Sluice Intercept.
+From Rainbow Bridge to the East Water Gate, grain barges and raiders share two sluices. Shut a gate too early and the city loses grain. Wait too long and the raiders break through. This single-player 3D tower defence game uses [Egret Rebuild 7.7.0](https://github.com/cnedwin/Egret_rebuild) for a three-chapter campaign spanning fifteen waves. **Challenges** also includes the original *Canal Watch* twelve-wave defence and five-wave Sluice Intercept.
 
 [试玩入口 · Game entry](https://cnedwin.github.io/PortedGamesEgret/CanalWatch/) · [English](https://cnedwin.github.io/PortedGamesEgret/CanalWatch/?lang=en) · [本地启动 · Run locally](#run) · [验收记录 · Test results](QUALITY.md)
 
@@ -218,10 +218,10 @@ The 33 scripts total 1,615,729 bytes, or 566,078 bytes with gzip at level 9 per 
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.6.0，提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`。以下命令在引擎仓库内生成副本。常规开发只需按上文还原 `engine-files.json` 中登记的文件。引擎入口、来源和授权见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.7.0，提交 `8bf75d8048779bd53515ecd39a01f39942d65e81`。以下命令在引擎仓库内生成副本。常规开发只需按上文还原 `engine-files.json` 中登记的文件。引擎入口、来源和授权见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The copy uses [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.6.0, commit `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`. The command below regenerates it from the engine repository. For routine development, hydrate the files listed in `engine-files.json` as shown above. See [vendor/SOURCE.md](vendor/SOURCE.md) for entries, provenance and licences.
+The copy uses [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.7.0, commit `8bf75d8048779bd53515ecd39a01f39942d65e81`. The command below regenerates it from the engine repository. For routine development, hydrate the files listed in `engine-files.json` as shown above. See [vendor/SOURCE.md](vendor/SOURCE.md) for entries, provenance and licences.
 
 ```sh
-node tools/vendor-game.mjs ../PortedGamesEgret/CanalWatch @egret/engine @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/web/audio @egret/engine/world3d @egret/engine/webgl2/world3d
+node tools/vendor-game.mjs ../PortedGamesEgret/CanalWatch @egret/engine @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/web/audio @egret/engine/world3d @egret/engine/webgl2/world3d @egret/engine/display
 ```

@@ -9,6 +9,7 @@ import { buildInland } from './city-depth.mjs';
 import { buildPortTown } from './port-towns.mjs';
 import { addLandmark, buildForeignTown, foreignHeadland, foreignRegions, harbours } from './world-harbours.mjs';
 import { noiseField } from './sea-sky.mjs';
+import { coastalRock } from './coastal-nature.mjs';
 
 const tau = Math.PI * 2;
 const { sin, cos } = Math;
@@ -341,7 +342,16 @@ function builder(seed, material, port, quay, leafMaterial, rows = quayRows, capa
     }
     return m;
   }
-  return { rand, lot, face, band, poly, column, block, mesh, spray, grass, seabed };
+  const foreshore = quay ? null : {
+    point([x, y, z], tone, k) {
+      if (!pigments.has(tone)) pigments.set(tone, linearColor3D(tone));
+      const rgb = pigments.get(tone);
+      return solid.vertex(x, y, z, (x - 0.56 * z) * 0.111, (y + 0.27 * z) * 0.146,
+        k * rgb[0], k * rgb[1], k * rgb[2]);
+    },
+    triangle: (a, b, c) => solid.triangle(a, b, c),
+  };
+  return { rand, lot, face, band, poly, column, block, mesh, spray, grass, seabed, foreshore };
 }
 
 // A broken waterline, a dark damp band and lichen on the shoulders of a crag.
@@ -353,6 +363,13 @@ function crag(b, x, y, z, w, h, d, stone, crown, n = 8) {
   });
   let prev;
   const slump = (b.rand() - 0.5) * w * 0.3;
+  // Keep consuming the original shoreline profile so later buildings and
+  // trees retain their positions. Only the short seaward rubble is replaced.
+  if (n === 5 && b.foreshore) {
+    coastalRock(b.foreshore, z % 3 < -1 ? 'sandstone' : 'granite', x, y - h * 0.35, z,
+      w, h * 1.25, stone, slump * 9, Math.min(1, d / w));
+    return;
+  }
   const exposed = y < 0 && y + h * 0.5 > 0 && h > 2 && n >= 8;
   if (exposed) {
     // Corrosion cuts back the cliff at high tide. The dark band meets the
@@ -448,7 +465,7 @@ function tree(b, x, y, z, h, port) {
         lift = 0.12 + 0.16 * sin(i * 17 + phase);
       const point = (v, s) => {
         const u = span * v,
-          w = 0.105 * h * s;
+          w = 0.105 * h * s * (0.54 + 0.54 * sin(Math.PI * v));
         return [
           x + dx + u * cos(a) + w * sin(a),
           y + h * (0.808 + v * lift + v * (1 - v) * 0.63 - bend * v * v),
@@ -485,17 +502,18 @@ function tree(b, x, y, z, h, port) {
   for (let i = 0; i < count; i++) {
     const v = i / (count - 1),
       a = phase + i * 2.39996;
-    const u = (mango ? 0.32 : fir ? 0.287 : 0.36) * (1 - v * (mango ? 0.54 : 0.85)) * h;
+    const wind = sin(phase * 0.57 + i * 3.17);
+    const u = (mango ? 0.32 : fir ? 0.287 : 0.36) * (1 - v * (mango ? 0.54 : 0.85)) * h * (0.91 + 0.16 * wind);
     const k = (fir ? 0.23 : 0.384) + v * (fir ? 0.59 : 0.44);
     const bx = x + dx * (k + 0.05),
       by = y + h * k,
       X = bx + u * cos(a),
       Z = z + u * sin(a);
-    const rise = h * (fir ? -0.037 : 0.061 + 0.032 * sin(a));
+    const rise = h * (fir ? -0.037 + 0.027 * wind : 0.061 + 0.032 * sin(a));
     b.column(bx, by, z, h * (0.016 - 0.006 * v), rise, timber, h * 0.0055, 4, X - bx, Z - z);
     for (let j = 0; j < 3; j++) {
       const angle = a + (j - 1) * 0.96;
-      const r = (fir ? 0.16 : 0.215) * (1 - 0.47 * v) * h;
+      const r = (fir ? 0.16 : 0.215) * (1 - 0.47 * v) * h * (0.91 + 0.15 * cos(phase + i + 2.8 * j));
       const cx = X - r * 0.37 * cos(a),
         cy = by + rise,
         cz = Z - r * 0.37 * sin(a);
@@ -504,7 +522,7 @@ function tree(b, x, y, z, h, port) {
         ez = cz + r * 0.87 * sin(angle);
       const tx = r * sin(angle),
         tz = -r * cos(angle);
-      const color = fir ? (i % 3 ? 0x376b57 : 0x5f7d58) : i % 4 ? 0x498249 : 0x91a856;
+      const color = fir ? (i % 3 ? 0x376b57 : 0x5f7d58) : (i + j) % 4 ? leaf : tip;
       b.spray(
         [
           [cx - tx, cy, cz - tz],
@@ -514,7 +532,7 @@ function tree(b, x, y, z, h, port) {
         ],
         (mango ? 2 : 0) + ((i + j) % 2),
         color,
-        0.91 + v * 0.26,
+        0.89 + v * 0.37 + 0.12 * wind,
       );
     }
   }
@@ -988,7 +1006,7 @@ export function* coastSections(port, material, leafMaterial) {
           for (let c = -1; c <= 1; c++) {
             const X = x - s * w * 0.48,
               Z = u + c * 0.47 * w;
-            crag(b, X, 0.27 * rise - 0.7, Z, w * 0.46, rise * 0.57, w * 0.39, leaf, tip, 5);
+            crag(b, X, 0.27 * rise - 0.7, Z, w * 0.46, rise * 0.57, w * 0.39, c ? rock : sand, tip, 5);
           }
         if (!dry) b.grass(x - s * w * 0.58, 0.35 * rise - 0.78, u, 3.3, 1.24 + 0.5 * sin(x * 7), 5, 0x9baf4f);
         if (port === 1 || port === 3)

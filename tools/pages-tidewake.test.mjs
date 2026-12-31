@@ -36,7 +36,8 @@ test('Tidewake keeps Egret external and delivers every launch module at its orig
   const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
   assert.deepEqual(Object.keys(map.scopes), ['./' + entry]);
   const scoped = map.scopes['./' + entry];
-  assert.deepEqual(Object.keys(scoped).sort(), ['@egret/engine/web/kit', '@egret/engine/webgl2/world3d', '@egret/engine/world3d']);
+  assert.deepEqual(Object.keys(scoped).sort(), ['@egret/engine/kit', '@egret/engine/ui', '@egret/engine/web/kit',
+    '@egret/engine/webgl2/world3d', '@egret/engine/world3d']);
   for (const [name, target] of Object.entries(scoped)) {
     assert.ok(target.startsWith('../' + shared + '/'));
     assert.notEqual(target, map.imports[name]);
@@ -44,6 +45,14 @@ test('Tidewake keeps Egret external and delivers every launch module at its orig
     const original = await import(pathToFileURL(join(dir, map.imports[name])));
     assert.ok(Object.keys(slim).length > 0 && Object.keys(slim).length < Object.keys(original).length);
     for (const key of Object.keys(slim)) assert.equal(slim[key], original[key], name + '.' + key);
+  }
+  const { gameViewRuntime } = await import(pathToFileURL(join(dir, map.imports['@egret/engine/ui'])));
+  const geometry = await import(pathToFileURL(join(root, shared, 'engine/dist/ui/gameViewGeometry.js')));
+  const adapter = await import(pathToFileURL(join(root, shared, 'engine/dist/web/screen/screenClipGeometry.js')));
+  for (const key of ['rectanglePolygon', 'polygonBounds', 'intersectClipPolygons', 'clippedDisplayRect']) {
+    assert.equal(typeof geometry[key], 'function');
+    assert.equal(geometry[key], gameViewRuntime[key]);
+    assert.equal(geometry[key], adapter[key]);
   }
   const bundle = read(join(dir, entry));
   assert.match(bundle, /from["']@egret\/engine\/world3d["']/);
@@ -72,8 +81,12 @@ test('Tidewake keeps Egret external and delivers every launch module at its orig
   assert.deepEqual(brotliDecompressSync(readFileSync(join(dir, entry + '.br'))), readFileSync(join(dir, entry)));
   const source = brotliDecompressSync(readFileSync(join(root, pack.name + '.br')));
   assert.equal(source.length, pack.length);
+  t.diagnostic(`Tidewake startup: ${Object.keys(pack.offsets).length} modules, ${source.length} bytes, ${bytes.length} gzip bytes`);
   assert.ok(bytes.length < 520000, 'startup unexpectedly includes the full engine');
-  for (const target of Object.values(scoped)) assert.ok(Object.hasOwn(pack.offsets, target.slice(3)));
+  for (const [name, target] of Object.entries(scoped)) {
+    assert.ok(Object.hasOwn(pack.offsets, target.slice(3)));
+    assert.ok(!Object.hasOwn(pack.offsets, map.imports[name].slice(3)), 'unscoped preload: ' + name);
+  }
   assert.equal('sha256-' + createHash('sha256').update(bytes).digest('base64'), pack.integrity);
   const names = Object.keys(pack.offsets);
   for (const module of ['webgl2', 'text', 'input/BrowserHoverInput']) {

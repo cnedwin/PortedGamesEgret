@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { bundlePagesModules } from './pages-modules.mjs';
+import { pagesEngine } from './pages-engine.mjs';
 
-const revision = 'ebe0a1984fa517f1a98365ffd75a57297c5d5c45';
+const { revision } = pagesEngine;
 const original = 'shared/egret/' + revision + '/';
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const read = path => readFileSync(path, 'utf8');

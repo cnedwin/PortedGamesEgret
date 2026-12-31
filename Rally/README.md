@@ -248,13 +248,19 @@ The race rules (handling, rival driving, items, laps and places) can run a whole
 
 ## 引擎副本 · Engine copy
 
+在仓库根目录运行以下命令，从共享快照还原本地引擎。 · Run this at the repository root to restore the local engine from the shared snapshot.
+
+```sh
+node tools/engine-files.mjs hydrate --game Rally
+```
+
 更新源码或引擎后，在仓库根目录运行 `node tools/field-bundle.mjs Rally`，再运行 `node --test tools/field-bundle.test.mjs`。启动包和源文件共用资源路径。用 `?modules=1` 单独复测源模块。
 
 After editing sources or updating Egret, rebuild from the repository root with `node tools/field-bundle.mjs Rally` (esbuild 0.28.2), then run `node --test tools/field-bundle.test.mjs`. Use `?modules=1` for a direct source comparison.
 
-`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `8bf75d8048779bd53515ecd39a01f39942d65e81`（v7.7.0），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `ebe0a1984fa517f1a98365ffd75a57297c5d5c45` (v7.6.0); see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
+`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `8bf75d8048779bd53515ecd39a01f39942d65e81` (v7.7.0); see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
 
 官方生成命令（从引擎 8ef4cf3a 的检出目录运行，入口以 SOURCE.md 为准）：
 
@@ -262,7 +268,7 @@ Official generation command (from the checked-out engine, with the entries in SO
 
 ```sh
 node tools/build.mjs
-node tools/vendor-game.mjs <Rally> @egret/engine @egret/engine/world3d @egret/engine/webgl2/world3d @egret/engine/webgpu/world3d @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/web/semantics @egret/engine/kit @egret/engine/input @egret/engine/input/gamepad @egret/engine/ui/testing @egret/engine/input/hover @egret/engine/web/hover @egret/engine/bitmapfont
+node tools/vendor-game.mjs <Rally> @egret/engine @egret/engine/world3d @egret/engine/webgl2/world3d @egret/engine/webgpu/world3d @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/web/semantics @egret/engine/kit @egret/engine/input @egret/engine/input/gamepad @egret/engine/ui/testing @egret/engine/input/hover @egret/engine/web/hover @egret/engine/bitmapfont @egret/engine/display
 ```
 
 详细的逐项界面迁移说明与复跑命令见 [UI-MIGRATION.md](UI-MIGRATION.md)、[QUALITY.md](QUALITY.md)。

@@ -189,9 +189,9 @@ The browser entry uses the committed `bundle/start.mjs` module. After changing g
 | `test/` | 规则测试与规则玩家 · rule tests and the rule-driven player |
 | `vendor/` | 引擎运行时副本，见 `vendor/SOURCE.md` · a copy of the engine runtime, see `vendor/SOURCE.md` |
 
-`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。它由引擎仓库里的 `tools/vendor-game.mjs` 生成：在构建好的引擎目录下运行 `node tools/vendor-game.mjs <本目录> @egret/engine @egret/engine/world3d @egret/engine/webgl2/world3d @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/web/semantics @egret/engine/ui/testing @egret/engine/input @egret/engine/bitmapfont @egret/engine/web/hover`，再把 `vendor/importmap.json` 的内容贴进 `index.html` 的 import map（有测试核对两者一致）。测试通过 `vendor/node-register.mjs` 在 Node 里按页面用的名字找到引擎。
+在仓库根目录运行 `node tools/engine-files.mjs hydrate --game SnowTemple`，从共享的白鹭 7.7.0 快照还原本地 `vendor/` 文件。引擎采用 Apache-2.0 许可，入口见 [vendor/SOURCE.md](vendor/SOURCE.md)。页面和 Node 测试分别通过 import map 和 `vendor/node-register.mjs` 解析相同的入口。
 
-`vendor/` holds a copy of the Egret Rebuild runtime under the Apache-2.0 license; its source and version are in [vendor/SOURCE.md](vendor/SOURCE.md). It is made by `tools/vendor-game.mjs` in the engine's repository: from a built engine checkout run `node tools/vendor-game.mjs <this folder> @egret/engine @egret/engine/world3d @egret/engine/webgl2/world3d @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/web/semantics @egret/engine/ui/testing @egret/engine/input @egret/engine/bitmapfont @egret/engine/web/hover`, then paste the contents of `vendor/importmap.json` into the import map in `index.html` (a test checks that the two agree). Tests find the engine in Node, under the names the page uses, through `vendor/node-register.mjs`.
+From the repository root, run `node tools/engine-files.mjs hydrate --game SnowTemple` to restore the local `vendor/` files from the shared Egret 7.7.0 snapshot. [vendor/SOURCE.md](vendor/SOURCE.md) lists the entry points and licence. The page import map and `vendor/node-register.mjs` resolve the same entries for browsers and Node tests.
 
 ## 引擎能力对照表 · Engine capabilities
 
@@ -279,8 +279,8 @@ The browser entry uses the committed `bundle/start.mjs` module. After changing g
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `8bf75d8048779bd53515ecd39a01f39942d65e81`（v7.7.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `ebe0a1984fa517f1a98365ffd75a57297c5d5c45` (v7.6.0), copied by the engine's `tools/vendor-game.mjs`. [Vendor source](vendor/SOURCE.md)
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `8bf75d8048779bd53515ecd39a01f39942d65e81` (v7.7.0), copied by the engine's `tools/vendor-game.mjs`. [Vendor source](vendor/SOURCE.md)
 
 引擎入口的完整清单列在生成的来源文件里。 The generated source file lists the full set of engine entry points. [vendor/SOURCE.md](vendor/SOURCE.md)

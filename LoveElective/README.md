@@ -331,16 +331,22 @@ The game synthesises music and effects from its notes and plays them through the
 
 ## 引擎与许可 · Engine and license
 
-`vendor/` 中是新白鹭引擎 7.6.0 的运行时副本，采用 Apache-2.0 许可，引擎提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`，来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。`vendor/egret-copy.json` 是复制工具写入的文件清单，随副本一起提交。
+在仓库根目录运行以下命令，从共享快照还原本地引擎。 · Run this at the repository root to restore the local engine from the shared snapshot.
 
-`vendor/` holds a copy of the Egret Rebuild 7.6.0 runtime under Apache-2.0. See [vendor/SOURCE.md](vendor/SOURCE.md) for the source and engine commit `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`. `vendor/egret-copy.json` records the files the copy tool wrote and is committed with the copy.
+```sh
+node tools/engine-files.mjs hydrate --game LoveElective
+```
+
+`vendor/` 中是新白鹭引擎 7.7.0 的运行时副本，采用 Apache-2.0 许可，引擎提交 `8bf75d8048779bd53515ecd39a01f39942d65e81`，来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。`vendor/egret-copy.json` 记录复制工具生成的文件，`engine-files.json` 列出从共享快照还原的文件。
+
+`vendor/` holds a copy of the Egret Rebuild 7.7.0 runtime under Apache-2.0. See [vendor/SOURCE.md](vendor/SOURCE.md) for the source and engine commit `8bf75d8048779bd53515ecd39a01f39942d65e81`. `vendor/egret-copy.json` records the generated files. `engine-files.json` lists the files restored from the shared snapshot.
 
 [龍骨執行檔來源與雜湊 · Bones sources and hashes](lib/egret-bones/source.json) · [授權 · License](vendor/LICENSE)
 
 更新副本時，先在相同版本的引擎工作區完成建置。在引擎根目錄執行下列命令，最後在遊戲倉庫根目錄執行記錄命令。 · Build the matching engine checkout, run the first two commands there and record the inventory from the game repository root.
 
 ```sh
-node tools/vendor-game.mjs <game-repo>/LoveElective @egret/engine @egret/engine/webgl2 @egret/engine/webgpu @egret/engine/web/loop @egret/engine/web/pointer @egret/engine/web/hover @egret/engine/web/keyboard @egret/engine/web/audio @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics
+node tools/vendor-game.mjs <game-repo>/LoveElective @egret/engine @egret/engine/webgl2 @egret/engine/webgpu @egret/engine/web/loop @egret/engine/web/pointer @egret/engine/web/hover @egret/engine/web/keyboard @egret/engine/web/audio @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/display
 node <game-repo>/LoveElective/tools/sync-bones.mjs .
 # PortedGamesEgret
 node tools/engine-files.mjs record LoveElective
