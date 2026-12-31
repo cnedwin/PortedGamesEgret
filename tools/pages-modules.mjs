@@ -83,6 +83,17 @@ async function compile(base, files, aliases, profiles) {
     entryNames: '[dir]/[name]', chunkNames: 'chunks/[name]-[hash]', outbase: base,
     minify: true, keepNames: true, legalComments: 'inline',
     plugins: [{ name: 'reviewed-engine', setup(builder) {
+      // In the reviewed 7.7 graph the overlay's clip adapter only aliases
+      // gameViewRuntime functions. Resolve this edge to their original module
+      // so the first frame doesn't pull in menus, dialogs and view sessions.
+      // Keep the adapter itself available at its original compatibility URL.
+      if (profiles.has('@egret/engine/ui')) {
+        builder.onResolve({ filter: /^\.\/screenClipGeometry\.js$/ }, ({ importer }) => {
+          if (logical(base, importer) === 'engine/dist/web/screen/screenControlGeometry.js') {
+            return { path: join(base, 'engine/dist/ui/gameViewGeometry.js') };
+          }
+        });
+      }
       builder.onResolve({ filter: /^[^./]/ }, ({ path, kind }) => {
         if (kind === 'entry-point') return;
         if (!aliases.has(path)) throw Error('Unmapped package: ' + path);
@@ -182,6 +193,8 @@ function tidewakeProfiles(page, files, aliases) {
   const full = new Map();
   if (!page || fingerprint !== 'dc9c046b19df025324fb512db2221ea7180e2146a9d3a10746fd8409ed74b02f') return full;
   const reviewed = {
+    '@egret/engine/kit': 'createInputActions createSaveStore encodeWav shapeOf',
+    '@egret/engine/ui': 'createActionControl',
     '@egret/engine/world3d': 'Attribute3D CubeTexture3D Geometry3D Mesh3D Object3D Scene3D Texture3D Water3D ' +
       'createAmbientLight3D createCustomShader3D createDirectionalLight3D createGeometry3D createHemisphereLight3D ' +
       'createLambertMaterial3D createPerspectiveCamera3D createPointLight3D createSphereGeometry3D createStandardMaterial3D ' +

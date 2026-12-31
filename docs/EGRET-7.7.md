@@ -6,6 +6,10 @@ All 30 games use one pinned snapshot of the 7.7.0 release. The 882 files include
 
 ## 本次调整 · Runtime changes
 
+- [航海世家](../tools/pages-modules.mjs) 的启动入口只引用所需的 UI 和工具函数。场景裁剪直接引用同一模块图中的原几何函数，保留原适配器地址。7.7.0 首次打包的 gzip 为 574,193 字节，调整后 513,611 字节。原预算 520,000 字节不变。[发布测试](../tools/pages-tidewake.test.mjs)还会校验四个几何函数的引用一致。
+  Tidewake loads focused UI and kit exports. Resolving the clip helper to its original geometry module cuts the gzip payload from 574,193 to 513,611 bytes under the same 520,000-byte limit. Tests verify function identity through the compatibility path.
+- [跨平台构建](../.gitattributes)统一按原始字节校验的清单和脚本的换行符，避免同一份源码在 Windows 检出后与 Linux 发布时计算出不同的哈希。
+  Pin LF for byte-sensitive build inputs and outputs across Windows and Linux checkouts.
 - [墨印徽州](../OneScroll/src/shuitingmen.mjs) 的宝塔檐口伸出屋面。此前把大于 1 的外伸参数代入屋面高度曲线，分数次幂算出了无效坐标。保留径向外伸，高度取到檐口为止。[回归测试](../OneScroll/test/roof-tiles.test.mjs)逐层验证所有顶点和八角檐尖。
   The pagoda trim still projects past the roof. Its height now samples the end of the profile, keeping every vertex finite under the stricter geometry checks.
 - [风雪山神庙](../SnowTemple/src/web-page.mjs) 直接使用 `browserSaveStorage`。额度用尽但可读时仍能读取旧档。[武林天下](../Wulin/src/ui/native-save.mjs) 在季报设置无法写入时显示原有双语提示。
