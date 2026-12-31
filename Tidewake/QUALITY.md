@@ -1,5 +1,21 @@
 # 航海世家 · Quality
 
+## 7.7.0 · 风浪、船体和海岸 / Wind, hulls and coast
+
+白鹭 `8bf75d80`。Node 24 的 333 项测试通过，覆盖七型船、逆风跨角转向、船首浪、礁石和植被。Windows 无头 Edge 159（RTX 5090 Laptop，D3D11）运行 `node test/accept.mjs --gpu`，45 个检查点通过，覆盖出港、操帆、海战损伤、暂停、读档和海峡。未测手机实机、Safari 和 Firefox。
+
+Egret `8bf75d80`. All 333 Node 24 tests passed, including seven hull classes, wind wraparound, bow waves, rocks and vegetation. Headless Windows Edge 159 with RTX 5090 Laptop / D3D11 passed 45 checks for sailing, trim, damage, pause, saves and the strait. No physical phone, Safari or Firefox run.
+
+同一引擎、960×540、减弱动态效果，每个画面稳定后各取 60 个浏览器帧间隔。短样本用于发现明显回退，不代表长时间航行或移动端性能。
+
+Same engine, 960×540, reduced motion, 60 browser frame intervals per settled view. Short samples flag obvious regressions only. They do not measure sustained or mobile performance.
+
+| 场景 / View | 精修前 / Before p50 / p95 (ms) | 精修后 / After p50 / p95 (ms) |
+| --- | --- | --- |
+| 泊港 / Port | 4.2 / 4.3 | 4.2 / 4.3 |
+| 自由航行 / Roam | 4.2 / 8.3 | 4.2 / 4.4 |
+| 升帆 / Sail | 4.2 / 4.3 | 4.2 / 4.3 |
+
 ## 初航与重炮改装 · First sail and heavy guns (2026-12-29)
 
 | 同条件复跑 · Paired runs | 改前 · Before | 改后 · After |

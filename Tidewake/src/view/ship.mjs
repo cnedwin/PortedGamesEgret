@@ -212,7 +212,10 @@ export function mould(kind, enemy) {
       top = clamp(h);
     const tuck = merchant ? 0.32 : eastern ? -0.065 : big ? 0.095 : 0.035;
     const counter = eastern ? 1 : 1 - (merchant ? 0.54 : 0.46) * u ** 7 * (1 - top) ** 1.25;
-    const w = counter * breadth(u) * (1 + 0.035 * sin(top * pi) - tuck * top ** 2) * (1 - 0.96 * low ** (eastern ? 4 : 2.3));
+    // A fine entry at the water, flaring back out to the original deck beam.
+    // The fuller flat bows of the two eastern hulls retain their plan.
+    const entry = eastern ? 1 : 1 - 0.16 * (1 - u) ** 7 * (1 - top ** 2);
+    const w = entry * counter * breadth(u) * (1 + 0.035 * sin(top * pi) - tuck * top ** 2) * (1 - 0.96 * low ** (eastern ? 4 : 2.3));
     const z =
       (u - 0.5) * L +
       L *
@@ -250,22 +253,56 @@ export function mould(kind, enemy) {
   };
 }
 
+// The wale has a broad outer face and two bevels cut into the oak. One
+// continuous strip replaces the cylinders on every pair of adjacent frames.
+function wale(b, p, side, h, radius, color) {
+  const brass = color === gilt;
+  const level = [-1, -0.59, 0.57, 1], projection = [-0.16, 1, 1, -0.16];
+  const shade = [0.41, 0.75, 1.1, 1.36];
+  b.sheet(28, 3, (u, v, i, j) => {
+    const width = radius * (p.eastern ? 1 : 0.66 + 0.34 * clamp(u * 9));
+    const k = h + level[j] * radius / p.deck(u);
+    const point = p.skin(u, Math.min(k, 1), side, width * projection[j]);
+    if (k > 1) point[1] += level[j] * radius;
+    return [...point, shade[j], color, [u * p.L * 0.24, ((brass ? 210 : 164) + v * (brass ? 12 : 24)) / 256]];
+  }, color, side > 0);
+}
+
+// Bronze cheeks and a dark hawse bore follow the changing bow tangent.
+// The cable leads up to the existing cathead, clear of the first gunport.
+function hawse(b, p, side) {
+  const u = 0.108, h = 0.574;
+  const a = p.skin(u - 0.01, h, side), d = p.skin(u + 0.01, h, side);
+  const slope = (d[0] - a[0]) / (d[2] - a[2]);
+  const n = side / Math.hypot(1, slope);
+  const center = p.skin(u, h, side, 0.013);
+  const at = (offset) => plus(center, n * offset, 0, -n * slope * offset);
+  const r = p.sloop ? 0.083 : 0.106;
+  b.beam(at(-0.022), at(0.039), r * 1.26, timber, r * 1.17, 9);
+  b.beam(at(0.039), at(0.056), r * 1.17, gold, r, 9, true);
+  b.beam(at(0.056), at(0.061), r * 0.71, black, r * 0.71, 9, true);
+  const fairlead = p.skin(0.15, 0.77, side, 0.118);
+  b.path([at(0.062), fairlead, p.rim(0.162, side, 0.128, 0.045)], 0.022, rope, 4);
+}
+
 function hull(b, p) {
   const { skin, rim, navy, stripe, deck, L, eastern, turtle, junk, spanish, sloop } = p;
   // The garboard stays tar-dark under the waterline. A cooler, worn
   // strake separates its damp edge from the dry oak higher on the hull.
-  const oak = spanish ? 0x725441 : junk ? 0x6d4737 : p.merchant ? 0x76654c : 0x735945;
+  const oak = spanish ? 0x815339 : junk ? 0x804a33 : p.merchant ? 0x866949 : 0x855b3c;
   const bands = [
-    [-1, 0x342c28],
-    [-0.72, 0x43382e],
-    [-0.32, 0x494438],
-    [0.02, 0x48483b],
-    [0.12, 0x554a40],
+    [-1, 0x2b2422],
+    [-0.72, 0x43302a],
+    [-0.32, 0x5c3d30],
+    [-0.07, 0x263d3d],
+    [0.048, 0x43554b],
+    [0.106, 0x837155],
+    [0.13, 0x5c4533],
     [0.2, navy],
     [0.265, 0x79634f],
     [0.295, navy],
     [0.36, oak],
-    [0.465, spanish ? 0x856b52 : junk ? 0x805741 : 0x806953],
+    [0.465, spanish ? 0x9c714b : junk ? 0x985f40 : 0x9a724e],
     [0.568, oak],
     [0.68, navy],
     [0.735, spar],
@@ -278,26 +315,32 @@ function hull(b, p) {
   for (let i = 1; i < bands.length; i++) {
     const [low, col] = bands[i - 1],
       [high] = bands[i];
+    const damp = low < 0.106;
     for (const side of sides) {
       b.sheet(
         28,
         1,
         (u, v) => {
-          const a = skin(u, mix(low, high, v), side);
-          const waterline = mix(low, high, v);
+          const level = mix(low, high, v);
+          // Keep the tide mark nearly horizontal while the upper strakes
+          // follow the sheer. Adjacent strips use identical boundary points.
+          const waterline = level > 0 && level <= 0.13
+            ? level * p.H / deck(u) * (1 + 0.072 * sin(pi * u) * sin(47 * u + side))
+            : level;
+          const a = skin(u, waterline, side);
           const stain = 0.147 * cos(57 * u + side) + 0.084 * sin(92 * u) + 0.17 * cos(17 * u);
           const wet = 1 - clamp(waterline * 2.7),
-            weather = (1 - 0.36 * wet) * (1 + stain * wet);
+            weather = (1 - 0.21 * wet) * (1 + stain * wet);
           const rust = 0.95 + 0.072 * sin(13 * u + i * 7) + 0.046 * cos(42 * u + i * 7 + side);
           const recess = 0.96 - 0.23 * clamp((waterline - 0.69) * 4);
-          const shade = (0.96 + 0.13 * v) * rust * recess * (0.76 + 0.24 * sin(pi * u)) * weather;
+          const shade = (0.87 + 0.27 * v) * rust * recess * (0.81 + 0.19 * sin(pi * u)) * weather;
           const frieze = low === 0.76 && !spanish;
           a.push(
             frieze ? 0.91 * recess : shade,
             frieze ? 0xffffff : col,
             frieze
               ? carvingUV(u * (sloop ? 1.04 : p.L * 0.135), v, eastern)
-              : plankUV(u * L * (0.159 + 0.025 * sin(i * 31)), v, i),
+              : plankUV(u * L * (0.159 + 0.025 * sin(i * 31)), v, i, damp),
           );
           return a;
         },
@@ -311,13 +354,16 @@ function hull(b, p) {
         6,
         1,
         (u, v) => {
-          const k = mix(low, high, v);
+          const level = mix(low, high, v);
+          const k = level > 0 && level <= 0.13 ? level * p.H / deck(end) : level;
           const frieze = low === 0.76;
+          const corner = Math.abs(2 * u - 1);
+          const round = eastern ? 0 : 0.027 * (1 - corner ** 2) * sin(pi * clamp(k));
           return [
-            ...lerp(skin(end, k, -1), skin(end, k, 1), u),
-            0.74 + 0.21 * v,
+            ...plus(lerp(skin(end, k, -1), skin(end, k, 1), u), 0, 0, round),
+            (0.79 + 0.26 * v) * (1 - 0.26 * corner ** 2) * (damp ? 0.79 : 1),
             frieze ? 0xffffff : col,
-            frieze ? carvingUV(u, v, eastern) : plankUV(u * p.B * 0.16, v, i),
+            frieze ? carvingUV(u, v, eastern) : plankUV(u * p.B * 0.16, v, i, damp),
           ];
         },
         col,
@@ -354,10 +400,7 @@ function hull(b, p) {
       [0.7, 0.037, pitch],
       [0.93, 0.018, gilt],
       [1, 0.045, timber],
-    ]) {
-      const rail = Array.from({ length: 29 }, (_, i) => skin(i / 28, h, side, 0.01));
-      b.path(rail, r, c);
-    }
+    ]) wale(b, p, side, h, r, c);
     const railTop = turtle ? 0.11 : sloop ? 0.22 : 0.275,
       stanchions = Math.ceil(p.afterdeck * 22);
     for (const [y, r, c] of [
@@ -375,13 +418,22 @@ function hull(b, p) {
       const u = (p.afterdeck * i) / stanchions;
       b.beam(rim(u, side), rim(u, side, railTop), 0.039, timber, 0.029, 5);
     }
-    if (!eastern) b.path([skin(0, -0.84, side), skin(0, 0, side), rim(0, side, 0.18), rim(0, side, 0.4)], 0.085, timber, 6);
+    if (!turtle) hawse(b, p, side);
     for (let row = 0; row < (spanish ? 2 : 1); row++) {
       const count = p.guns - row;
       for (let i = 0; i < count; i++) {
         const u = 0.22 + (0.56 * i) / (count - 1) + 0.025 * row;
         gunport(b, p, u, row ? 0.812 : 0.527, side, sloop ? 0.76 : spanish ? 1.06 : p.merchant ? 0.88 : 1);
       }
+    }
+  }
+  if (!eastern) {
+    // One stem on the centreline, with a sacrificial metal shoe below the beak.
+    const heel = skin(0, -0.84, 1), foot = skin(0, 0, 1);
+    b.path([heel, foot, rim(0, 1, 0.18), rim(0, 1, 0.4)], 0.085, timber, 6);
+    b.beam(plus(foot, 0, 0, -0.052), plus(skin(0, 0.34, 1), 0, 0, -0.054), 0.058, steel, 0.049, 6);
+    for (const h of [0.32, 0.7]) {
+      b.beam(skin(0, h - 0.023, 1), skin(0, h + 0.023, 1), 0.097, gold, 0.097, 7);
     }
   }
   if (!turtle) gallery(b, p);
@@ -541,7 +593,7 @@ function gallery(b, p) {
       ...lerp(at(u, 1, -1), at(u, 1, 1), v),
       0.79 + 0.11 * cos(v * pi * 12),
       0xa38160,
-      [u * 0.57, (0.4 + v * 159) / 256],
+      [u * 0.57, (0.5 + v * 127) / 256],
     ],
     0xa38160,
   );
@@ -2102,10 +2154,13 @@ function outfitting(node, p) {
   };
 }
 
-// One set of shared surface maps for all hulls. Five rows of staggered,
-// pegged planks, one continuous length of spar stock, then hemp, brass,
+// One set of shared surface maps for all hulls. Four rows of dry planks,
+// one of wet planking, one continuous length of spar stock, then hemp, brass,
 // iron and neutral cloth. Texture rows run in the direction of the grain.
-const plankUV = (u, v, row) => [u + 0.213 * row + 0.094 * cos(row * 19), ((row % 5) * 32 + v * 31 + 0.5) / 256];
+const plankUV = (u, v, row, damp = false) => [
+  u + 0.213 * row + 0.094 * cos(row * 19),
+  ((damp ? 4 : row % 4) * 32 + v * 31 + 0.5) / 256,
+];
 // Existing loft coordinates use the first 256 rows. Reserve another 256
 // for relief work, glass and lacquer so the ship still draws as one hull.
 const carvingUV = (u, v, east) => [u, (260 + (east ? 64 : 0) + v * 56) / 256];
@@ -2247,22 +2302,24 @@ function yardMaterial() {
           knotY = (v - 0.54) * 3;
         const radius = knotX * knotX + knotY * knotY;
         const ring = radius < 3 ? sin(radius * 12) * (1 - radius / 3) : 0;
-        const fiber = y + bend + ring;
+        const fiber = y + bend + ring + 1.2 * knotY * Math.exp(-radius);
         const grainLine = 0.44 * sin(fiber * 2.8) + 0.29 * cos(fiber * 5.2 + a * 2) + 0.26 * sin(fiber * 0.84 + a * 3);
         const pegX = (x + 69 * row) % 256;
         const peg = Math.hypot(Math.abs(pegX - 128) - 5, Math.abs(v - 0.5) * 32 - 8);
         const crack = Math.min(v, 1 - v) * 32;
-        const seam = row < 5 && (crack < 1 || Math.abs(pegX - 128) < 1.1);
+        const joint = Math.abs(pegX - 128 + (v - 0.5) * (row % 2 ? 3 : -3));
+        const seam = row < 5 && (crack < 1 || joint < 1.1);
         const fastener = row < 5 && peg < 1.94;
         const salt = Math.max(
           0,
           0.36 * sin(3 * a + y * 0.061) + 0.19 * cos(8 * a + y * 0.17) + 0.27 * sin(y * 0.33 + a) - 0.29,
         );
-        value = 217 + grainLine * 28 + grain * 29 + 18 * sin(a + row * 7) + ring * 20 + salt * 41;
+        const sawn = row < 5 ? (pegX < 128 ? -1 : 1) * (7 + 4 * sin(a * 2 + row)) : 0;
+        value = 217 + sawn + grainLine * 28 + grain * 29 + 18 * sin(a + row * 7) + ring * 20 + salt * 41;
         h = grainLine * 0.105 + grain * 0.088;
-        rough = 178 - grainLine * 29 + grain * 23;
+        rough = (row === 4 ? 97 + salt * 62 : 178) - grainLine * 29 + grain * 23;
         if (seam) {
-          value = 129;
+          value = 109;
           h = -0.48;
           rough = 229;
         } else if (fastener) {
@@ -2270,9 +2327,9 @@ function yardMaterial() {
           h = peg < 1.22 ? 0.17 : -0.24;
           metal = 141;
           rough = 123;
-        } else if (row < 5 && crack < 2.25) {
-          h = 0.13;
-          value += 7;
+        } else if (row < 5 && Math.min(crack, joint) < 2.25) {
+          h = 0.16;
+          value += 12;
         } else if (row < 5 && crack < 3.9) value -= 19;
       } else if (y < 208) {
         const twist = sin(32 * a + y * 0.52);
@@ -2340,6 +2397,17 @@ function joinery(b, p) {
     b.beam(origin, plus(origin, 0, 0, 0.066), 0.086 * span, gold, 0.083 * span, 9);
     b.beam(plus(origin, 0, 0, 0.065), plus(origin, 0, 0, 0.074), 0.067 * span, steel, 0.067 * span, 8, true);
     b.line(plus(origin, -0.051 * span, 0, 0.078), plus(origin, 0.051 * span, 0, 0.078), 0.007, gold);
+    // Knees support the overhang at either quarter. Taper each heel to
+    // the transom and pick out only its outer arris with a narrow gilt line.
+    const knee = (q, h, d) => transom(0.5 + s * q, h, d * span);
+    const foot = knee(0.31, 0.18, 0.054);
+    const elbow = knee(0.414, 0.53, 0.103);
+    const head = knee(0.445, 0.948, 0.162);
+    b.beam(foot, elbow, 0.027 * span, timber, 0.053 * span, 5);
+    b.beam(elbow, head, 0.053 * span, timber, 0.076 * span, 5);
+    b.path([plus(foot, 0, 0, 0.024 * span), plus(elbow, 0, 0, 0.05 * span),
+      plus(head, 0, 0, 0.07 * span)], 0.011 * span, gilt, 3);
+    b.beam(head, knee(0.445, 0.954, 0.014), 0.078 * span, gold, 0.065 * span, 5, true);
     const coilX = B * 0.245 * s;
     for (let i = 0; i < 2; i++) {
       const r = 0.091 + 0.036 * i;

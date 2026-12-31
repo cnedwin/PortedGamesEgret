@@ -58,6 +58,11 @@ test('counts current World3D APIs separately from projection helpers and unused 
     createNativeScreenMarkers3D(options);
     createTerrainStream3D(config);
     createWater3D(config);
+    waterPreset3D('coast');
+    sea.turnWind(heading, duration);
+    createWake3D(config);
+    createRockGeometry3D(config);
+    createGrovePlan3D(config);
     new InstancedMesh3D(geometry, material, count);
     new Skeleton3D(joints);
     renderer.preparePrograms(variants);
@@ -68,12 +73,20 @@ test('counts current World3D APIs separately from projection helpers and unused 
     'native-screen-markers',
     'createTerrainStream3D',
     'createWater3D',
+    'waterPreset3D',
+    'Water3D.turnWind',
+    'createWake3D',
+    'createRockGeometry3D',
+    'createGrovePlan3D',
     'InstancedMesh3D',
     'Skeleton3D',
     'preparePrograms',
     'prepareGeometries',
   ]) assert(found.has(id), id);
   assert(!found.has('createScreenMarkers3D'));
+  const idle = detectCapabilities("import { createWake3D, waterPreset3D, createRockGeometry3D, createGrovePlan3D } from '@egret/engine/world3d';");
+  for (const key of ['createWake3D', 'waterPreset3D', 'createRockGeometry3D', 'createGrovePlan3D']) assert(!idle.has(key));
+  assert(!detectCapabilities('flag.turnWind(a);').has('Water3D.turnWind'));
   assert(detectCapabilities('backend.createOverlayScreenMarkers3D(options);').has('native-screen-markers'));
   assert(detectCapabilities('new SkinnedMesh3D(geometry, material);').has('Skeleton3D'));
   assert(!detectCapabilities('projectToViewport3D(point);').has('native-screen-markers'));

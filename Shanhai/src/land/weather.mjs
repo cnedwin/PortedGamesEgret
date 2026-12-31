@@ -154,7 +154,21 @@ function coastalChart(){
     {colorSpace:'linear',flipY:false,wrapS:'clamp',wrapT:'clamp',mipmaps:false});
 }
 
+// Carry the original shoreline tag through the vertex pass. A moving crest
+// must never turn a patch of open water into a piece of foam.
+const swell = `
+out float vWash;
+vec3 customVertex(vec3 p,vec3 local,vec3 normal,vec2 uv,vec4 color){
+  vWash=step(-.665,p.y);
+  float t=uCustom[0].x,k=uCustom[1].x;
+  vec2 phases=vec2(dot(p.xz,vec2(.37,.93)),dot(p.xz,vec2(-.64,.43)))*k-vec2(.89,.66)*t;
+  float roll=dot(sin(phases),vec2(.68,.32));
+  p.y+=uCustom[1].y*(1.+.38*uCustom[2].z)*roll;
+  return p;
+}`;
+
 const sea = `
+in float vWash;
 // Return height and two analytic slopes from the same four samples.
 // The swell and the wind chop have different wavelengths and headings.
 vec3 wavelet(vec2 p){
@@ -173,7 +187,7 @@ vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv) {
   vec2 q=p.xz;
   // Read the regular unlit base sample. The thin foam strips keep their
   // local wash coordinates and sit 3–4 cm above the open sea plane.
-  bool shore=p.y>-.665;
+  bool shore=vWash>.5;
   vec3 chart=shore?vec3(.96,.08,.0):lit.rgb;
   bool smallSea=uCustom[3].w>.5;
   float pixel=max(fwidth(q.x),fwidth(q.y));
@@ -189,7 +203,8 @@ vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv) {
   vec3 c=wavelet((tide*q)*vec2(3.18,5.86)+vec2(-.39,1.18)*t+.8*b.x+.34*a.x);
   float noise=clamp(.5+.34*c.y+.31*b.z,0.,1.);
   if(!smallSea)noise=grain(breeze*q*vec2(7.38,13.4)+vec2(.63,-1.91)*t+.82*c.x);
-  float h=.38*a.x+.32*b.x+.3*c.x;
+  float swell=clamp((p.y+.68)*15.,-1.,1.)*(1.-vWash);
+  float h=.38*a.x+.32*b.x+.3*c.x+.064*swell;
   vec2 slope=(a.yz*vec2(.055,.13))*tide+(b.yz*vec2(.064,.112))*breeze;
   slope+=(c.yz*vec2(.073,.124))*tide*(.31+.69*fine);
   slope+=vec2(.068,-.11)*(noise-.5)*fine;
@@ -224,6 +239,14 @@ vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv) {
   float spray=smoothstep(.59,.79,.49*c.x+.28*b.x+.23*noise);
   float lee=smoothstep(.38,.91,chart.r)*(.31+.69*eddy);
   col+=vec3(.21,.32,.36)*spray*lee*(.24+.76*fine);
+  // The red channel falls linearly over ten metres. Two thinning fronts
+  // run up the shelf, then dissolve into the existing local foam strips.
+  float bank=10.*(1.-chart.r);
+  float run=bank+.41*(broad-.5)+.23*(noise-.5)+.24*swell;
+  float breaker=abs(fract(.54*run+.29*t+.21*eddy)-.5);
+  float froth=(1.-smoothstep(.012,.11,breaker))*smoothstep(.24,.73,noise+.19*c.x);
+  float shelfLight=smoothstep(.09,.83,bank)*(1.-smoothstep(1.3,4.8,bank))*(1.-chart.g);
+  col+=vec3(.089,.32,.33)*shelfLight*(.23*facet+fine*froth*(.45+.55*broken));
   col+=vec3(.048,.18,.21)*flash*(.35+.65*silver);
   col+=vec3(.86,.37,.073)*chart.b*chart.b*(.26+.92*broken+.47*facet);
   if(shore){
@@ -623,6 +646,9 @@ vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv) {
     if(limb+.31*(shoots-.5)+.72*(spread-.5)+.28*noise>.89) discard;
     vec3 c=vColor.r>.15?vec3(.43,.069,.009):vec3(.008,.047,.038);
     c*=(.43+.82*shoots+.27*noise)*(1.16-.49*limb)*(.55+.75*uv.y);
+    // Catch moonlight on the upper needle fans without lighting the trunk.
+    float tips=smoothstep(.41,.94,uv.y+.28*(shoots-.5))*smoothstep(.22,.68,spread);
+    c+=mix(vec3(.034,.115,.106),vec3(.22,.097,.024),step(.15,vColor.r))*tips;
     c+=vec3(.039,.078,.09)*smoothstep(.67,.92,shoots)*noise*uv.y;
     c=mix(c,vec3(.032,.077,.092),distanceFade*.47);
     return vec4(c,1.);
@@ -653,6 +679,12 @@ vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv) {
   c=mix(c,c*vec3(.61,.93,.43),moss);
   float strata=grain(q*vec2(2.21,9.02)+vec2(scar,3.2*stripe));
   c*=.84+.27*strata;
+  // Mineral seams interrupt the wet planes below the island lip. Keep
+  // the carving away from timber, windows and the distant skyline.
+  float band=abs(fract(2.14*p.y+.55*stripe+.14*scar+.21*q.x)-.5);
+  float flake=1.-smoothstep(.009,.063,band);
+  float ledge=(1.-smoothstep(-.06,.12,p.y))*(1.-distanceFade);
+  c+=vec3(.047,.096,.087)*flake*ledge*smoothstep(.25,.68,wear);
   c+=vec3(.022,.047,.065)*smoothstep(.73,.8,speck)*smoothstep(.6,.82,wear);
   float wet=smoothstep(.41,.78,scar*.41+stripe*.59);
   float rim=pow(max(0.,1.-abs(dot(normalize(toEye),n))),3.);
@@ -756,7 +788,7 @@ export function createWeatherMaterials(){
   function surface(key,code,settings={},lit=false){
     const material=(lit?createLambertMaterial3D:createUnlitMaterial3D)({side:'double',vertexColors:true,...settings});
     if(lit)material.environmentIntensity=0;
-    material.shader=createCustomShader3D({key:'liubo-'+key,glsl:weather+code});
+    material.shader=createCustomShader3D({key:'liubo-'+key,glsl:weather+code,glslVertex:key==='sea'?swell:undefined});
     return material;
   }
   return {

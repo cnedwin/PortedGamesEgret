@@ -2860,6 +2860,69 @@ export const MATRIX = {
    ]
   },
   {
+   "id": "waterPreset3D",
+   "kind": "api",
+   "label": "海岸、河流与湖泊预设 · Coast, river and lake presets (waterPreset3D)",
+   "games": [
+    {
+     "game": "Shanhai",
+     "file": "Shanhai/src/environment.mjs"
+    }
+   ]
+  },
+  {
+   "id": "Water3D.turnWind",
+   "kind": "api",
+   "label": "短波随风转向 · Wind-driven short waves (Water3D.turnWind)",
+   "games": [
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/view/sea.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createWake3D",
+   "kind": "api",
+   "label": "船行浪迹 · Surface wakes (createWake3D)",
+   "games": [
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/view/wake.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createRockGeometry3D",
+   "kind": "api",
+   "label": "程序化岩石 · Procedural rock geometry (createRockGeometry3D)",
+   "games": [
+    {
+     "game": "Shanhai",
+     "file": "Shanhai/src/land/volcanic-rock.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/view/coastal-nature.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createGrovePlan3D",
+   "kind": "api",
+   "label": "按生境分布植被 · Habitat-based vegetation (createGrovePlan3D)",
+   "games": [
+    {
+     "game": "Shanhai",
+     "file": "Shanhai/src/land/coastal-plants.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/view/coastal-nature.mjs"
+    }
+   ]
+  },
+  {
    "id": "InstancedMesh3D",
    "kind": "api",
    "label": "World3D 网格实例化 · World3D mesh instancing (InstancedMesh3D)",

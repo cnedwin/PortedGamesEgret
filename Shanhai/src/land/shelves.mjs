@@ -1,4 +1,5 @@
 import {random,TAU} from './batch.mjs';
+import {mineralSeam} from './volcanic-rock.mjs';
 
 // The walkable radius is always the inner lip. Extend the silhouette down
 // and out, cutting it back at real paths, phantoms and switchable bridges.
@@ -29,7 +30,21 @@ export function shelf(b,chapter,i,n,r,at,clear){
     below.push(at(a,r+w,h*.57-(formal?.19:.11+.21*rng())));
     foot.push(at(a,r+w*.75,-2.37));
   }
+  const first=b.vertices;
   b.band(lip,rim,top);
   b.band(scarp,below,rim);
   b.band(base,foot,below);
+  // The same fault crosses all three bands. Catch light on the rim and
+  // shade the undercut without moving a single point on the playable edge.
+  const kind=chapter===4?'sandstone':[2,5,7].includes(chapter)?'basalt':'granite';
+  const seam=mineralSeam(kind,(chapter+i)%3);
+  const relief=[[1.13,.97],[.77,1.08],[.58,.87]];
+  for(let band=0;band<3;band++)for(let j=0;j<n;j++){
+    const facet=seam[(j+i)%seam.length];
+    let k=(first+4*(band*n+j))*3;
+    for(let v=0;v<4;v++){
+      const shade=facet*relief[band][v===0||v===3?0:1];
+      b.tint[k++]*=shade;b.tint[k++]*=shade;b.tint[k++]*=shade;
+    }
+  }
 }

@@ -10,6 +10,8 @@ shared/egret/** -text
 */vendor/NOTICE text eol=lf
 */vendor/importmap.js text eol=lf
 */vendor/*.mjs text eol=lf
+FPS/bundle/*.mjs text eol=lf
+TeaHorseRoad/bundle/*.mjs text eol=lf
 FiveRegiments/assets/five-regiments.mjs text eol=lf
 Shanhai/tools/bundle.mjs text eol=lf
 IroncladBlitz/src/**/*.mjs text eol=lf

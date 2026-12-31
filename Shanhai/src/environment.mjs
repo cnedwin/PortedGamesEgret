@@ -1,6 +1,6 @@
 import {
   Object3D, createAmbientLight3D, createHemisphereLight3D, createDirectionalLight3D,
-  createPointLight3D, disposeSubtree3D
+  createPointLight3D, disposeSubtree3D, createPlaneGeometry3D, Attribute3D, Mesh3D, waterPreset3D
 } from '@egret/engine/world3d';
 import {ROOMS} from './sim/level.mjs';
 import {levelMilestone} from './sim/progression.mjs';
@@ -45,6 +45,27 @@ export function createEnvironment(scene,options={}){
   };
 }
 
+// Concentrate samples on the 144 m bathymetry chart. Only the last ring
+// extends to the horizon. The same material also shades the narrow wash
+// strips on islands and causeways, with no extra reflection pass.
+const coast=waterPreset3D('coast');
+function eastSea(root,material,low){
+  const steps=Math.ceil(144/(coast.wavelength*(low?.62:.31)))+2;
+  const g=createPlaneGeometry3D({width:144,height:144,widthSegments:steps,heightSegments:steps});
+  const pos=g.getAttribute('position'),p=pos.data,n=g.getAttribute('normal').data,uv=g.getAttribute('uv').data;
+  for(let i=0,j=0;i<p.length;i+=3,j+=2){
+    const x=Math.abs(p[i])===72?Math.sign(p[i])*150:p[i]*steps/(steps-2);
+    const z=Math.abs(p[i+1])===72?-Math.sign(p[i+1])*130:8-p[i+1]*steps/(steps-2);
+    p[i]=x;p[i+1]=-.68;p[i+2]=z;
+    n[i+1]=1;n[i+2]=0;
+    uv[j]=(x+72)/144;uv[j+1]=(z+64)/144;
+  }
+  pos.touch();
+  g.setAttribute('color',new Attribute3D(new Float32Array(p.length).fill(1),3));
+  const mesh=root.addChild(new Mesh3D(g,material));
+  mesh.name='East Sea';mesh.renderOrder=9;mesh.pickable=false;
+}
+
 function createLiubo(scene,{low=false,reduced=false}={}){
   const root=scene.addChild(new Object3D());
   root.name='Liubo';
@@ -67,15 +88,12 @@ function createLiubo(scene,{low=false,reduced=false}={}){
 
   const skyline=root.addChild(new Object3D());
   horizon(skyline,materials,low);
-  const sky=new Batch(), water=new Batch();
+  const sky=new Batch();
   sky.block(0xffffff,0,0,0,170,170,170);
   const vault=sky.mesh(root,materials.sky,'Night sky');
   vault.setPosition(3,3,63);
   vault.renderOrder=10;
-  const shore=[[-150,-.68,-130],[-150,-.68,130],[150,-.68,130],[150,-.68,-130]];
-  water.face(0xffffff,shore,shore.map(([x,,z])=>[(x+72)/144,(z+64)/144]));
-  const sea=water.mesh(root,materials.sea,'East Sea');
-  sea.renderOrder=9;
+  eastSea(root,materials.sea,low);
 
   // All room and collision data already exists in the simulation. Construct
   // only the title shore synchronously. A loaded save can be anywhere on the
@@ -274,6 +292,9 @@ function createLiubo(scene,{low=false,reduced=false}={}){
         u[15]=reduced?4.75:timer;
       }
       if(mat===materials.sea){
+        // Long waves in a sheltered inlet. Smaller ripples stay optical.
+        u[4]=Math.PI/coast.wavelength;
+        u[5]=reduced?0:coast.amplitude*(low?.068:.19);
         // A single program per context, even when quality presets coexist.
         u[15]=low?1:0;
         u[2]=title?1:0;

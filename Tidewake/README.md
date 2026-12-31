@@ -164,6 +164,8 @@ Compare sail plans under **Shipyard → Rigging**. Try Swallow for a light run, 
 
 | 能力 · Feature | 游戏中的用途 · Use | 文件 · File |
 | --- | --- | --- |
+| Water3D.turnWind / createWake3D | 阵风只改变短波，船首白浪随转向和洋流展开，码头遇水线遮蔽反射 · Short waves follow gusts, bow foam follows the helm and current, and shore foam masks reflections | [海水 / Sea](src/view/sea.mjs), [浪花 / Spray](src/view/tide.mjs), [船迹 / Wake](src/view/wake.mjs) |
+| createRockGeometry3D / createGrovePlan3D | 按潮位着色的海峡礁石、盐草与蕨类，避开登岛路径 · Tide-stained reefs and coastal plants clear of survey paths | [海岸 / Coast](src/view/coastal-nature.mjs), [海峡 / Strait](src/view/strait-reefs.mjs), [登岛 / Landing](src/view/shore.mjs) |
 | World3D / WebGL2 | 海面、船坞、接舷与登岛场景 · Sea, shipyard, duels and islands | [main](src/main.mjs), [ocean](src/view/ocean.mjs), [shore](src/view/shore.mjs) |
 | Geometry3D / Mesh3D | 程序化船体、人物与港镇 · Procedural hulls, characters and ports | [ship](src/view/ship.mjs), [sculpt](src/view/sculpt.mjs), [port towns](src/view/port-towns.mjs), [districts](src/view/city-depth.mjs) |
 | Texture3D / Geometry3D | 商铺与瓦面共享材质，街市人物复用动态网格 · Shared storefront and roof atlas, animated dock workers in one mesh | [materials](src/view/sea-pigments.mjs), [craft](src/view/quay-craft.mjs), [crowds](src/view/quay-life.mjs) |
@@ -175,6 +177,10 @@ Compare sail plans under **Shipyard → Rigging**. Try Swallow for a light run, 
 | BrowserAudio | 交战配乐、方向与距离、双语口令 · Battle score, distance, panning and bilingual calls | [audio](src/audio.mjs), [sea](src/view/seasound.mjs) |
 
 ## 已验证 · Verified
+
+7.7.0 的[船体](src/view/ship.mjs)在七类船的原网格预算内区分湿木、水线和干舷。Windows Edge 验证自由航行、操帆、交战、损伤、暂停和读档，详见[验收记录](QUALITY.md)。
+
+The 7.7.0 [hulls](src/view/ship.mjs) separate wet timber, waterline and dry planking within the seven original mesh budgets. Windows Edge covered open sailing, trim, combat, damage, pause and save reloads. See [results](QUALITY.md).
 
 规则测试覆盖自由航行、改港与结算、航路、两卷剧情、八人委托、成长、存档、海战与登岛。桌面浏览器已从本地展示站进入游戏，并分别验证探险、接舷与终战流程。具体环境、版本与覆盖范围见 [QUALITY.md](QUALITY.md)。
 

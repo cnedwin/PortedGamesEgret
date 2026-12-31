@@ -1,6 +1,6 @@
 // Two streaming batches for every moving bird, shoal and patch of spray.
 // The two bow riders are built once on the first open-water pass.
-import { Attribute3D, Geometry3D, Mesh3D, Texture3D, createUnlitMaterial3D, linearColor3D } from '@egret/engine/world3d';
+import { Attribute3D, Geometry3D, Mesh3D, Texture3D, createUnlitMaterial3D, createWake3D, linearColor3D } from '@egret/engine/world3d';
 
 import { createDolphins } from './cetaceans.mjs';
 import { createWakes } from './wake.mjs';
@@ -95,7 +95,7 @@ export function seaLife(scene, water) {
     p(x + a, y + rise, z + b, color, alpha);
     p(x - a, y + rise, z - b, color, alpha);
   }
-  const wakes = createWakes(water, splash);
+  const wakes = createWakes(water, splash, scene, createWake3D);
   let dolphins;
 
   function gull(t, i, zBase, xBase = 0, size = 1, helm = null) {
@@ -199,7 +199,7 @@ export function seaLife(scene, water) {
   const anchored = { x: 0, z: 0, kind: 'sloop' };
   return (t, v, harbor, port) => {
     const active = v?.ships?.[v.active] ?? anchored;
-    if (v) wakes(v, harbor, port);
+    wakes(v, harbor, port);
     const range = harbor ? 0 : active.z;
     // Flocks stay over their own patch of reef when a ship turns around.
     if (!harbor && v?.roam) {

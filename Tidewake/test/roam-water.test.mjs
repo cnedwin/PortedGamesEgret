@@ -6,6 +6,38 @@ await import(new URL('../vendor/node-register.mjs', import.meta.url));
 const { Scene3D, disposeSubtree3D } = await import('@egret/engine/world3d');
 const { createSea } = await import('../src/view/sea.mjs');
 
+test('wind turns only the short waves, while the swell and the hull stay in phase', () => {
+  const scene = new Scene3D();
+  const sea = createSea(scene);
+  const v = createVoyage([{ kind: 'sloop' }], 7, 'trade');
+  const water = scene.children.find((n) => n.heightAt);
+  const { material } = water;
+  const u = material.shader.uniforms;
+  const at = time => sea.update(time, v, false, 1);
+  try {
+    v.wind = Math.PI - 0.2;
+    at(8);
+    const swell = u.slice(4, 6);
+    const before = [u[9], u[13]];
+    const height = sea.heightAt(2, -11);
+    v.wind = -Math.PI + 0.2;
+    at(8);
+    assert.deepEqual([u[9], u[13]], before);
+    assert.equal(sea.heightAt(2, -11), height);
+    at(8.74);
+    assert.ok(Math.abs(u[9]) < 0.001 && u[13] > 0.999);
+    at(10);
+    assert.ok(Math.abs(u[9] - Math.sin(v.wind)) < 0.001);
+    assert.deepEqual(u.slice(4, 6), swell);
+    assert.ok(material.reflectionMask && material.refractionDepthTest);
+    v.wind = 0;
+    at(0);
+    assert.ok(u[13] < -0.999);
+  } finally {
+    disposeSubtree3D(scene);
+  }
+});
+
 test('open water tracks both axes without shifting waves or retaining the harbour coast', () => {
   const scene = new Scene3D();
   const sea = createSea(scene);

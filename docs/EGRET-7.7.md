@@ -6,8 +6,12 @@ All 30 games use one pinned snapshot of the 7.7.0 release. The 882 files include
 
 ## 本次调整 · Runtime changes
 
+- [航海世家](../Tidewake/QUALITY.md)用 `turnWind` 和 `createWake3D` 分离长涌、风浪和船首白沫，七类船细化水线、木纹和金属件。与[山海·夺天](../Shanhai/QUALITY.md)分别用 `createRockGeometry3D` 和 `createGrovePlan3D` 构建礁石、矿脉与湿生植被。后者使用海岸、河流和湖泊预设，重做檐口、窗棂和门阙。两款游戏保留原有碰撞和存档。
+  Tidewake separates long swell, wind waves and bow foam, with new finishes for seven hulls. Both games use rock geometry and grove plans in their own terrain batches. Shanhai uses coast, river and lake parameters and refines eaves, lattice windows and gateways. Collision and save data are unchanged.
+
 - [航海世家](../tools/pages-modules.mjs) 的启动入口只引用所需的 UI 和工具函数。场景裁剪直接引用同一模块图中的原几何函数，保留原适配器地址。7.7.0 首次打包的 gzip 为 574,193 字节，调整后 513,611 字节。原预算 520,000 字节不变。[发布测试](../tools/pages-tidewake.test.mjs)还会校验四个几何函数的引用一致。
-  Tidewake loads focused UI and kit exports. Resolving the clip helper to its original geometry module cuts the gzip payload from 574,193 to 513,611 bytes under the same 520,000-byte limit. Tests verify function identity through the compatibility path.
+  Tidewake loads focused UI and kit exports. Resolving the clip helper to its original geometry module cuts the gzip payload from 574,193 to 513,611 bytes. With the new scenery APIs it is 519,860 bytes under the same 520,000-byte limit. Tests verify function identity through the compatibility path.
+  增加海面和海岸能力后，最终启动模块包为 519,860 字节。
 - [跨平台构建](../.gitattributes)统一按原始字节校验的清单和脚本的换行符，避免同一份源码在 Windows 检出后与 Linux 发布时计算出不同的哈希。
   Pin LF for byte-sensitive build inputs and outputs across Windows and Linux checkouts.
 - [墨印徽州](../OneScroll/src/shuitingmen.mjs) 的宝塔檐口伸出屋面。此前把大于 1 的外伸参数代入屋面高度曲线，分数次幂算出了无效坐标。保留径向外伸，高度取到檐口为止。[回归测试](../OneScroll/test/roof-tiles.test.mjs)逐层验证所有顶点和八角檐尖。

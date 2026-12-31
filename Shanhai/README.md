@@ -388,6 +388,8 @@ Check the character ID, existing models and task receipts before requesting new 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `waterPreset3D` · `createPlaneGeometry3D` | 流波海面按海岸预设细分，浅滩、浪尖和栈桥共用水深图。天瀑与泽国使用河流、湖泊参数。 · Coastal swell and wash share a depth chart. River and lake presets tune the floodplain and marsh. | [海面 / Sea](src/environment.mjs), [浪花 / Wash](src/land/weather.mjs), [水域 / Basins](src/land/frontier-light.mjs) |
+| `createRockGeometry3D` · `createGrovePlan3D` | 拼合近岸岩柱，沿九章岩岸延续矿脉，按湿度分布芦苇和莎草。 · Batch split outcrops, carry mineral seams around the other nine coasts and place reeds by moisture. | [岩石 / Rock](src/land/volcanic-rock.mjs), [植被 / Plants](src/land/coastal-plants.mjs) |
 | `sdfSweep` · `createSdfGeometry3D` (7.4) | 雷庭双列兽角沿弧线收尖，镜像面反转绕序后并入原有石雕，低画质沿用折线 · Tapered horns line the thunder court. Reversing the mirrored faces keeps the normals outward in the existing stone batch. Low quality keeps the angular silhouette. | `src/land/relics.mjs` |
 | `game.text` · `shadow` (7.5) | 带投影的界面文字只排一次，计数器继续使用位图字 · Shadowed labels use one text object. Counters keep the bitmap font. | `src/ui/hud.mjs` |
 | `play3dAttached` | 让 3D 世界与白鹭 2D 界面共用更新循环 · Run the world and 2D HUD together | `src/main.mjs` |
@@ -404,6 +406,10 @@ Check the character ID, existing models and task receipts before requesting new 
 | `createBrowserAudio` | 播放探索曲、神殿鼓声和命中音效 · Play exploration music, temple drums and hit cues | `src/audio/sound.mjs` |
 
 ## 已验证 · Verified
+
+7.7.0 在 Windows Edge 验证首章战斗、通关读档及十章首领场景。塔檐、斗拱、门阙和灯笼继续使用[分区合批](src/land/pavilions.mjs)。[记录](QUALITY.md)单列首次绘制耗时与稳定帧间隔。
+
+Windows Edge covered the first chapter, a save reload and ten boss views. [Pavilion details](src/land/pavilions.mjs) remain in the existing regional batches. [Measurements](QUALITY.md) separate first draw from steady frame intervals.
 
 基于白鹭 7.2.6 的 main 提交 `8335e0d4`，342 项 Node 测试全部通过。Mac 版 Edge 使用 Metal 验证了首章战斗、击败夔、结算和重新读档。iPhone 15 Pro Max 的 Safari 已按默认触屏画质进入十条猎线的首战。
 

@@ -17,6 +17,7 @@ import { groundHeight } from '../sim/shore.mjs';
 import { seaSky, noiseField } from './sea-sky.mjs';
 import { coastMaterials } from './sea-pigments.mjs';
 import { buildHarbourIcon } from './sea-coasts.mjs';
+import { coastalRock, shoreGrove } from './coastal-nature.mjs';
 import { foreignRegions, foreignWaters, harbours } from './world-harbours.mjs';
 import { celadonTray, coralRelic, landing, tideChest } from './shore-relics.mjs';
 import { loft } from './ship.mjs';
@@ -479,6 +480,11 @@ function buildIsland(scene, s, paint, glow) {
     const a = rand() * 0.6,
       scale = 0.76 + rand() * 0.49;
     const crest = port === 2 ? 0.95 : 0.47 + rand() * 0.38;
+    if (n === 5) {
+      const kind = port === 2 ? 'basalt' : tone === sand ? 'sandstone' : y < 0.25 ? 'cobble' : 'granite';
+      coastalRock(land, kind, x, y, z, r, h, tone, a * 10, Math.min(1, scale * crest + 0.17), true);
+      return;
+    }
     const values = [1, 0.98, crest, crest * 0.76, 0.002];
     land.sheet(
       n,
@@ -560,12 +566,12 @@ function buildIsland(scene, s, paint, glow) {
       return;
     }
     const dx = rand() - 0.5;
-    if (profile?.[2] === 2) {
+    if (port === 2 || profile?.[2] === 2) {
       // Broken crowns of wind-shaped pines on exposed headlands.
       const fork = [x + dx, y + h * 0.63, z];
       props.beam([x, y, z], fork, 0.21, bark, 0.11, 7);
       for (let i = 0; i < 7; i++) {
-        const a = i * 2.4,
+        const a = i * 2.4 + x * 0.71,
           r = 0.37 + rand();
         const tip = [x + dx * 2 + r * sin(a), y + h * (0.7 + rand() * 0.26), z + r * cos(a)];
         props.beam(fork, tip, 0.08, bark, 0.022, 5);
@@ -671,10 +677,19 @@ function buildIsland(scene, s, paint, glow) {
         }
         continue;
       }
-      for (let k = 0; k < 2; k++)
-        spray(x, y - 0.03, z, size * 1.8, size, x + z + k * 1.53, 2 + (i % 2), i % 3 ? spring : leaf);
-      if (i % 7 === 0) props.oval([x, y + size * 0.8, z], 0.056, 0.05, 0.056, port === 3 ? 0xff8456 : chalk, 5, 3);
+      if (i % 7 === 0) {
+        spray(x, y - 0.03, z, size * 1.8, size, x + z, 2, leaf);
+        props.oval([x, y + size * 0.8, z], 0.056, 0.05, 0.056, port === 3 ? 0xff8456 : chalk, 5, 3);
+      }
     }
+  }
+  for (const plant of shoreGrove(port, height, pathGap, arid)) {
+    const x = plant.x / 100, z = plant.z / 100, y = plant.y / 100;
+    const fern = plant.kind === 'fern', a = plant.heading * PI / 1800;
+    const size = (fern ? 0.47 : 0.29) * plant.scale / 1000 * (plant.age === 1 ? 0.64 : 1);
+    for (let k = 0; k < (fern ? 3 : 2); k++)
+      spray(x, y - 0.05, z, size * (fern ? 1.86 : 1.22), size * (1 - 0.11 * k),
+        a + k * 1.37, fern ? 2 + ((plant.variant + k) % 2) : 5, k || plant.tint < 960 ? leaf : spring, fern ? 0.72 : 0.29);
   }
   for (let i = 0; i < 240; i++) {
     const x = rand() * 18 - 9,

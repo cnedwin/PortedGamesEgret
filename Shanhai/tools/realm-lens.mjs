@@ -4,7 +4,7 @@
 // No test hook or alternate assets in the shipped game.
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
-import {serve,launch} from '../../tools/lib/browser.mjs';
+import {serve,launch,identifyGpu} from '../../tools/lib/browser.mjs';
 import {chromium} from 'playwright';
 
 const output=resolve(process.argv[2]),frames=Number(process.argv[3]||0);
@@ -16,7 +16,9 @@ const host=await serve(),report=[],issues=[];
 let browser;
 try{
   await mkdir(output,{recursive:true});
-  browser=process.env.EDGE?await chromium.launch({channel:'msedge',args:['--use-angle=metal']}):await launch();
+  const angle=process.platform==='win32'?'d3d11':process.platform==='darwin'?'metal':'gl';
+  browser=process.env.EDGE?await chromium.launch({channel:'msedge',args:['--enable-gpu','--use-angle='+angle]}):await launch();
+  console.log(await identifyGpu(browser));
   const page=await browser.newPage({viewport:{width,height}});
   page.on('pageerror',e=>issues.push(e.message));
   page.on('console',m=>{if(m.type()==='error'){issues.push(m.text());console.error(m.text().slice(-1024))}});

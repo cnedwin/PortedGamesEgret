@@ -65,9 +65,14 @@ vec4 customFragment(vec4 color,vec3 pos,vec3 normal,vec2 uv) {
   if(gap<1.1||height>.78) {
     float salt=twNoise(2.7*p-drift*.35+3.*windrow);
     float froth=twNoise(8.1*p+.41*drift+salt);
-    float edge=(1.-smoothstep(.015,uCustom[3].x*(.75+salt),gap))*uCustom[3].y;
+    // Two broken lines of wash. Keep the second line out of deep water
+    // and dissolve sub-pixel foam before it flickers on the horizon.
+    float reach=uCustom[3].x*(.68+.56*salt+.32*windrow+.19*height);
+    float wash=gap/max(.056,reach);
+    float lip=1.-smoothstep(.04,.31,abs(wash-.86-.21*(froth-.5)));
+    float edge=((1.-smoothstep(.055,.83,wash))+.63*lip)*mix(.86,.26,berth);
     float comb=smoothstep(.86,1.82,height+.44*(salt-.42))*(.61+chop*.76+.19*shelfTint)*(1.-berth*.93);
-    foam=smoothstep(.30,1.04,max(edge,comb)*(.67*salt+.79*froth))*.82;
+    foam=smoothstep(.24,.99,max(edge,comb)*(.67*salt+.79*froth))*.82*(1.-smoothstep(32.,93.,len));
   }
   float pass=mix(mix(.14,.06,berth),1.,smoothstep(.08,.84,depth));
   return vec4(mix(sea,vec3(.73,.86,.87),foam),pass*(1.-foam)*(1.-.41*chop));
@@ -77,8 +82,9 @@ const capillaries = `
 vec3 customNormal(vec3 normal,vec3 pos,vec2 uv){
   vec3 n=twSwell(normal,pos,uv);
   float t=uCustom[0].x;
-  vec2 p=pos.xz, wind=uCustom[1].xy;
-  vec2 flow=vec2(dot(p,wind),dot(p,vec2(-wind.y,wind.x)));
+  // Keep the noise domain fixed hundreds of metres out to sea.
+  // The native swell varies the weights of its waves as the wind turns.
+  vec2 flow=pos.xz;
   float dist=length(pos-uCameraPosition.xyz);
   float strength=(mix(.083,.043,uCustom[3].z)+.058*uCustom[2].z)/(1.+.021*dist);
   // Domain-warping breaks up the regular stripes of short wind waves.
@@ -97,7 +103,7 @@ export function tideSurface(water) {
   const material = water.material,
     stock = material.shader;
   const extra = createCustomShader3D({
-    key: 'tidewake-sea-v2',
+    key: 'tidewake-sea-v3',
     glslVertex: stock.glslVertex,
     glslNormal: '#define customNormal twSwell\n' + stock.glslNormal + capillaries,
     glsl: shoals,
@@ -112,7 +118,6 @@ export function tideSurface(water) {
     extra.uniforms[7] = still ? 0.021 : stock.uniforms[7];
     extra.uniforms[14] = still ? 1 : 0;
     extra.uniforms[12] = still ? 0.11 : 0.36;
-    extra.uniforms[13] = still ? 0.21 : 0.78;
     extra.uniforms[10] = rain;
     extra.uniforms[11] = exposure;
   };

@@ -25,9 +25,9 @@ export const GAMES = [
         source: 'src/sim/routes.mjs',
       },
       {
-        title: { zh: "登岛寻潮印", en: "Island expeditions" },
-        description: { zh: "勘察后登岛，沿线索步行寻找藏在潮间带的宝箱。涨潮时可先抛钩，守在箱边，等退潮时取出潮印。", en: "Survey the coast, go ashore and follow clues on foot to a chest in the tidal zone. At high tide, set a hook and stay close until the water recedes." },
-        source: 'src/sim/shore.mjs',
+        title: { zh: "沿潮线登岛", en: "Follow the tide line" },
+        description: { zh: "沿湿润的礁石和盐草寻找潮间带的宝箱。涨潮时先抛钩，等退潮再取潮印。白鹭根据海拔分布草木，给登岛路线留出空隙。", en: "Look for a chest among wet rocks and salt grass. Set a hook at high tide and wait for the water to recede. Egret places coastal plants by elevation while keeping the path clear." },
+        source: 'src/view/coastal-nature.mjs',
       },
       {
         title: { zh: "七种龙骨与十二张地方船图", en: "Seven hulls and twelve regional plans" },
@@ -140,7 +140,7 @@ export const GAMES = [
       },
       {
         title: { zh: "从流波到钟山", en: "Ten realms" },
-        description: { zh: "十章各有 21 个区域，先构建近景，换章时释放旧场景和灯光。流波的海浪沿岛岸破碎，崇吾的双流穿过浅滩，共工泽国开闸后露出泥岸。", en: "Each realm builds nearby areas first and releases its scene and lights on exit. Waves break against the shore in Tidal Thunder, two currents cross the shoals at Skyfall Rapids, and opening the sluice exposes muddy banks in Venom Marsh." },
+        description: { zh: "流波的月光随海浪起伏，浪花沿着礁岸退去。白鹭的海岸预设决定涌浪尺度，桥下水影和岸边白沫共用一张水深图。十章各有 21 个区域，先构建近景，换章时释放旧场景和灯光。", en: "Moonlight rolls over the waves at Liubo. An Egret coast preset sets the swell scale, while pier shadows and foam share a depth chart. Each realm builds nearby areas first and releases its scene and lights on exit." },
         source: 'src/environment.mjs',
       },
       {
