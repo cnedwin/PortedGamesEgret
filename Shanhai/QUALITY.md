@@ -1,5 +1,56 @@
 # 品质验收 · Quality — 山海·夺天 · Shanhai — The Stolen Heavens
 
+## 7.7.0 · 公网加载与初见祭坛 / Delivery and first shrine
+
+**线上基线 / Live baseline.** GitHub Pages `d48698bb`，引擎 `8bf75d80`，Windows 无头 Edge 159.0.4402.78、RTX 5090 Laptop / D3D11、1280×720。每次重启浏览器，直接访问 `/PortedGamesEgret/Shanhai/`，从导航到加载页隐藏。用资源时序、WebGL2 调用和页面变化对齐。三次没有刚好复现之前的 6.34 秒，旧记录缺少同帧追踪，不能归于单一原因。
+
+Fresh browser per navigation to the unmodified GitHub Pages URL. Timings align Resource Timing, WebGL2 and loader removal. None of these runs exactly reproduced the earlier 6.34 s observation. Its breakdown is unknown.
+
+| 导航后 ms / ms from navigation | A | B | C |
+| --- | ---: | ---: | ---: |
+| 页面下载完 / HTML end | 369 | 413 | 161 |
+| 章节压缩包 / Chapter end | 1341 | 569 | 280 |
+| 主角 / Hero end | 3179 | 1341 | 505 |
+| 3D 上下文 / World context | 3209 | 1293 | 786 |
+| 首个 3D 绘制调用 / First world draw call | 4762 | 3969 | 2340 |
+| 最后一个共享模块 / Last shared module | 5611 | 4291 | 2662 |
+| 标题可用 / Title usable | 5680 | 4380 | 2726 |
+
+A 的章节与主角在 381 / 382 ms 发出，首字节在 1017 / 1095 ms，章节解压后生成模块地址在 1345 ms。111 个共享脚本共 1,000,843 字节（HTTP 压缩后）。字形与文字入口分别到 4720、5036 ms 才发起。发布打包现在校验章节散列并分析静态导入，内联小型启动样式。恢复逻辑就绪后，先预取 36 项入口或大文件，再低优先级预取 75 项小依赖及必需的 WebGL2 与文字模块。共享地址、章节双入口、选中角色和远处敌人流式加载不变。
+
+Run A started chapter and hero at 381 / 382 ms, with first bytes at 1017 / 1095 ms. The inflated module URL was ready by 1345 ms. The 111 shared scripts totalled 1,000,843 encoded bytes. Glyph and text requests started only at 4720 and 5036 ms. The Pages build verifies the chapter hash, reads its static imports and inlines the small startup stylesheet. After the recovery barrier it hints 36 primary modules and 75 lower-priority dependencies including required WebGL2 and text support. Shared URLs, both chapter transports, hero selection and distance-based streaming remain intact.
+
+**同机对照 / Paired local comparison.** 使用新旧发布目录，同一版本 Edge，每次冷开。逐请求回放把 A 中每个资源从发起至下载结束的时长作为对应本地响应的延迟，沿用旧章节的延迟。各响应独立，不模拟带宽竞争与传输压缩。固定延迟组在每个请求前等 180 ms。两组均为本地对照，不能当作部署后的公网数据。
+
+Fresh Edge processes served old and new Pages builds. Replay delays each local response by that resource’s observed start-to-end duration in A, matching the two chapter revisions. Independent delays omit contention and wire compression. The fixed-delay series holds each request for 180 ms. Neither series measures the deployed candidate.
+
+| ms，按版本列样本 / samples per version | 改前 / Before | 改后 / After |
+| --- | --- | --- |
+| 回放 · 最后共享脚本 / Replay, last shared script | 7325, 5800, 6374 | 1956, 1936, 1938 |
+| 回放 · 标题 / Replay, title | 7407, 5873, 6451 | 4933, 4489, 4595 |
+| 固定延迟 · 标题 / Fixed, title | 3244, 3496, 3383, 3006 | 2929, 3333, 3256, 2674 |
+| 固定延迟 · 按下到第 2 步 / Fixed, pointer down to tick 2 | 68, 67, 64, 86 | 76, 77, 74, 63 |
+
+第三次新版回放，章节解压 4 ms，入口在 1961 ms 执行，3D 场景构建 54 ms，海岸程序准备 1791 ms，Play 到 setup 460 ms，主角在 3365 ms 绑定。场景完成到首个可见标题 487 ms。海岸、Play、角色并行，程序准备包含异步等待，不能直接相加或等同于 GPU 耗时。固定延迟组按下后中位数多 8 ms，四次主角和最近守卫都在标题前到齐，未增加首战请求。
+
+In candidate replay 3, inflation took 4 ms, entry ran at 1961 ms, world construction took 54 ms, coast program preparation 1791 ms and Play setup 460 ms. The hero bound at 3365 ms. The final title followed scene readiness by 487 ms. These overlapping intervals include asynchronous waits and cannot be summed or read as GPU time. Median input latency increased by 8 ms under fixed delay. The hero and nearby guard arrived before the title in all four cases. No new first-fight fetch was added.
+
+**首战 / First encounter.** 本地高档、种子 722、每次驱动回调推进一步，使用正常移动和战斗指令。第 60–120 步的最长间隔原为 266.6、255.6、291.4 ms。两次追踪分别测到 235.9、270 ms 的 World3D 链接状态同步读取，后一次定位到祭坛及宝箱的双面受影 Phong 材质。将一件现有物件交给首屏程序准备，出图前隐藏，入战后复用。复跑最长 20.6、24.2 ms。周围 10 个世界单位内至少 3 名存活敌人时，两次各采 237 个间隔，最高 5 名，p95 为 10.0 / 9.9 ms，均无 50 ms 以上间隔。第 8 区仍有单次 59.9 / 51.3 ms，发生时附近没有敌人。以上为无头浏览器回调间隔，不代表屏幕实际刷新率。
+
+High preset, seed 722, one simulation step per automated input callback. Worst intervals on ticks 60–120 fell from 266.6, 255.6 and 291.4 ms to 20.6 and 24.2 ms. Two traces showed synchronous link status reads of 235.9 and 270 ms. The latter identified the shadow-receiving, two-sided Phong prop. Opening preparation now uses one actual cached prop, hidden before the title draw. With at least three live enemies within ten world units, both runs sampled 237 intervals, peaking at five enemies. The p95 was 10.0 / 9.9 ms with none over 50 ms. Room 8 still saw 59.9 / 51.3 ms without nearby enemies. These are headless callback intervals, not display refresh rates.
+
+**读取回归 / Transport check.** 两次 Chromium 153 软件渲染检查分别报 brute、turtle 和 wing 模型中止。以同一台本地静态服务器分别读取 brute、wing 各 30 次，三种方式共 180 份文件的长度和 SHA-256 均匹配，逐块读取有 6/60 次 `ERR_ABORTED`，原生 ArrayBuffer 与 Blob 各 0/60。保留发布站的资源包校验和原有取消信号，改由浏览器读完 Blob，交给白鹭的 `bytes` 入口解码。仍检查声明长度和解码后大小，未声明长度的响应在 Blob 完成时检查，超过 3 MiB 不进入解码。上表记录于这次调整前。
+
+Two SwiftShader checks on Chromium 153 reported aborted creature requests (brute, turtle and wing). For each method, the local server supplied brute and wing 30 times each. All 180 sizes and SHA-256 digests matched. Stream readers logged 6/60 aborts, native ArrayBuffer and Blob each logged 0/60. The browser now completes a Blob before passing checked bytes to Egret. Pack verification and cancellation remain enabled. Declared length is checked early and actual size before decoding. With no length header, the 3 MiB check takes effect after the Blob finishes. The tables above precede this change.
+
+最终章节 `8391cfb825c4` 复跑一次 A 的延迟，旧版 / 新版为 6383 / 4671 ms。新包章节与主角分别在 1394 / 3291 ms 传完，解压 5 ms，3D 构建 62 ms，海岸准备 2111 ms，Play 到 setup 581 ms，最后场景就绪到标题 495 ms。高档交战探针击败 29 名敌人，初见物件最长 22.2 ms，三敌以上 236 帧的 p95 为 9.6 ms，最大 22.2 ms。单次共享模块中断自动恢复，持续中断时点击重试恢复，均进入战斗。Node 383/383。默认 SwiftShader 验收 8/8，启动就绪 9510 ms，失败请求和引擎警告均为零，空闲 / 操作回调频率 7.9 / 9.2 Hz，仍慢。
+
+One additional replay of A with final chapter `8391cfb825c4` measured 6383 / 4671 ms before and after. Chapter and hero transfers ended at 1394 / 3291 ms. Inflation took 5 ms, world construction 62 ms, coast preparation 2111 ms, Play to setup 581 ms and final scene to title 495 ms. The high-preset probe defeated 29 enemies. Approach peaked at 22.2 ms. With three or more enemies, 236 intervals had p95 9.6 ms and max 22.2 ms. A single shared-module failure recovered automatically. A persistent outage recovered via retry. Both entered combat. Node passed 383/383. Default SwiftShader passed 8/8 with startup at 9510 ms, zero failed requests and no engine warnings. Idle / input callbacks remained slow at 7.9 / 9.2 Hz.
+
+从本目录运行 `node test/delivery.mjs`。设置 `EDGE=1`、`QUALITY=high`，本地发布版用 `SITE_DIR` 和 `DELAY_MS=180`，本地开发版加 `--melee` 跑交战。浏览器性能记录中按 `shanhai:` 过滤启动标记。Edge 高低档均取得三印、击败夔、结算并重载记录。默认触控模拟标题基线差异 3.65%，未刷新基线。十章观景、拖动缩放及远景失败回退通过。未运行 Fold7、其他手机、Safari、Firefox 和微信。本轮未做新版上线后验收。
+
+Run `node test/delivery.mjs` here with `EDGE=1` and `QUALITY=high`. Set `SITE_DIR` and `DELAY_MS=180` for staged pages or use `--melee` on the local development checkout. Filter performance marks by `shanhai:`. Both Edge presets acquired three seals, defeated Kui, settled and reloaded. Default touch emulation differed by 3.65% from the unchanged title reference. All ten vistas, orbit, zoom and missing-sky fallback passed. Fold7, other phones, Safari, Firefox, WeChat and post-deployment candidate checks are pending.
+
 ## 7.7.0 · 海岸首绘与首战 / First light and first encounter
 
 白鹭 `8bf75d80`。Windows 无头 Edge 159、RTX 5090 Laptop / D3D11、1280×720、触控模拟。每次重开浏览器，在同一本地服务分别提供 `8c2f3b2e` 和本次的 HTML 与章节包。高档按旧、新、新、旧顺序，低档各一次。用 `?verify=1&still=1&quality=high` 或 `low`，从导航量到加载页隐藏，截图后再等 350 ms，点「踏入雷渊」量到模拟时钟超过第 1 步。包含自动化轮询，排除两段间停留。不代表公网下载时间。

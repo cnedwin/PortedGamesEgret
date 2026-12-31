@@ -333,7 +333,7 @@ function carvings(){
   return Object.fromEntries(Object.entries({base,lid,stone,disc,gate}).map(([id,b])=>[id,createGeometry3D(b)]));
 }
 
-function monuments(root){
+function monuments(root,first){
   const geo=carvings(),cache=new Map();
   const lit=createPhongMaterial3D({vertexColors:true,side:'double'});
   const glow=createUnlitMaterial3D({vertexColors:true,side:'double',fog:false});
@@ -355,6 +355,10 @@ function monuments(root){
     if(o.kind==='altar')node.setScale(1.39);
     return {node,lid,gem,open:o.used?1:0};
   }
+  // All bases share one lit pass and all seals share one glow pass. Expose
+  // one real prop to the initial program scan, then reuse it in play. The
+  // title hides the entire effects root before the first frame is drawn.
+  if(first)cache.set(first.id,make(first));
   return (s,time,dt,marks,beam,inView)=>{
     for(const o of s.objects){
       if(!cache.has(o.id))cache.set(o.id,make(o));
@@ -435,7 +439,7 @@ const imprints=[
   [[.49,.81,2.09],[1.89,.49,.083],2,1.47,1],
 ];
 
-export function createEffects(scene,{low=false,reduced=false}={}){
+export function createEffects(scene,{low=false,reduced=false,firstMonument}={}){
   const root=scene.addChild(new Object3D());
   root.name='Liubo · battle light';
   // Keep the transient full-frame tint out of the 2D HUD's retained content.
@@ -448,7 +452,7 @@ export function createEffects(scene,{low=false,reduced=false}={}){
   const water=stream(root,'ripples',low?14:26,ripple,true);
   const filaments=stream(root,'filaments',low?340:690,ray,false);
   const facets=jadeCarvings(root);
-  const showObjects=monuments(root);
+  const showObjects=monuments(root,firstMonument);
   const rng=random(71629);
   const rays=[], sparks=[], seals=[], waves=[];
   const signals=realmSignals({rays,sparks,wash,beam,rng,low,reduced});

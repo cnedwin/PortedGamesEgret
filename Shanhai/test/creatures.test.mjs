@@ -6,6 +6,37 @@ import {creatureLibrary,species} from '../src/creature-library.mjs';
 import {collection,collectibles,collectibleIds} from '../src/actors/collection.mjs';
 import {createGame} from '../src/sim/game.mjs';
 import {createTrial} from '../src/sim/trial.mjs';
+import {creatureBytes} from '../src/model-url.mjs';
+
+test('creature transport finishes once and checks both declared and decoded sizes',async t=>{
+  const signal=new AbortController().signal;
+  const read=()=>creatureBytes('guard.glb',{signal,maxBytes:3});
+  const request=t.mock.method(globalThis,'fetch',async(url,options)=>{
+    assert.equal(url,'guard.glb');
+    assert.equal(options.signal,signal);
+    return new Response(Uint8Array.of(5,3,1));
+  });
+  assert.deepEqual(await read(),Uint8Array.of(5,3,1));
+  assert.equal(request.mock.callCount(),1);
+  request.mock.mockImplementation(async()=>new Response('x',{headers:{'Content-Length':'4'}}));
+  await assert.rejects(read,/size limit/);
+  request.mock.mockImplementation(async()=>new Response('xxxx'));
+  await assert.rejects(read,/Invalid creature size/);
+  request.mock.mockImplementation(async()=>new Response(null,{status:503}));
+  await assert.rejects(read,/HTTP 503/);
+});
+
+test('a cancelled creature never reaches the decoder even if its response completes',async t=>{
+  const controller=new AbortController();
+  const request=t.mock.method(globalThis,'fetch',async()=>{
+    controller.abort();
+    return new Response('glb');
+  });
+  const read=()=>creatureBytes('guard.glb',{signal:controller.signal,maxBytes:3});
+  await assert.rejects(read,{name:'AbortError'});
+  await assert.rejects(read,{name:'AbortError'});
+  assert.equal(request.mock.callCount(),1);
+});
 
 test('each chapter has four unique guardians without replacing trial skins',()=>{
   assert.equal(collectibleIds.length,36);

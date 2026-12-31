@@ -9,7 +9,8 @@ await mkdir(dir,{recursive:true});
 const host=await serve(),shots=[],errors=[];
 let browser,page;
 try{
-  browser=process.env.EDGE?await chromium.launch({channel:'msedge',args:['--use-angle=metal']}):await launch();
+  const angle=process.platform==='win32'?'d3d11':process.platform==='darwin'?'metal':'gl';
+  browser=process.env.EDGE?await chromium.launch({channel:'msedge',args:['--enable-gpu','--use-angle='+angle]}):await launch();
   const width=Number(process.env.WIDTH||1280),height=Math.round(width*9/16);
   page=await browser.newPage({viewport:{width,height},hasTouch:true});
   page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
