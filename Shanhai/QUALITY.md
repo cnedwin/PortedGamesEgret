@@ -1,5 +1,31 @@
 # 品质验收 · Quality — 山海·夺天 · Shanhai — The Stolen Heavens
 
+## 7.7.0 · 海岸首绘与首战 / First light and first encounter
+
+白鹭 `8bf75d80`。Windows 无头 Edge 159、RTX 5090 Laptop / D3D11、1280×720、触控模拟。每次重开浏览器，在同一本地服务分别提供 `8c2f3b2e` 和本次的 HTML 与章节包。高档按旧、新、新、旧顺序，低档各一次。用 `?verify=1&still=1&quality=high` 或 `low`，从导航量到加载页隐藏，截图后再等 350 ms，点「踏入雷渊」量到模拟时钟超过第 1 步。包含自动化轮询，排除两段间停留。不代表公网下载时间。
+
+Egret `8bf75d80`, headless Windows Edge 159, RTX 5090 Laptop / D3D11, 1280×720 with touch emulation. Each run used a fresh browser and the same local server with either the HTML and chapter bundle from `8c2f3b2e` or the candidate. High ran old/new/new/old, low once each. With the fixed view above, measure navigation to loader removal, then capture and wait 350 ms before timing the tap through simulation tick 2. Polling is included and the dwell is excluded. These are local measurements.
+
+| 项目 / Metric (ms) | 改前 / Before | 改后 / After |
+| --- | --- | --- |
+| 高 · 标题 / High, title | 5701, 5507 | 2748, 3142 |
+| 高 · 进入战斗 / High, tap to play | 1145, 684 | 130, 164 |
+| 高 · 最长 3D 链接状态读取 / High, longest World3D link status read | 1294.5, 1382.1 | 19.4, 15.2 |
+| 低 · 标题 / Low, title | 5148 | 2796 |
+| 低 · 进入战斗 / Low, tap to play | 423 | 158 |
+
+此前约 11 s 的独立取景耗时未在本轮复现。以本次代码运行 `EDGE=1 CHAPTERS=1 MEASURE=42 node tools/realm-lens.mjs <dir>`，再加 `PREPARE=1` 换目录复测。模型已加载，含环境构建及程序准备，截止到首次提交，不含网络、界面或 GPU 完成等待。同步 3898.5 ms，预备后 1377.0 ms（程序准备 1178.1，首次提交 151.1）。图像文件相同，均 22 次绘制、83,643 三角面，稳定段 p95 为 4.3 / 4.2 ms。重检十章首领机位，第 2–10 章未逐章通关。
+
+The prior isolated 11 s result did not recur. Run the command above twice on this build, adding `PREPARE=1` for the second directory. With models resident, environment construction through first submission took 3898.5 ms synchronously and 1377.0 ms with preparation (1178.1 ms linking, 151.1 ms submission). This excludes network, HUD and GPU completion. PNGs matched byte for byte, both with 22 draws and 83,643 triangles. Steady p95 was 4.3 / 4.2 ms. All ten boss views were inspected. Chapters 2–10 were not played through.
+
+- `EDGE=1 node test/cold-start.mjs` 另测标题后立即点入，分别加 `--low`、`--delay-hero`、`--delay-guard`。延迟主角 4.5 s 时加载页仍在。按下后扣住守卫 2 s，模拟停在第 0 步，气血 140，放行后继续。守卫等待期间另一敌人到达时原有的 584 ms 停顿未重现，最终延迟测试仍有一次 66 ms 长任务。
+- Node 24 通过 381/381。Edge 的 `test/accept.mjs` 以默认触控档、英文低档和指定高档三次通过，覆盖缩放、行囊、地图、七种敌人、自动输入取得三印并击败夔、重载档案。默认标题基线差异 3.65%，上限 4.5%，未更新基线。白鹭 `check` 为 0 错误、68 项 `incomplete-check` 路径提示。
+- SwiftShader 未指定画质时原有 60 s 超时，诊断截图缺字。桌面软件渲染改用轻量档，3D 像素比上限 0.68，文字独立分辨率，界面成功提交后才撤下加载页。默认 `verify` 在 18.46 s 通过启动检查，8 项通过，无引擎警告。空闲 / 操作回调频率 4.4 / 7.9 Hz，软件渲染仍慢。本轮未测 Fold7、其他手机、Safari、Firefox。
+
+- Run the cold-start script with each option separately. A 4.5 s hero hold kept the loader visible. A guard held for 2 s after tapping kept tick 0 and 140 HP, then play resumed. The previous 584 ms stall on another enemy's arrival did not recur. One 66 ms task remained.
+- Node 24 passed 381/381. Edge acceptance passed on touch defaults, English low and explicit high, covering zoom, satchel, map, seven enemy types, automated combat through three marks and Kui, and a save reload. The default title differed by 3.65% (4.5% limit, unchanged reference). Engine check reported zero errors and 68 incomplete path checks.
+- SwiftShader previously timed out at 60 s with missing title text in the diagnostic capture. The desktop software default now caps 3D pixel ratio at 0.68 on low, keeps separate text resolution and waits for HUD submission. Default verify passed all eight checks with startup confirmed in 18.46 s and zero engine warnings. Software rendering remains slow at 4.4 / 7.9 Hz idle / active callback rates. Fold7, other phones, Safari and Firefox were not tested this round.
+
 ## 7.7.0 · 海岸与建筑 / Coast and architecture
 
 白鹭 `8bf75d80`。Node 24 的 375 项测试通过。Windows 无头 Edge 159（RTX 5090 Laptop，D3D11）模拟触控，验证语言、缩放、背包、地图、首章三枚印记、击败夔和刷新读档。标题与原基线差异 3.63%，限值 4.5%。没有改基线。手机实机、Safari、Firefox 未运行。

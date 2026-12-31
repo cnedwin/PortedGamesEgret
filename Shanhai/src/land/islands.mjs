@@ -60,6 +60,13 @@ function shingle(b,x,z,rng){
   b.face(0x383e44,[e,p,a]);
 }
 
+// The inner lip is 4 cm above the open sea, the outer lip 3 cm. The sea
+// vertex pass reads this slope before applying the swell to both meshes.
+const seaUV=([x,,z])=>[(x+72)/144,(z+64)/144];
+function wash(foam,points){
+  foam.face(0xffffff,points,points.map(seaUV));
+}
+
 function causeway(path,rail,foam,i,low){
   const [a,b]=LINKS[i].map(k=>ROOMS[k]);
   const len=Math.hypot(b.x-a.x,b.z-a.z), dx=(b.x-a.x)/len,dz=(b.z-a.z)/len;
@@ -73,8 +80,7 @@ function causeway(path,rail,foam,i,low){
   for(const side of [-1,1]){
     const v=side*w;
     rail.face(0x2c4049,[at(l-1,v,-1.25),p(l-1,v),p(r+1,v),at(r+1,v,-1.25)]);
-    foam.face(0xffffff,[at(l,v,-.64),at(r,v,-.64),at(r,v+side,-.64),at(l,v+side,-.64)],
-      [[0,1],[0,1],[1,1],[1,1]]);
+    wash(foam,[at(l,v,-.64),at(r,v,-.64),at(r,v+side,-.65),at(l,v+side,-.65)]);
     rail.bar(timber?0x54362d:0x726653,at(l,v*.96,.04),at(r,v*.96,.04),.26,.19);
     rail.bar(timber?0x34221d:0x34404a,at(l,v,-.12),at(r,v,-.12),.4,.25);
     rail.bar(0x967248,at(l,v*.91,.026),at(r,v*.91,.026),.052);
@@ -167,7 +173,7 @@ export function island(parent,m,index,lamps,low,roofs,wheels,fx){
     }
   }
   const uv=([a,,c])=>[a-x,c-z];
-  const grit=random(981+index);
+  const grit=random(981+index),widths=[];
   for(let j=0;j<steps;j++){
     const a=j*TAU/steps,c=(j+1)*TAU/steps;
     const edge=(theta,d=0,y=-.011)=>point(theta,r+d,y);
@@ -176,9 +182,7 @@ export function island(parent,m,index,lamps,low,roofs,wheels,fx){
     const [px,,pz]=edge((a+c)*.5,.61);
     if(walkable(px,pz)) continue;
     rocks.face(0x2c3d43,[edge(a,0,-1.12),edge(a),edge(c),edge(c,0,-1.12)]);
-    const ext=.7+rng();
-    foam.face(0xffffff,[edge(a,.13,-.65),edge(c,.13,-.65),edge(c,ext,-.65),edge(a,ext,-.65)],
-      [[0,1],[0,1],[1,1],[1,1]]);
+    widths[j]=.7+rng();
     rocks.bar(0x666559,edge(a,-.085,.027),edge(c,-.085,.025),.23,.15);
     if(j%3===0 && (index<6||grit()>.46)){
       for(let k=0;k<(low?4:6);k++){
@@ -219,6 +223,14 @@ export function island(parent,m,index,lamps,low,roofs,wheels,fx){
     }
   }
 
+  // Sample one width per exposed sector in the original scenery sequence.
+  // Share each tip with the next sector, except where a crossing cuts in.
+  for(let j=0;j<steps;j++){
+    if(!widths[j])continue;
+    const next=(j+1)%steps,a=j*TAU/steps,c=next*TAU/steps;
+    wash(foam,[point(a,r+.13,-.64),point(c,r+.13,-.64),
+      point(c,r+(widths[next]??widths[j]),-.65),point(a,r+widths[j],-.65)]);
+  }
   const origin=index===0;
   // Ore streaks, eroded river edges and clusters of wind-bent pines.
   for(let j=0;j<(low?6:9);j++){

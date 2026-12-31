@@ -1,6 +1,6 @@
 import { observeDisplay } from '@egret/engine/display';
 import {Scene3D,createPerspectiveCamera3D,createGradientCubeTexture3D} from '@egret/engine/world3d';
-import {createWebGL2Renderer3D,loadGltfFromUrl3D,play3dAttached} from '@egret/engine/webgl2/world3d';
+import {createWebGL2Renderer3D,isSoftwareRendered3D,loadGltfFromUrl3D,play3dAttached} from '@egret/engine/webgl2/world3d';
 import {browserSaveStorage} from '@egret/engine/web/kit';
 import {createGame,step,equip,jadeInfo} from './sim/game.mjs';
 import {trackCache} from './sim/chapter.mjs';
@@ -12,7 +12,9 @@ import {huntBoard,recordHunt} from './hunt-records.mjs';
 import {createTrial,stepTrial} from './sim/trial.mjs';
 import {loadSky} from './land/skyline.mjs';
 import {createEnvironment} from './environment.mjs';
+import {prepareVisible} from './first-light.mjs';
 import {createActors} from './actors.mjs';
+import {creatureTemplate} from './actors/creatures.mjs';
 import {creatureLibrary} from './creature-library.mjs';
 import {withModelURL} from './model-url.mjs';
 import {loadHero} from './actors/wuzu.mjs';
@@ -34,7 +36,10 @@ import {words} from './i18n.mjs';
 const params=new URLSearchParams(location.search);
 const boot=document.querySelector('#boot');
 const touch=matchMedia('(pointer:coarse)').matches;
-const low=params.has('quality')?params.get('quality')==='low':touch;
+// A desktop without GPU acceleration pays for every shaded pixel on the CPU.
+// Leave touch defaults, explicit presets and the independent UI resolution intact.
+const software=!touch&&!params.has('quality')&&isSoftwareRendered3D();
+const low=params.has('quality')?params.get('quality')==='low':touch||software;
 const verify=params.get('verify')==='1';
 const still=verify&&params.has('still');
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -73,9 +78,6 @@ async function run(){
   const eye=framing(camera),view=vista();
   let finale=-1,finished=null;
   const typeReady=document.fonts?.load('88px LiuboTitle','山海夺天').catch(()=>{});
-  // Wait for the complete skin before attaching it. Under a slow connection
-  // the renderer can already link the coast shaders and upload its buffers.
-  // A warm cache and the standalone build skip this extra submission.
   let fitting,originSlots=[];
   const model=warrior(scene,active).then(hero=>({hero}),error=>({error}));
   const opening=createWebGL2Renderer3D({canvas:document.querySelector('#world'),antialias:!low,shadows:!low,toneMapping:'none'});
@@ -84,9 +86,25 @@ async function run(){
   const environment=createEnvironment(scene,{low,reduced,sky:loadSky}),actors=createActors(scene,{low}),fx=createEffects(scene,{low,reduced});
   const renderer=await opening;
   Object.assign(renderer.postProcess,{enabled:!low,bloom:!low,bloomThreshold:.79,bloomIntensity:.235,bloomLevels:3,fxaa:true,contrast:1.095,saturation:.96,vignette:.27});
+  // Link the title shore while Play starts its own display and the active
+  // hero finishes loading. Include the empty combat streams before they are
+  // hidden, so the first warning ring won't link on the player's first tap.
+  environment.update(s,0,eye.move(s,0,true,reduced,still));
+  actors.update(s,0,{title:true,eye});
+  const coast=prepareVisible(renderer,scene).then(()=>null,error=>({error}));
+  fx.update(s,0,{title:true});
   const audio=soundscape();audio.setMute(settings.muted);
-  const library=creatureLibrary((kind,options)=>withModelURL('assets/creatures/'+kind+'.glb',
-    url=>loadGltfFromUrl3D(url,options),options.signal),actors.setCreature);
+  const library=creatureLibrary(async(kind,options)=>{
+    const asset=await withModelURL('assets/creatures/'+kind+'.glb',
+      url=>loadGltfFromUrl3D(url,options),options.signal);
+    // Keep late arrivals in the existing streaming gate while linking.
+    // The library also owns disposal if a realm changes during this wait.
+    if(!options.signal.aborted){
+      try{await prepareVisible(renderer,scene,creatureTemplate(asset,low))}
+      catch(error){asset.dispose();throw error}
+    }
+    return asset;
+  },actors.setCreature);
   let prepared=0,startUp=0,waitingForText=false,textReady=false;
   let title=true,waiting=false,overlay=null,lastPanel='',parentPanel=null;
   let game,hud,menus,input,clock=0,tip='',tipTime=0,flash=0,flashColor=0,ready=false;
@@ -657,11 +675,6 @@ async function run(){
         else window.retryChapter(error);
       });
     }
-    if(!ready&&textReady&&renderer.info.frame>prepared){
-      ready=true;boot.hidden=true;
-      delete window.egretGame.transfer;
-      if(title)library.request(s);
-    }
     if(verify){
       const now=performance.now();
       if(last){
@@ -684,15 +697,18 @@ async function run(){
     async setup(play){
       game=play;
       for(const resource of [scene.environment,environment,actors,fx,audio,library])game.scope.use(resource);
-      if(window.egretGame?.receivingHero){
-        environment.update(s,0,eye.move(s,0,true,reduced,still));
-        renderer.render(scene,camera);
-        // Only the later, fully populated frame may dismiss the loader.
-        prepared=renderer.info.frame;
-      }
-      const [{hero,error}]=await Promise.all([model,typeReady]);
-      if(error)throw error;
-      actors.setHero(hero);
+      const fighter=model.then(async({hero,error})=>{
+        if(error)throw error;
+        actors.setHero(hero);
+        const skin=prepareVisible(renderer,scene,hero.root);
+        // The nearest guard can stream behind the title. A slow or missing
+        // guard is handled at the encounter, never a title dependency.
+        library.request(s);
+        await skin;
+        return hero;
+      });
+      const [hero,failure]=await Promise.all([fighter,coast,typeReady]);
+      if(failure)throw failure.error;
       boot.style.setProperty('--loaded','.9');
       fitting=fittingRoom(hero,active,(id,signal)=>warrior(scene,id,signal),actors.setHero);
       game.scope.use(fitting);
@@ -721,12 +737,19 @@ async function run(){
       };
     },
     ...(verify?{measureSharedFrames:true}:{}),
-    onFrameTiming:verify?sample=>{
+    onFrameTiming:sample=>{
+      // The world can advance while the overlay skips a frame under load.
+      // Reveal only an accepted HUD submission after the glyphs are ready.
+      if(!ready&&textReady&&renderer.info.frame>prepared&&sample.outcome==='submitted'){
+        ready=true;boot.hidden=true;
+        delete window.egretGame.transfer;
+      }
+      if(!verify)return;
       if(profile)Object.assign(profile,sceneTiming,{overlaySubmit:sample.renderMs,callbackStart:sample.callbackStartMs,
         callbackEnd:sample.callbackEndMs,pending:sample.pendingFrames,preparation:sample.preparation});
       sceneTiming=null;
-    }:undefined,
-    world:()=>({renderer,scene,camera,maxPixelRatio:low?1.1:1.62,updateParticles:false,
+    },
+    world:()=>({renderer,scene,camera,maxPixelRatio:software?.68:low?1.1:1.62,updateParticles:false,
       onFrameTiming:verify?sample=>{
         // Play advances the 3D clock before update() starts the current profile.
         // Group all clock steps with the HUD submitted in that same browser frame.

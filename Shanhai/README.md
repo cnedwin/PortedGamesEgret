@@ -302,6 +302,8 @@ node test/threefold.mjs
 node test/vista.mjs
 node test/continuity.mjs
 node test/hunt-balance.mjs
+EDGE=1 node test/cold-start.mjs
+EDGE=1 node test/cold-start.mjs --delay-guard
 LANDSCAPE_REPORT=1 node --test test/landscape.test.mjs
 PARTY_REPORT=1 node --test test/party*.test.mjs
 node vendor/egret.mjs verify
@@ -366,9 +368,9 @@ The offline pose viewer covers the seven enemy types from chapter I. The in-game
 - [首章敌人](assets/creatures/)的潮卒、唤雷者和石卫使用 Tripo 人形绑定。旋龟、赤鱬、蠃鱼和独足夔使用 `tools/myth-rig.mjs` 绑定。后续九章的 36 位首领各使用一份经授权生成的 Tripo 模型，在本地绑定骨骼，由[章节模型表](src/actors/collection.mjs)映射到战斗位置。白鹭读取骨骼和材质，[动作模块](src/actors/flight.mjs)根据预警、攻击和受击状态驱动各自的关节。
 
   The three humanoid enemies use Tripo rigs. The four beasts in chapter I use custom rigs from `tools/myth-rig.mjs`. Each of the 36 bosses in chapters II–X uses an individually rigged Tripo model. The [chapter registry](src/actors/collection.mjs) maps them to their encounter slots. Egret loads their skeletons and materials. The [motion code](src/actors/flight.mjs) responds to attack warnings, strikes and hits.
-- 网页版首屏只请求当前执印者的模型，预览其他人时才加载对应的 GLB。入场后异兽最多同时加载两种，靠近专属异兽时才请求它的模型。切换神域会释放旧章专属模型。构建清单从 `HERO_FILES`、`species` 和 `collectibleIds` 读取模型路径。制作稿、中间模型和备份不进游戏目录。
+- 网页版首屏先请求当前执印者的模型，主角就绪后趁材质准备时预取最近的一种守卫，不让守卫阻塞标题。预览其他人时才加载对应的 GLB。入场后异兽最多同时加载两种，靠近专属异兽时才请求它的模型。切换神域会释放旧章专属模型。构建清单从 `HERO_FILES`、`species` 和 `collectibleIds` 读取模型路径。制作稿、中间模型和备份不进游戏目录。
 
-  The web build initially fetches just the active hero among the four. Previewing another hero fetches that model on demand. In play, up to two enemy models load at once. Unique beasts stream on approach and their models are released when changing realms. The build draws its model list from `HERO_FILES`, `species` and `collectibleIds`. Drafts, intermediate models and backups stay outside the game.
+  The active hero loads first. While preparing that hero's materials the game streams the nearest guard type without blocking the title. Other heroes load on preview. In play, up to two enemy models load at once. Unique beasts stream on approach and their models are released when changing realms. The build draws its model list from `HERO_FILES`, `species` and `collectibleIds`. Drafts, intermediate models and backups stay outside the game.
 - 海岛、楼阁、天气与战斗特效由本作代码生成。配乐《雨落青铜》和动作音效在本地合成，进入夔的战斗时鼓声加入。
 
   Game code generates the islands, pavilions, weather and combat effects. The original score *Rain on Bronze* and action cues are synthesized locally. Drums join the score during the Kui fight.
@@ -393,6 +395,8 @@ Check the character ID, existing models and task receipts before requesting new 
 | `sdfSweep` · `createSdfGeometry3D` (7.4) | 雷庭双列兽角沿弧线收尖，镜像面反转绕序后并入原有石雕，低画质沿用折线 · Tapered horns line the thunder court. Reversing the mirrored faces keeps the normals outward in the existing stone batch. Low quality keeps the angular silhouette. | `src/land/relics.mjs` |
 | `game.text` · `shadow` (7.5) | 带投影的界面文字只排一次，计数器继续使用位图字 · Shadowed labels use one text object. Counters keep the bitmap font. | `src/ui/hud.mjs` |
 | `play3dAttached` | 让 3D 世界与白鹭 2D 界面共用更新循环 · Run the world and 2D HUD together | `src/main.mjs` |
+| `renderer.preparePrograms` | 按实际材质、蒙皮和阴影组合预备海岸、首战预警与流式角色 · Prepare the coast, combat warnings and streamed rigs with their actual material and shadow variants | [first-light](src/first-light.mjs), [creatures](src/actors/creatures.mjs) |
+| `isSoftwareRendered3D` · `onFrameTiming` | 无硬件加速的桌面自动减轻 3D 负担，标题等待界面提交 · Lighten software-rendered desktops and reveal the title on a submitted HUD frame | [main](src/main.mjs) |
 | `createWebGL2Renderer3D` | 高画质开启阴影、泛光和抗锯齿 · Render shadows, bloom and antialiasing at high quality | `src/main.mjs` |
 | `createPerspectiveCamera3D` | 从海岸近景转入俯视追随镜头 · Move from the shore close-up to an elevated chase view | `src/main.mjs`, `src/camera.mjs` |
 | `loadGltfFromUrl3D` | 按选角和接近距离加载模型 · Load rigs on hero selection and enemy approach | `src/main.mjs`, `src/actors/wuzu.mjs`, `src/actors/creatures.mjs` |
@@ -406,6 +410,10 @@ Check the character ID, existing models and task receipts before requesting new 
 | `createBrowserAudio` | 播放探索曲、神殿鼓声和命中音效 · Play exploration music, temple drums and hit cues | `src/audio/sound.mjs` |
 
 ## 已验证 · Verified
+
+7.7.0 首屏优化后，Windows Edge 在高、低画质下都完成首章并读回存档。延迟主角与守卫的测试分别覆盖标题与首战等待。[冷启动与画面对照](QUALITY.md)区分本地网页、独立取景和软件渲染。
+
+After the startup changes, Windows Edge cleared and reloaded chapter one at both quality levels. Separate hero and guard delays exercised the title and combat gates. [Measurements](QUALITY.md) distinguish the local page, isolated scene and software rendering.
 
 7.7.0 在 Windows Edge 验证首章战斗、通关读档及十章首领场景。塔檐、斗拱、门阙和灯笼继续使用[分区合批](src/land/pavilions.mjs)。[记录](QUALITY.md)单列首次绘制耗时与稳定帧间隔。
 
@@ -471,6 +479,10 @@ The previous build passed all 330 Node tests. On an iPhone 15 Pro Max in Edge, b
 - 品质验收未达标 · Quality items failing（[QUALITY.md](QUALITY.md)，2026-12-12，无头 Chromium + SwiftShader · headless, software rendering）：F1 桌面帧时间 p95 ≤ 16.7 ms（p95 1616.6 ms over 7 frames）；L1 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4）（3.4 s to the first playable screen, 3.0 MB）。
 
 ## 已解决 · Solved
+
+- 海岸浪花与海面共用连续坐标，桥侧和相邻岸段的接缝随潮起伏。远处石面削弱不足一像素的细碎反光。3D 场景前进但界面尚未提交时，加载页仍保持可见。桌面软件渲染自动使用轻量档并限制 3D 像素比，`?quality=high` 仍可指定完整效果。
+
+  Foam and sea share continuous coordinates around bridges and adjoining shore sections. Distant stone filters subpixel grain. The loader stays visible until a HUD submission after text preparation. Software-rendered desktops default to lighter shading with a capped 3D pixel ratio. Use `?quality=high` to explicitly request full effects.
 
 - 换章释放离场首领的模型、骨骼和纹理，仅保留通用小怪及当前章节所需的模型。取消后迟到的解码结果直接释放。旧档即使没有武备，已缔结的山海契也能生效。
 
