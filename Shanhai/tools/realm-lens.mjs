@@ -1,6 +1,8 @@
 // Capture the game's World3D meshes, actors and materials without a HUD.
 // EDGE=1 node tools/realm-lens.mjs /tmp/realms [frames per shot at 30 Hz]
 // Set DUEL=1 for a real-time deterministic hunt with all four origins.
+// MEASURE=42 PREPARE=1 times a cold shot including explicit program preparation.
+// Omit PREPARE to compare the original synchronous path on the same build.
 // No test hook or alternate assets in the shipped game.
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
@@ -9,7 +11,7 @@ import {chromium} from 'playwright';
 
 const output=resolve(process.argv[2]),frames=Number(process.argv[3]||0);
 const duel=!!process.env.DUEL;
-const low=!!process.env.LOW,bench=Number(process.env.MEASURE||0);
+const low=!!process.env.LOW,bench=Number(process.env.MEASURE||0),prepare=process.env.PREPARE==='1';
 const width=Number(process.env.WIDTH||1280),height=Math.round(width*9/16);
 const chapters=(process.env.CHAPTERS||'1,2,3,4,5,6,7,8,9,10').split(',').map(Number);
 const host=await serve(),report=[],issues=[];
@@ -30,9 +32,10 @@ try{
     return r.fulfill({path:join(process.env.PREVIOUS,source),contentType:'text/javascript'});
   });
   await page.goto(host.url+'Shanhai/lens.html');
-  await page.evaluate(async({width,height,low,duel})=>{
+  await page.evaluate(async({width,height,low,duel,prepare})=>{
     const E=await import('@egret/engine/world3d'),W=await import('@egret/engine/webgl2/world3d');
     const {createEnvironment}=await import('./src/environment.mjs'),{createActors}=await import('./src/actors.mjs');
+    const warm=prepare?(await import('./src/first-light.mjs')).prepareVisible:null;
     const {framing}=await import('./src/camera.mjs'),{loadHero}=await import('./src/actors/wuzu.mjs');
     const {createGame}=await import('./src/sim/game.mjs'),{collectibles}=await import('./src/actors/collection.mjs');
     const {laterKeys,realms}=await import('./src/sim/realms.mjs');
@@ -137,7 +140,7 @@ try{
       window.fight(0);
       await env.sky.pending;
     };
-    window.frame=(dt,u=-1,format='')=>{
+    function pose(dt,u,timing){
       const s=state,n=s.chapter??1;
       clock+=dt;s.time=clock;s.tick=s.actionTick=Math.round(clock*60);
       let target;
@@ -154,18 +157,35 @@ try{
         camera.lookAt(0,1.1+(tall?1.94:1.12)*t,z+.44);
         target={x:0,z:z+1};
       }
+      const begin=timing&&performance.now();
       env.update(s,dt,target);
+      const placed=timing&&performance.now();
       actors.update(s,dt,{eye:u<0?eye:{position:camera.position},inView:u<0?eye.inView:undefined});
+      if(timing){
+        timing.environment=placed-begin;
+        timing.actors=performance.now()-placed;
+      }
+    }
+    window.frame=(dt,u=-1,format='')=>{
+      pose(dt,u);
       renderer.render(scene,camera);
-      if(format)return (u<0?canvas:caption(n,u)).toDataURL(format,.96).split(',')[1];
+      if(format)return (u<0?canvas:caption(state.chapter??1,u)).toDataURL(format,.96).split(',')[1];
       return [renderer.info.drawCalls,renderer.info.triangles];
     };
     window.measure=async count=>{
       // Separate cold world activation from warmed presentation. No readback
       // during the rAF window. Includes idle animation, excludes HUD & input.
       const now=()=>performance.now(),t=now();
-      const [draws,triangles]=window.frame(1/60);
-      const cpu=now()-t;
+      const timing={};
+      pose(1/60,-1,timing);
+      const queued=now();
+      if(warm)await warm(renderer,scene);
+      const start=now();
+      renderer.render(scene,camera);
+      const end=now(),{drawCalls:draws,triangles}=renderer.info;
+      // Wall time includes the asynchronous preparation, not just its submit.
+      const cpu=end-start+queued-t;
+      Object.assign(timing,{link:start-queued,submit:end-start,elapsed:end-t});
       await env.sky?.pending;
       const raf=()=>new Promise(r=>requestAnimationFrame(r));
       let stamp=await raf(),costs=[];
@@ -176,9 +196,9 @@ try{
         stamp=next;
       }
       costs.sort((a,b)=>a-b);
-      return {cpu,draws,triangles,median:costs[count>>1],p95:costs[Math.floor(.95*count)],max:costs.at(-1)};
+      return {cpu,...timing,draws,triangles,median:costs[count>>1],p95:costs[Math.floor(.95*count)],max:costs.at(-1)};
     };
-  },{width,height,low,duel});
+  },{width,height,low,duel,prepare});
   let k=0;
   for(const chapter of chapters){
     const title=await page.evaluate(n=>window.prepare(n),chapter);
@@ -207,5 +227,5 @@ try{
     }
     if(issues.length)throw Error(issues.join('\n').slice(-1200));
   }
-  await writeFile(join(output,'results.json'),JSON.stringify({width,height,low,duel,bench,report},null,2));
+  await writeFile(join(output,'results.json'),JSON.stringify({width,height,low,duel,bench,prepare,report},null,2));
 }finally{await browser?.close();await host.close()}

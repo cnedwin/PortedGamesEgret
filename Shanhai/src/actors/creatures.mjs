@@ -168,6 +168,23 @@ vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
   return vec4(c*(1.-.67*uCustom[2].y),lit.a);
 }`};
 
+// The bind pose already has the final joint layout and texture channels.
+// Prepare this exact draw before publishing the skin to the actor pool. Its
+// live clones still get independent animation and hit uniforms below.
+export function creatureTemplate(asset,low){
+  const shader=createCustomShader3D(edge);
+  asset.scene.traverse(mesh=>{
+    if(!(mesh instanceof Mesh3D))return;
+    mesh.receiveShadow=mesh.castShadow=!low;
+    for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
+      m.shader=shader;
+      m.environmentIntensity=.13;
+      m.touch();
+    }
+  });
+  return asset.scene;
+}
+
 export function creatureSkin(kind,asset,low,variant){
   const form=variant??forms[kind],source=asset.scene;
   let bones=0,head=-1,mate=-1;

@@ -3050,6 +3050,10 @@ export const MATRIX = {
      "file": "JY/web/jyx2/scene/native-inn-view.mjs"
     },
     {
+     "game": "Shanhai",
+     "file": "Shanhai/src/first-light.mjs"
+    },
+    {
      "game": "SkyboundPress",
      "file": "SkyboundPress/src/fox.mjs"
     },

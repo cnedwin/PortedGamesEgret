@@ -1,10 +1,10 @@
 {
   "engine": "8bf75d8048779bd53515ecd39a01f39942d65e81",
   "esbuild": "0.28.2",
-  "bytes": 571705,
-  "packedBytes": 245905,
-  "sha256": "d2097360e452fe08dd5f4fbabfbf586c4c1bcad9a70d29b7beae2a432eb27a5c",
-  "sources": "95d405474495bbe30110814abe4d75e88def8b97063f3aa17b34d585769cede6",
+  "bytes": 573132,
+  "packedBytes": 246554,
+  "sha256": "a97ed94bc8672b42162c850e7a27db9b6a72727765bc2029252b1ae5f999044d",
+  "sources": "c4a4a836087ca43bff973e74d846c9e93c5fdb6a18f68c92d78f265e12acdc24",
   "inputs": [
     "assets/creatures/archer.glb",
     "assets/creatures/bailangjiao.glb",
@@ -72,6 +72,7 @@
     "src/creature-library.mjs",
     "src/effects.mjs",
     "src/environment.mjs",
+    "src/first-light.mjs",
     "src/hunt-records.mjs",
     "src/i18n.mjs",
     "src/land/batch.mjs",

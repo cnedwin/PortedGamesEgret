@@ -94,3 +94,42 @@ test('reduced motion holds the surface still without dropping the shore material
     assert.equal(sea.material,scene.getObjectByName('Foam · shore').material);
   }finally{world.dispose()}
 });
+
+for(const low of [false,true])test('the shoreline joins across sectors and follows the same chart as open water, low='+low,()=>{
+  const scene=new Scene3D(),world=createEnvironment(scene,{low});
+  try{
+    const s=createGame(722);
+    let joins=0,bridges=0;
+    for(const [i,room] of ROOMS.entries()){
+      s.room=i;
+      Object.assign(s.player,{x:room.x,z:room.z});
+      world.update(s,1/60,s.player);
+      const g=scene.getObjectByName('Foam · '+room.id).geometry;
+      const pos=g.getAttribute('position').data,uv=g.getAttribute('uv').data;
+      const ends=new Map();
+      for(let j=0;j<pos.length;j+=12){
+        for(let k=j;k<j+12;k+=3){
+          assert.ok(Math.abs(uv[k/3*2]*144-72-pos[k])<.0001);
+          assert.ok(Math.abs(uv[k/3*2+1]*144-64-pos[k+2])<.0001);
+          assert.ok(Math.abs(pos[k+1]+(k<j+6?.64:.65))<1e-5);
+        }
+        // Consecutive strips, including the closing one, must have the same
+        // outer endpoint wherever they meet at the inner waterline.
+        for(const k of [j,j+3]){
+          if(Math.abs(Math.hypot(pos[k]-room.x,pos[k+2]-room.z)-room.r-.13)>.0001){
+            bridges++;
+            continue;
+          }
+          const key=pos[k]+','+pos[k+2],outer=k===j?j+9:j+6;
+          const tip=[pos[outer],pos[outer+2]];
+          if(ends.has(key)){
+            assert.deepEqual(tip,ends.get(key),room.id);
+            joins++;
+          }
+          ends.set(key,tip);
+        }
+      }
+    }
+    assert.ok(joins>500&&bridges>0);
+  }finally{world.dispose()}
+});

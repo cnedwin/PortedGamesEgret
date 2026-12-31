@@ -154,21 +154,22 @@ function coastalChart(){
     {colorSpace:'linear',flipY:false,wrapS:'clamp',wrapT:'clamp',mipmaps:false});
 }
 
-// Carry the original shoreline tag through the vertex pass. A moving crest
-// must never turn a patch of open water into a piece of foam.
+// Before displacement, the sea, outer lip and inner lip sit at -68, -65
+// and -64 cm. Carry the local wash coordinate separately from wave height.
 const swell = `
-out float vWash;
+out vec2 vWash;
 vec3 customVertex(vec3 p,vec3 local,vec3 normal,vec2 uv,vec4 color){
-  vWash=step(-.665,p.y);
   float t=uCustom[0].x,k=uCustom[1].x;
   vec2 phases=vec2(dot(p.xz,vec2(.37,.93)),dot(p.xz,vec2(-.64,.43)))*k-vec2(.89,.66)*t;
   float roll=dot(sin(phases),vec2(.68,.32));
-  p.y+=uCustom[1].y*(1.+.38*uCustom[2].z)*roll;
+  float lift=uCustom[1].y*(1.+.38*uCustom[2].z)*roll;
+  vWash=vec2(step(-.665,p.y)+step(-.645,p.y),lift);
+  p.y+=lift;
   return p;
 }`;
 
 const sea = `
-in float vWash;
+in vec2 vWash;
 // Return height and two analytic slopes from the same four samples.
 // The swell and the wind chop have different wavelengths and headings.
 vec3 wavelet(vec2 p){
@@ -185,10 +186,8 @@ vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv) {
   vec3 ray=line/range;
   float t=uCustom[0].x,flash=uCustom[0].y,dawn=uCustom[1].z,storm=uCustom[2].z;
   vec2 q=p.xz;
-  // Read the regular unlit base sample. The thin foam strips keep their
-  // local wash coordinates and sit 3–4 cm above the open sea plane.
-  bool shore=vWash>.5;
-  vec3 chart=shore?vec3(.96,.08,.0):lit.rgb;
+  // Pier shade, lanterns and shallows continue beneath the moving froth.
+  vec3 chart=lit.rgb;
   bool smallSea=uCustom[3].w>.5;
   float pixel=max(fwidth(q.x),fwidth(q.y));
   float fine=1.-smoothstep(.026,.27,pixel);
@@ -203,7 +202,7 @@ vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv) {
   vec3 c=wavelet((tide*q)*vec2(3.18,5.86)+vec2(-.39,1.18)*t+.8*b.x+.34*a.x);
   float noise=clamp(.5+.34*c.y+.31*b.z,0.,1.);
   if(!smallSea)noise=grain(breeze*q*vec2(7.38,13.4)+vec2(.63,-1.91)*t+.82*c.x);
-  float swell=clamp((p.y+.68)*15.,-1.,1.)*(1.-vWash);
+  float swell=clamp(vWash.y*15.,-1.,1.);
   float h=.38*a.x+.32*b.x+.3*c.x+.064*swell;
   vec2 slope=(a.yz*vec2(.055,.13))*tide+(b.yz*vec2(.064,.112))*breeze;
   slope+=(c.yz*vec2(.073,.124))*tide*(.31+.69*fine);
@@ -249,13 +248,14 @@ vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv) {
   col+=vec3(.089,.32,.33)*shelfLight*(.23*facet+fine*froth*(.45+.55*broken));
   col+=vec3(.048,.18,.21)*flash*(.35+.65*silver);
   col+=vec3(.86,.37,.073)*chart.b*chart.b*(.26+.92*broken+.47*facet);
-  if(shore){
+  if(vWash.x>.5){
     // Shore strips terminate on the base water, with a ragged receding edge.
-    float front=uv.x+.32*(b.x-.5)+.19*(noise-.5)+.125*sin(1.81*t+2.7*a.x+.93*q.x+.47*q.y);
+    float reach=2.-vWash.x;
+    float front=reach+.32*(b.x-.5)+.19*(noise-.5)+.125*sin(1.81*t+2.7*a.x+.93*q.x+.47*q.y);
     float wash=1.-smoothstep(.06,.82,front);
     float lip=1.-smoothstep(.014,.12,abs(front-.54+.094*c.x));
     float lace=smoothstep(.39,.74,.59*noise+.32*c.x+.16*b.x);
-    float fade=1.-smoothstep(.72,.99,uv.x);
+    float fade=1.-smoothstep(.72,.99,reach);
     col*=1.-.48*wash*fade;
     col+=vec3(.27,.44,.48)*(wash*(.084+.78*lace)+lip*(.14+.58*lace))*fade;
   }
@@ -311,7 +311,10 @@ vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv){
   float angle=marked?atan(uv.y,uv.x+1.e-6):0.;
   float marl=grain(q*.74);
   float vein=grain(q*3.8+vec2(marl*.92,marl*.36));
-  float grit=grain(q*23.+vein*1.12);
+  // When one pixel covers a whole grain, fade towards its mean. This
+  // keeps seams and wet reflections stable while the camera travels.
+  float pixel=max(fwidth(q.x),fwidth(q.y));
+  float grit=mix(grain(q*23.+vein*1.12),.5,smoothstep(.6,1.6,pixel*23.));
   // Stationary depressions gather rain. Share their low-frequency field
   // with the crack mask, keeping specular pools anchored to the stone.
   float hollow=grain(q*vec2(.28,.36));
@@ -359,7 +362,7 @@ vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv){
   c*=.18+.82*smoothstep(-.01,.05,eroded);
   float bevel=edge.x*1.6<edge.y?step(.5,f.x):step(.5,f.y);
   c+=vec3(.049,.077,.088)*ink(eroded-.027,.011)*smoothstep(.17,.77,wear)*(.34+.66*bevel);
-  float small=dice(floor(q*95.));
+  float small=mix(dice(floor(q*95.)),.5,smoothstep(.38,1.12,pixel*95.));
   c*=(.74+.43*small)*(.88-.23*pool+.28*vein);
   float moss=smoothstep(.54,.83,vein)*smoothstep(.19,.79,marl);
   c=mix(c,c*vec3(.61,.84,.45),moss);
