@@ -244,9 +244,9 @@ All 84 interiors and 140 encounters received desktop rendering checks. The [rule
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0）的官方发行模块，由 `tools/vendor-game.mjs` 按实际入口生成。浏览器服务工作线程和本地服务读取正式的 `vendor/importmap.json`，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `8bf75d8048779bd53515ecd39a01f39942d65e81`（v7.7.0）的官方发行模块，由 `tools/vendor-game.mjs` 按实际入口生成。浏览器服务工作线程和本地服务读取正式的 `vendor/importmap.json`，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy uses release packages from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `ebe0a1984fa517f1a98365ffd75a57297c5d5c45` (v7.6.0). It was generated for the actual entries by `tools/vendor-game.mjs`. The service worker and local server consume the generated `vendor/importmap.json`. See [vendor/SOURCE.md](vendor/SOURCE.md).
+The engine copy uses release packages from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `8bf75d8048779bd53515ecd39a01f39942d65e81` (v7.7.0). It was generated for the actual entries by `tools/vendor-game.mjs`. The service worker and local server consume the generated `vendor/importmap.json`. See [vendor/SOURCE.md](vendor/SOURCE.md).
 
 本地开发或独立导出时，先在仓库根目录执行 `node tools/engine-files.mjs hydrate --game JY`，再使用还原完整的 `JY/`。Pages 发布包中的标题、群像和游戏内页共用站点的 `shared/egret/<提交号>/`，部署时须保留该目录与 `JY/` 的相对位置。发布工具会在合并模块后重新生成预载和离线清单。
 

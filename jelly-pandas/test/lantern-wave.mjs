@@ -99,7 +99,7 @@ function installGpuProbe(offset) {
       if (wave.rows.length <= offset || wave.gpuFrames >= 360) return draw.apply(this, args);
       let result;
       const frame = renderer.measureFrame(() => { result = draw.apply(this, args); }, {gpuTiming:true});
-      passes.push(...frame.passes);
+      passes.push(...(frame.allPasses ?? frame.passes));
       if (method === 'render') wave.gpuFrames++;
       return result;
     };

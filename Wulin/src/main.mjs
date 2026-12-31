@@ -1292,7 +1292,7 @@ const changes = {
   '@field':({id},value)=>{if(id==='own-name')ui.ownName=value;else if(id==='own-leader')ui.ownLeader=value;else if(id==='search-person')ui.search=value;},
   'arts-person': (_, value) => (ui.person = Number(value)),
   sort: (_, value) => Object.assign(ui, { sortKey: value, sortUp: false }),
-  season: (_, value) => storage.setItem('wulin-season', value),
+  season: (_, value) => slots.setSeason(value),
   voice: (_, value) => voice.set({ on: value === 'on' }),
   'voice-volume': (_, value) => voice.set({ volume: Number(value) }),
   music: (_, value) => music.set({ on: value === 'on' }),

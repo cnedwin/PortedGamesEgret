@@ -5,13 +5,13 @@
     "assets/characters/hero-low.glb": "ebd8ed0aab40787acb0bcf6273a7e0f77bb6b2f1893b372d9adabf96437a1c1c",
     "assets/models-low.bin": "3a4821278ed9f0e8f0b19703298a4ef55e0407c5bc920f2ee01382d65eb5028e",
     "assets/models-low.json": "c1f60e3856efd54dbc30bb344db5ad0fdd78e34cb68f274d66c9d585b1a22524",
-    "README.md": "ae1765d6c6fe1deb4d4373e7395351d715102efe70683fe0465e56a3d0fa6a44",
+    "README.md": "22348a4f0d8e32f7a078e5e865b6d7e5013a5085c92b3809b7f9e356e6279401",
     "assets/characters/README.md": "e01d14d558667e990a25e98e6a6783b97c2d2eefeaf71453d598fc07f675f7bd",
     "docs/combat-motion-source.md": "aebc982e5569866f94238ccbf241148747f8210c700dc8efa99e4612543dfbe5",
     "docs/locomotion-source.md": "ecc6698e060a08449e373173579f3f85b49d11eb1d9e08097c430ca1cce3ebf3",
     "vendor/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "vendor/NOTICE": "45ca1fe45273afe691d3bf0d34d22c7541dac7da389a85665a8df9d8b992f070",
-    "vendor/SOURCE.md": "b2d6876f75e95959f19102281f3207e1537f9cb4e1ee5272f5fe4cc6d7ef33ea",
+    "vendor/SOURCE.md": "b6fd27ae3420fa564053f15f3e98f3a30a0e7854a222b9746a1d4beac39bc2f2",
     "vendor/importmap.json": "0ac3950e19b9678f679dcdb36c7e639c82e55ba393370ff8b5eb0bcc2383ce2b",
     "src/rules/game.mjs": "ebb4fad7a8a99cb76cb0e80458d9a829fcf461218f49d21cbf9dcc3207ceb978",
     "src/rules/arena.mjs": "b2a947a861ce43d45f698d131211460160f42883f7512c38431f24c16457e2d4",
@@ -74,7 +74,7 @@
     "src/audio-palette.mjs": "c816ec2e5b1d3648b3a0f151beb6f7ca680d40143271ba99e5ec29f867674773"
   },
   "browserVendor": {
-    "files": 708,
-    "sha256": "570486bc9500d0e267bf466a5dea504717845ec6224064dd569460efa2f7eb0a"
+    "files": 825,
+    "sha256": "33684a57e585691741e637cf6cc61cf421ba9092d1a5dde634df2e1b30bfab12"
   }
 }

@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-水淹了沈家的屋，母女俩只保住一袋稻种。插秧的日子快过了，先开田，还是先盖屋？在《桃溪县令》里，你写下的批复，要在县城里亲手办成。这款宋代放置经营游戏基于[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild) 7.6.0 开发。从三坊小县起步，招募人才、经营市镇，一路升格到州。离开时工程照常推进，回来还能读到乡亲的回信。
+水淹了沈家的屋，母女俩只保住一袋稻种。插秧的日子快过了，先开田，还是先盖屋？在《桃溪县令》里，你写下的批复，要在县城里亲手办成。这款宋代放置经营游戏基于[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild) 7.7.0 开发。从三坊小县起步，招募人才、经营市镇，一路升格到州。离开时工程照常推进，回来还能读到乡亲的回信。
 
-A flood took the Shen family home. Mother and daughter saved one sack of seed rice. With planting time running out, do you open a field or build a home first? In *Magistrate of Peach Creek*, you carry out your ruling on the town map. This Song dynasty idle city builder runs on [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild) 7.6.0. Recruit officials, grow three wards into a prefecture and return to finished projects and letters from your neighbours.
+A flood took the Shen family home. Mother and daughter saved one sack of seed rice. With planting time running out, do you open a field or build a home first? In *Magistrate of Peach Creek*, you carry out your ruling on the town map. This Song dynasty idle city builder runs on [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild) 7.7.0. Recruit officials, grow three wards into a prefecture and return to finished projects and letters from your neighbours.
 
 [在线试玩 · Play online](https://cnedwin.github.io/PortedGamesEgret/PeachCreek/)
 
@@ -149,10 +149,16 @@ If WebGPU cannot start, the game retries with WebGL2. When a device cannot recov
 
 ## 引擎副本 · Engine copy
 
-白鹭 7.6.0，提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`。生成记录、引擎 Apache-2.0 许可及第三方来源见 [vendor/SOURCE.md](vendor/SOURCE.md)。以下命令在引擎仓库中运行。
-
-Egret 7.6.0 at `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`. See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance, the engine’s Apache-2.0 licence and third-party credits. The generation command runs in the engine repository.
+在仓库根目录运行以下命令，从共享快照还原本地引擎。 · Run this at the repository root to restore the local engine from the shared snapshot.
 
 ```sh
-node tools/vendor-game.mjs <PeachCreek> @egret/engine @egret/engine/shader2d @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/web/audio
+node tools/engine-files.mjs hydrate --game PeachCreek
+```
+
+白鹭 7.7.0，提交 `8bf75d8048779bd53515ecd39a01f39942d65e81`。生成记录、引擎 Apache-2.0 许可及第三方来源见 [vendor/SOURCE.md](vendor/SOURCE.md)。以下命令在引擎仓库中运行。
+
+Egret 7.7.0 at `8bf75d8048779bd53515ecd39a01f39942d65e81`. See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance, the engine’s Apache-2.0 licence and third-party credits. The generation command runs in the engine repository.
+
+```sh
+node tools/vendor-game.mjs <PeachCreek> @egret/engine @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/web/audio @egret/engine/shader2d @egret/engine/display
 ```

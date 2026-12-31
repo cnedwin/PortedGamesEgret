@@ -2,11 +2,11 @@
 
 **[进入游戏展示库](https://cnedwin.github.io/PortedGamesEgret/) · [Browse and play the games](https://cnedwin.github.io/PortedGamesEgret/?lang=en)**
 
-引擎能力矩阵基准 · Matrix baseline [Egret Rebuild 7.6.0](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.6.0) ([`ebe0a198`](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
+引擎能力矩阵基准 · Matrix baseline [Egret Rebuild 7.7.0](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.7.0) ([`8bf75d80`](https://github.com/cnedwin/Egret_rebuild/commit/8bf75d8048779bd53515ecd39a01f39942d65e81)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
 
-30 款游戏共用一份[白鹭引擎 7.6.0 快照](shared/egret/README.md)。展示站按需加载共享模块，各游戏的入口、资源和存档保持独立。查看[逐款适配记录](docs/EGRET-7.6.md)和[能力矩阵](CAPABILITIES.md)。
+30 款游戏共用一份[白鹭引擎 7.7.0 快照](shared/egret/README.md)。展示站按需加载共享模块，各游戏的入口、资源和存档保持独立。查看[逐款适配记录](docs/EGRET-7.7.md)和[能力矩阵](CAPABILITIES.md)。
 
-All 30 games use one [Egret 7.6.0 snapshot](shared/egret/README.md). The gallery loads shared modules on demand. Each game keeps its own entry point, assets and saves. See the [per-game migration notes](docs/EGRET-7.6.md) and [capability matrix](CAPABILITIES.md).
+All 30 games use one [Egret 7.7.0 snapshot](shared/egret/README.md). The gallery loads shared modules on demand. Each game keeps its own entry point, assets and saves. See the [per-game migration notes](docs/EGRET-7.7.md) and [capability matrix](CAPABILITIES.md).
 
 [逐款查看 7.4 和 7.5 新能力的使用场景与实现 · Explore the 7.4 and 7.5 changes in each game](docs/EGRET-7.5.md)
 
@@ -131,9 +131,9 @@ The market is still open in Luoyang as armies gather outside Nanpi. Choose one o
 
 ### 江湖侠客梦 · A Wuxia Dream
 
-在白鹭 7.6.0 重制版里，从小虾米居出发，与林平之切磋，访客栈、结交同伴，寻找十四天书。向《金庸群侠传》、智冠公司与金庸先生致敬。
+在白鹭 7.7.0 重制版里，从小虾米居出发，与林平之切磋，访客栈、结交同伴，寻找十四天书。向《金庸群侠传》、智冠公司与金庸先生致敬。
 
-In this Egret 7.6.0 remake, spar with Lin Pingzhi, meet companions at the inn and seek the fourteen books. A tribute to Heroes of Jin Yong, Soft-World and Jin Yong.
+In this Egret 7.7.0 remake, spar with Lin Pingzhi, meet companions at the inn and seek the fourteen books. A tribute to Heroes of Jin Yong, Soft-World and Jin Yong.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/JY/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/jy) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/jy) · [游戏指南 / Guide](JY/README.md)
 

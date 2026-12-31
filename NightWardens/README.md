@@ -161,14 +161,20 @@ rules and runaway numbers, while feel and difficulty still need people to play.
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 · Engine commit：`ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0，与 `vendor/SOURCE.md` 一致 · as in `vendor/SOURCE.md`）。
+在仓库根目录运行以下命令，从共享快照还原本地引擎。 · Run this at the repository root to restore the local engine from the shared snapshot.
+
+```sh
+node tools/engine-files.mjs hydrate --game NightWardens
+```
+
+- 引擎提交 · Engine commit：`8bf75d8048779bd53515ecd39a01f39942d65e81`（v7.7.0，与 `vendor/SOURCE.md` 一致 · as in `vendor/SOURCE.md`）。
 - 生成命令 · Made with（在引擎仓库里 · in the engine repository）：
 
 ```sh
-node tools/vendor-game.mjs ../PortedGamesEgret/NightWardens @egret/engine @egret/engine/shader2d @egret/engine/ui @egret/engine/ui/semantics \
-  @egret/engine/web/semantics @egret/engine/kit @egret/engine/web/kit @egret/engine/web/game @egret/engine/audio \
-  @egret/engine/web/audio @egret/engine/text @egret/engine/web/text @egret/engine/particles @egret/engine/animation \
-  @egret/engine/layout @egret/engine/input/gamepad @egret/engine/web/gamepad @egret/engine/webgpu @egret/engine/webgl2
+node tools/vendor-game.mjs ../PortedGamesEgret/NightWardens @egret/engine @egret/engine/ui @egret/engine/ui/semantics @egret/engine/web/semantics \
+  @egret/engine/kit @egret/engine/web/kit @egret/engine/web/game @egret/engine/audio @egret/engine/web/audio \
+  @egret/engine/text @egret/engine/web/text @egret/engine/particles @egret/engine/animation @egret/engine/layout \
+  @egret/engine/input/gamepad @egret/engine/web/gamepad @egret/engine/webgpu @egret/engine/webgl2 @egret/engine/shader2d @egret/engine/display
 ```
 
 - 用到的入口 · Entries used：`@egret/engine`、`@egret/engine/web/game`、`@egret/engine/animation`、`@egret/engine/particles`、`@egret/engine/layout`、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/web/semantics`、`@egret/engine/kit`、`@egret/engine/web/kit`、`@egret/engine/audio`、`@egret/engine/web/audio`、`@egret/engine/input/gamepad`、`@egret/engine/web/gamepad`；`@egret/engine/webgpu` 和 `@egret/engine/webgl2` 由 `createBrowserGame` 按浏览器载入 · loaded by `createBrowserGame` as the browser allows.

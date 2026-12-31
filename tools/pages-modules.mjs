@@ -180,7 +180,7 @@ async function tidewakeEntry(page) {
 // sideEffects:false on the engine or copy implementations into a second build.
 function tidewakeProfiles(page, files, aliases) {
   const full = new Map();
-  if (!page || fingerprint !== '77fd9fec4fc328d48655f3041e08023caee18f27379e707284d8b21efa3f3378') return full;
+  if (!page || fingerprint !== 'dc9c046b19df025324fb512db2221ea7180e2146a9d3a10746fd8409ed74b02f') return full;
   const reviewed = {
     '@egret/engine/world3d': 'Attribute3D CubeTexture3D Geometry3D Mesh3D Object3D Scene3D Texture3D Water3D ' +
       'createAmbientLight3D createCustomShader3D createDirectionalLight3D createGeometry3D createHemisphereLight3D ' +

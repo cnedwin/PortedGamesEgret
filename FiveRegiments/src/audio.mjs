@@ -8,9 +8,45 @@ import { masterOneShot } from './audio-mastering.mjs';
 import { ARRANGEMENTS, RATE, SOUNDS, TRACKS } from './audio-synthesis.mjs';
 export { RATE, SOUNDS, court } from './audio-synthesis.mjs';
 
-// The build embeds the small, self-contained module. A Worker has no access
-// to the page import map. An unpacked checkout keeps the ordinary fallback.
+// The embedded worker only synthesizes PCM. The source entry uses the same
+// arrangement in slices, and both paths use the page's Egret encoder.
 const scoreSource = typeof __IMPERIAL_SCORE__ === 'string' ? __IMPERIAL_SCORE__ : null;
+// Nested timers can add several milliseconds of silence per slice. Prefer a
+// real task boundary that lets the host run input and rendering in between.
+function nextAudioTask() {
+  if (typeof globalThis.scheduler?.yield === 'function') return globalThis.scheduler.yield();
+  return new Promise(resolve => {
+    if (typeof MessageChannel !== 'function') {
+      setTimeout(resolve, 0);
+      return;
+    }
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      port2.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+}
+
+// Egret emits 16-bit mono PCM here. Keep the first WAV header and adjust its
+// two sizes so long loops can yield between blocks without changing samples.
+async function encodeScore(samples, open) {
+  const frames = 32768, header = 44;
+  const wav = new Uint8Array(header + samples.length * 2);
+  for (let start = 0; start < samples.length; start += frames) {
+    if (start) await nextAudioTask();
+    if (!open()) return null;
+    const block = encodeWav([samples.subarray(start, start + frames)], RATE);
+    if (start === 0) wav.set(block);
+    else wav.set(block.subarray(header), header + start * 2);
+  }
+  const view = new DataView(wav.buffer);
+  view.setUint32(4, wav.length - 8, true);
+  view.setUint32(40, wav.length - header, true);
+  return wav;
+}
 
 export function createScoreRenderer(source) {
   const pending = new Set();
@@ -20,19 +56,19 @@ export function createScoreRenderer(source) {
       if (closed || disabled) return null;
       return new Promise(resolve => {
         let worker, url, timer;
-        const finish = bytes => {
+        const finish = samples => {
           if (!pending.delete(finish)) return;
           clearTimeout(timer);
           worker?.terminate();
           if (url) URL.revokeObjectURL(url);
-          if (!bytes) disabled = true;
-          resolve(bytes);
+          if (!samples) disabled = true;
+          resolve(samples);
         };
         pending.add(finish);
         try {
           url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
           worker = new Worker(url, { type: 'module', name: 'imperial-score' });
-          worker.onmessage = ({ data }) => finish(data instanceof Uint8Array && data.length > 44 ? data : null);
+          worker.onmessage = ({ data }) => finish(data instanceof Float32Array && data.length ? data : null);
           worker.onerror = event => { event.preventDefault(); finish(null); };
           worker.onmessageerror = () => finish(null);
           timer = setTimeout(() => finish(null), 8000);
@@ -40,7 +76,7 @@ export function createScoreRenderer(source) {
         } catch {
           finish(null);
         }
-      });
+      }).then(samples => samples && encodeScore(samples, () => !closed));
     },
     dispose() {
       closed = true;
@@ -52,7 +88,6 @@ export function createScoreRenderer(source) {
 const MUSIC_LEVEL = 0.38;
 const TRACK_FADE = 0.42;
 const EFFECT_DEADLINE_MS = 120;
-const nextAudioTask = () => new Promise(resolve => setTimeout(resolve, 0));
 
 export function createSound(scope, { on = true } = {}) {
   const audio = scope.use(
@@ -79,7 +114,7 @@ export function createSound(scope, { on = true } = {}) {
       const until = performance.now() + 4;
       do {
         const step = notes.next();
-        if (step.done) return encodeWav([step.value], RATE);
+        if (step.done) return encodeScore(step.value, open);
       } while (performance.now() < until);
       await nextAudioTask();
     }
@@ -91,8 +126,8 @@ export function createSound(scope, { on = true } = {}) {
     if (previous) return previous;
     const entry = { buffer: null, ready: null };
     cache.set(name, entry);
-    // Loop rendering and WAV encoding stay off the effects queue. A worker
-    // failure falls back to the same synthesis and Egret encoder, once per track.
+    // Loop rendering and sliced WAV encoding stay off the effects queue.
+    // A worker failure falls back to the same synthesis, once per track.
     function local() {
       if (cache === tunes) {
         const task = fallback.then(nextAudioTask).then(() => localScore(name));

@@ -109,9 +109,15 @@ Simulation and data are separate from the 2D view, art preparation, interface an
 
 ## 引擎副本 · Engine copy
 
-本作使用 Egret 提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0）。来源、入口和许可证见 `vendor/SOURCE.md`、`vendor/LICENSE` 和 `vendor/NOTICE`。副本由引擎的 `tools/vendor-game.mjs` 生成。
+在仓库根目录运行以下命令，从共享快照还原本地引擎。 · Run this at the repository root to restore the local engine from the shared snapshot.
 
-The game vendors the Egret 7.6.0 release at the commit above. `tools/vendor-game.mjs` retains the imported 2D engine, Play UI and redistribution notices. Gameplay and its three modal panels both use native Egret rendering. Keyed rows retain the list and surviving controls on compatible membership changes. Image sources and paragraph raster density use native bindings and styles. · 装备图片冷加载由原生声明式视图排队；同结构的物品列表通过键控集合更新，保留滚动、焦点和仍存在的行。原生段落密度替代整个 UI 坐标树的缩放；物理背板预算不变。首屏按实际资源准备项显示进度并可重试，保留逻辑坐标、规则和存档。
+```sh
+node tools/engine-files.mjs hydrate --game FengshenChronicle
+```
+
+本作使用 Egret 提交 `8bf75d8048779bd53515ecd39a01f39942d65e81`（v7.7.0）。来源、入口和许可证见 `vendor/SOURCE.md`、`vendor/LICENSE` 和 `vendor/NOTICE`。副本由引擎的 `tools/vendor-game.mjs` 生成。
+
+The game vendors the Egret 7.7.0 release at the commit above. `tools/vendor-game.mjs` retains the imported 2D engine, Play UI and redistribution notices. Gameplay and its three modal panels both use native Egret rendering. Keyed rows retain the list and surviving controls on compatible membership changes. Image sources and paragraph raster density use native bindings and styles. · 装备图片冷加载由原生声明式视图排队；同结构的物品列表通过键控集合更新，保留滚动、焦点和仍存在的行。原生段落密度替代整个 UI 坐标树的缩放；物理背板预算不变。首屏按实际资源准备项显示进度并可重试，保留逻辑坐标、规则和存档。
 
 在仓库根目录通过静态 HTTP 预览打开 `/FengshenChronicle/`。游戏无需业务后端。ES modules 与 import maps 需要 HTTP 或 HTTPS 页面。
 

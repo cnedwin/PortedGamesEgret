@@ -279,11 +279,17 @@ See [training verification](docs/COURT.md#verification) for repeatable checks. T
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 [`ebe0a1984fa517f1a98365ffd75a57297c5d5c45`](https://github.com/cnedwin/Egret_rebuild/commit/ebe0a1984fa517f1a98365ffd75a57297c5d5c45)，见 [vendor/SOURCE.md](vendor/SOURCE.md)。 · Engine commit `ebe0a198`.
+在仓库根目录运行以下命令，从共享快照还原本地引擎。 · Run this at the repository root to restore the local engine from the shared snapshot.
+
+```sh
+node tools/engine-files.mjs hydrate --game FiveRegiments
+```
+
+- 白鹭 7.7.0 提交 [`8bf75d8048779bd53515ecd39a01f39942d65e81`](https://github.com/cnedwin/Egret_rebuild/commit/8bf75d8048779bd53515ecd39a01f39942d65e81)，见 [vendor/SOURCE.md](vendor/SOURCE.md)。 · Egret 7.7.0 commit `8bf75d80`.
 - 生成命令（在引擎仓库里）· Made with, in the engine repository:
 
 ```sh
-node tools/vendor-game.mjs ../PortedGamesEgret/FiveRegiments @egret/engine @egret/engine/world3d @egret/engine/webgl2/world3d @egret/engine/webgpu/world3d @egret/engine/kit @egret/engine/web/kit @egret/engine/audio @egret/engine/web/audio @egret/engine/input/gamepad @egret/engine/play @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/bitmapfont @egret/engine/paragraph @egret/engine/web/paragraph
+node tools/vendor-game.mjs ../PortedGamesEgret/FiveRegiments @egret/engine @egret/engine/world3d @egret/engine/webgl2/world3d @egret/engine/webgpu/world3d @egret/engine/kit @egret/engine/web/kit @egret/engine/audio @egret/engine/web/audio @egret/engine/input/gamepad @egret/engine/play @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/bitmapfont @egret/engine/paragraph @egret/engine/web/paragraph @egret/engine/ui/view @egret/engine/display
 ```
 
 - 游戏代码直接用到的入口：`@egret/engine/world3d`、`@egret/engine/webgpu/world3d`（`tools/look.mjs` 用 `@egret/engine/webgl2/world3d`）、`@egret/engine/kit`、`@egret/engine/web/kit`、`@egret/engine/web/audio`、`@egret/engine/input/gamepad`。 · Entries the game imports itself are listed above.

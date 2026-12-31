@@ -75,8 +75,8 @@ motion (reduced already when the system asks for it) and switch the language.
 
 ## 引擎副本 · Engine copy
 
-预览使用《沙画江山》的白鹭 7.6.0 引擎入口。首次检出时在仓库根目录运行 `node tools/engine-files.mjs hydrate --game SandScroll`。新建项目会在自己的 `vendor/` 中获得完整副本、许可和工具。
+预览使用《沙画江山》的白鹭 7.7.0 引擎入口。首次检出时在仓库根目录运行 `node tools/engine-files.mjs hydrate --game SandScroll`。新建项目会在自己的 `vendor/` 中获得完整副本、许可和工具。
 
-The preview uses Sand Scroll’s Egret 7.6.0 entries. On a fresh checkout run `node tools/engine-files.mjs hydrate --game SandScroll` at the repository root. A newly created game gets its own engine, licenses and tools in `vendor/`.
+The preview uses Sand Scroll’s Egret 7.7.0 entries. On a fresh checkout run `node tools/engine-files.mjs hydrate --game SandScroll` at the repository root. A newly created game gets its own engine, licenses and tools in `vendor/`.
 
-[引擎来源 · Engine source](../../SandScroll/vendor/SOURCE.md) · `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`
+[引擎来源 · Engine source](../../SandScroll/vendor/SOURCE.md) · `8bf75d8048779bd53515ecd39a01f39942d65e81`

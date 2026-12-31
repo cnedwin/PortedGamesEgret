@@ -1,8 +1,8 @@
 {
   "version": "0.28.2",
-  "inputs": "59da513a1aa34e770cf482ce94c4ec41f114ce68cc3d945867b9b529ce5ab63c",
+  "inputs": "85014253b482f65fbffde3476d649175a2c3997b894a56003abc5ebbb0077fdd",
   "initial": [
-    "./build/main.js?v=bfdf62286fab",
+    "./build/main.js?v=2ffc1ac50ce4",
     "./build/part-chunk-XCODBM5P.js",
     "./build/part-chunk-UC7MOXGA.js",
     "./build/part-chunk-C3TMRCV7.js",
@@ -10,8 +10,8 @@
   ],
   "files": {
     "main.js": {
-      "bytes": 364108,
-      "sha256": "bfdf62286fabb14f7571a95e0c39af39f6ae6b6b291575011907ea65eac1b39a"
+      "bytes": 364198,
+      "sha256": "2ffc1ac50ce4a29b8d020f33e37d4be4e0c52aef911257e836d20af199433b82"
     },
     "part-court-score-S5H42LL4.js": {
       "bytes": 2020,

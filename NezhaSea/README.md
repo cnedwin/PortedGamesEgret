@@ -149,12 +149,18 @@ PC 首领专项（同一公开运行时，Edge 158 / RTX 5090 Laptop / WebGPU）
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 的提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0），生成记录见 [vendor/SOURCE.md](vendor/SOURCE.md)。集市与强化卡片使用原生标签绑定和多文字叶子按钮面板；仅 CSS 缩放由引擎 arrange 通知。 · Market and upgrade cards use native bound labels and leaf-button panels; the engine's arrange hook also covers CSS-only scaling.
+在仓库根目录运行以下命令，从共享快照还原本地引擎。 · Run this at the repository root to restore the local engine from the shared snapshot.
+
+```sh
+node tools/engine-files.mjs hydrate --game NezhaSea
+```
+
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 的提交 `8bf75d8048779bd53515ecd39a01f39942d65e81`（v7.7.0），生成记录见 [vendor/SOURCE.md](vendor/SOURCE.md)。集市与强化卡片使用原生标签绑定和多文字叶子按钮面板；仅 CSS 缩放由引擎 arrange 通知。 · Market and upgrade cards use native bound labels and leaf-button panels; the engine's arrange hook also covers CSS-only scaling.
 
 The runtime is from Egret Rebuild main at the commit above. Run the following command in the engine checkout to reproduce it.
 
 ```sh
-node tools/vendor-game.mjs ../PortedGamesEgret/NezhaSea @egret/engine @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/ui/view @egret/engine/web/audio @egret/engine/shader2d
+node tools/vendor-game.mjs ../PortedGamesEgret/NezhaSea @egret/engine @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/ui/view @egret/engine/web/audio @egret/engine/shader2d @egret/engine/display
 ```
 
 游戏入口使用可复现的模块打包以减少首屏请求；引擎副本保持原样，规则与音频 Worker 保持独立源文件。更新源码或引擎后，在本目录重新生成并校验入口。 · The release uses a reproducible module bundle to reduce startup requests without modifying the vendored engine. Rebuild and verify it after source or engine changes.

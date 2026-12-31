@@ -1,5 +1,5 @@
 /* 全屏重装战区舞台：3D World3D 画布铺满视口，2D 战术叠加界面（createWorld3DOverlay）按安全区自适应覆盖其上。
-   Full-viewport 3D armored arena with Egret 7.3.0 World3DOverlay safe-area HUD mounted directly above. */
+   Full-viewport 3D armored arena with Egret World3DOverlay safe-area HUD mounted directly above. */
 html,
 body {
   margin: 0;

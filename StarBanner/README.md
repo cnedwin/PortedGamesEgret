@@ -171,8 +171,14 @@ Select a knight to reveal gold hoofprints for critical hits against visible enem
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 · Engine commit：`ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0，见 · see [vendor/SOURCE.md](vendor/SOURCE.md)；引擎 #528 merge `0e7b29321a07ec956f66efb293c79798270512bd`）。
-- 生成命令 · Made with：`node tools/vendor-game.mjs ../PortedGamesEgret/StarBanner @egret/engine @egret/engine/shader2d @egret/engine/world3d @egret/engine/webgpu/world3d @egret/engine/webgl2/world3d @egret/engine/kit @egret/engine/web/kit @egret/engine/audio @egret/engine/web/audio @egret/engine/input/gamepad @egret/engine/web/gamepad @egret/engine/input/hover @egret/engine/web/hover @egret/engine/ui/semantics @egret/engine/web/semantics @egret/engine/animation @egret/engine/ui @egret/engine/ui/testing`
+在仓库根目录运行以下命令，从共享快照还原本地引擎。 · Run this at the repository root to restore the local engine from the shared snapshot.
+
+```sh
+node tools/engine-files.mjs hydrate --game StarBanner
+```
+
+- 引擎提交 · Engine commit：`8bf75d8048779bd53515ecd39a01f39942d65e81`（v7.7.0，见 · see [vendor/SOURCE.md](vendor/SOURCE.md)；引擎 #528 merge `0e7b29321a07ec956f66efb293c79798270512bd`）。
+- 生成命令 · Made with：`node tools/vendor-game.mjs ../PortedGamesEgret/StarBanner @egret/engine @egret/engine/world3d @egret/engine/webgpu/world3d @egret/engine/webgl2/world3d @egret/engine/kit @egret/engine/web/kit @egret/engine/audio @egret/engine/web/audio @egret/engine/input/gamepad @egret/engine/web/gamepad @egret/engine/input/hover @egret/engine/web/hover @egret/engine/ui/semantics @egret/engine/web/semantics @egret/engine/animation @egret/engine/ui @egret/engine/ui/testing @egret/engine/shader2d @egret/engine/display`
 - 用到的入口 · Entries used：`@egret/engine/world3d`、`@egret/engine/webgpu/world3d`、`@egret/engine/webgl2/world3d`、`@egret/engine/kit`、`@egret/engine/web/kit`、`@egret/engine/web/audio`、`@egret/engine/input/gamepad`、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/web/semantics`、`@egret/engine/ui/testing`。
 - 生产交付 / Production delivery：固定开发期 esbuild 0.28.2，`npm ci --prefix tools/launch-bundle --ignore-scripts`，`node tools/launch-bundle/build.mjs`；更新引擎或修改游戏源码后重新生成 `bundle/`、入口 HTML 的 preload 和 manifest。普通用户直接打开网页，不需要 Node 或开发服务器。原 vendor/ 与可读 src/ 保留。 · Rebuild the content-hashed ESM outputs, HTML preloads and provenance manifest after source/vendor updates. The public player needs no Node or server; raw source and vendor remain available.
 - 生产包专项 / Delivery check：`node --test test/bundle.test.mjs` 校验生成来源、文件 hash、共享依赖、可选后端与资源 URL。 · Verify source/output identity, chunk graph, optional backend preload and asset URL placement.

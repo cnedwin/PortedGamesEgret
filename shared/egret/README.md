@@ -1,6 +1,6 @@
 # 共用白鹭引擎 · Shared Egret runtime
 
-30 款游戏共用一份 [Egret 7.6.0](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.6.0) 快照。目录名为完整上游提交号。各游戏的 `vendor/SOURCE.md` 记录来源和许可，`engine-files.json` 列出所需文件。游戏包以外部导入引用白鹭，由页面 import map 解析。
+30 款游戏共用一份 [Egret 7.7.0](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.7.0) 快照。目录名为完整上游提交号。各游戏的 `vendor/SOURCE.md` 记录来源和许可，`engine-files.json` 列出所需文件。游戏包以外部导入引用白鹭，由页面 import map 解析。
 
 All 30 games use the snapshot named after the upstream commit. Each game records its inputs and licences separately. Published game bundles import Egret through the page import map.
 

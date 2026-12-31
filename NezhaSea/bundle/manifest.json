@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "esbuild": "0.28.2",
-  "engine": "ebe0a1984fa517f1a98365ffd75a57297c5d5c45",
+  "engine": "8bf75d8048779bd53515ecd39a01f39942d65e81",
   "inputs": {
     "index.html": "c059827410b1347ac80ccffebb074aaf3d9cb24575c66f4fbe4a76d312caa1f2",
     "src/actor-art.mjs": "39533f66f556ae790a109f4e918e75d219c5a3ab529cb2b951a8cbf1a6cf38fd",
@@ -28,7 +28,7 @@
     "tools/launch-bundle/build.mjs": "ad517901dc1529a79de4e612de9fe2f128beb6bd214b233eb68f4b4521279e59",
     "tools/launch-bundle/package-lock.json": "af670548862ddd042e4c186d387227ec45228cd9b16d3e255c501b7bfcf7ab3a",
     "tools/launch-bundle/package.json": "228d39133454cf16999d9a3165a9b89f2c77c96bcd361b3a613535c9aae0693d",
-    "vendor/SOURCE.md": "1de02c5a7379866188936201ff29e13f370358a2ae630ba2bee125086682d4c8",
+    "vendor/SOURCE.md": "9e956b8eb2c61a6d38d3ab1c9ee3c840981df914a7645a3e1287d7122a4c7002",
     "vendor/importmap.json": "470f38bac2c58f6ee16c58fb3a22528b17b909cc0df6aea00647b94ba497baeb"
   },
   "outputs": {

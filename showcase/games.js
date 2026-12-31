@@ -355,7 +355,7 @@ export const GAMES = [
     ],
     zh: "江湖侠客梦", en: "A Wuxia Dream",
     genre: { zh: "武侠角色扮演", en: "Wuxia role-playing" },
-    summary: { zh: "在白鹭 7.6.0 重制版里，从小虾米居出发，与林平之切磋，访客栈、结交同伴，寻找十四天书。向《金庸群侠传》、智冠公司与金庸先生致敬。", en: "In this Egret 7.6.0 remake, spar with Lin Pingzhi, meet companions at the inn and seek the fourteen books. A tribute to Heroes of Jin Yong, Soft-World and Jin Yong." },
+    summary: { zh: "在白鹭 7.7.0 重制版里，从小虾米居出发，与林平之切磋，访客栈、结交同伴，寻找十四天书。向《金庸群侠传》、智冠公司与金庸先生致敬。", en: "In this Egret 7.7.0 remake, spar with Lin Pingzhi, meet companions at the inn and seek the fourteen books. A tribute to Heroes of Jin Yong, Soft-World and Jin Yong." },
     features: [
       {
         title: { zh: "原生数据界面与屏幕栈", en: "Native data views and screen stack" },

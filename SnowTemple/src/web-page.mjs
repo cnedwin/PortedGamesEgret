@@ -14,7 +14,7 @@ export function openSnowPage(page = document, browser = window) {
     coarse: browser.matchMedia('(pointer: coarse)').matches,
     touch: (browser.navigator.maxTouchPoints ?? 0) > 0,
     focus,
-    saveStorage: () => snowSaveStorage(() => browser.localStorage),
+    saveStorage: browserSaveStorage,
     motion: { current: prefersReducedMotion, watch: watchReducedMotion },
     yieldTask: () => new Promise(done => browser.setTimeout(done)),
     reload: () => browser.location.reload(),
@@ -53,20 +53,4 @@ export function openSnowPage(page = document, browser = window) {
     },
     inspect(name, value) { browser[name] = value; }
   };
-}
-
-/** Readable browser storage can still carry an older save when writes exceed quota. */
-export function snowSaveStorage(getStorage) {
-  const storage = browserSaveStorage();
-  if (storage.persistent || !getStorage) return storage;
-  try {
-    const readable = getStorage();
-    if (readable) {
-      readable.getItem('');
-      return readable;
-    }
-  } catch {
-    // The page cannot read local storage.
-  }
-  return storage;
 }

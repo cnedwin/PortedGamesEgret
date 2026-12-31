@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (25 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-29 个游戏、315 条笔记：未解决 74，部分解决 26，游戏侧绕过 27，已写入文档 47，已解决 141。
+30 个游戏、320 条笔记：未解决 78，部分解决 26，游戏侧绕过 27，已写入文档 47，已解决 142。
 
-315 notes from 29 games: 74 open, 26 partly resolved, 27 worked around in the game, 47 documented, 141 resolved.
+320 notes from 30 games: 78 open, 26 partly resolved, 27 worked around in the game, 47 documented, 142 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -49,12 +49,13 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `bones-rigid-region-instancing` | LanternShadows#14 单骨皮片的实例化仍需接入共享绘制 · Instancing rigid cutouts in shared drawing | 未解决 · open |
 | `browser-game-css-fit-pixel-ratio` | FengshenChronicle#5 固定 DPR 与 CSS 放大后的画质 · Fixed DPR and CSS-upscaled field quality | 已在游戏侧绕过 · worked around |
 | `browser-pointer-delivery-order` | FiveRegiments#11 浏览器迟到触点会关闭整套输入 · A delayed browser sample retires the pointer surface | 已在游戏侧绕过 · worked around |
-| `browser-save-storage-readable-quota` | SnowTemple#11 浏览器存储探测会隐藏可读的旧档 · Write probe hides readable saves | 未解决 · open |
+| `burst-atlas-compaction` | Tidewake#4 Running counters compact static label pages · 动态读数牵动整页文字 | 未解决 · open |
 | `burst-layer` | OperaDrums#20 `game.burst` 没有图层 · `game.burst` has no layer | 未解决 · open |
 | `camera-zoom-clamp` | NineProvinces#4 相机缩放超出范围时抛错而不是夹住 · The camera throws instead of clamping a zoom out of range | 未解决 · open |
 | `decal-changes-material` | TeaHorseRoad#8 `createDecal3D` 改写传入的材质 · `createDecal3D` changes the material it is given | 未解决 · open |
 | `declarative-range-control` | NineProvinces#10 原生数据界面缺少具名范围控件 · Declarative views have no named range control | 未解决 · open |
 | `declarative-tab-arrow-selection` | NineProvinces#12 数据界面页签需要业务方显式实现方向键选中 · Declarative tabs require explicit arrow selection | 未解决 · open |
+| `decode-without-overlay-upload` | Tidewake#5 Decoding for World3D warms a 2D texture · 读取三维贴图触发二维预上传 | 未解决 · open |
 | `expanded-stage-pixel-ratio` | LanternShadows#8 扩展舞台的画布像素密度 · Backing density on an expanded stage | 已在游戏侧绕过 · worked around |
 | `geometry-budget-reuse` | FivePhases#1 每帧的几何预算连复用的几何也一起算 · The per-frame geometry budget also counts reused geometry | 部分解决 · partly |
 | `gltf-webp-texture` | FiveRegiments#1 `loadGltf3D` 不认 `EXT_texture_webp` · `loadGltf3D` does not take `EXT_texture_webp` | 未解决 · open |
@@ -139,8 +140,11 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `wechat-idle-backdrop` | LubanBridge#8 微信静态画面被底色覆盖 · WeChat backdrop overwrites idle frames | 已在游戏侧绕过 · worked around |
 | `world3d-attached-interactive-markers` | NineProvinces#11 原生 World3D 投影标记不能直接接入附着式 Play，且没有交互选项 · Native World3D projected markers cannot attach directly to attached Play and have no interactive option | 部分解决 · partly |
 | `world3d-entry-graphics-service-gap` | FiveRegiments#10 首战独立图形服务与调度长间隔 · Independent entry graphics-service and scheduling gaps | 未解决 · open |
+| `world3d-finite-attributes` | Tidewake#1 Geometry3D accepts non-finite attributes · 属性非有限值 | 未解决 · open |
+| `world3d-incomplete-triangles` | Tidewake#2 computeNormals accepts a partial triangle · 三角形索引不完整 | 未解决 · open |
 | `world3d-native-marker-overlay-batching` | jelly-pandas#9 原生浮字触发整层界面提交 · Animated native markers wake the full overlay | 未解决 · open |
 | `world3d-overlay-frame-tail` | jelly-pandas#8 软件渲染下 3D 与原生叠加层的帧尾延迟 · Frame-tail latency with the native 3D overlay under software rendering | 部分解决 · partly |
+| `world3d-overlay-target-reuse` | Tidewake#3 Oversampled overlay reallocates full targets on a short screen · 矮屏叠加层重复分配整屏目标 | 未解决 · open |
 | `world3d-prepare-internal-passes` | FiveRegiments#8 World3D 预热入口尚不覆盖内置场景与后处理通道 · World3D preparation does not yet expose built-in scene and post passes | 未解决 · open |
 | `world3d-scene-geometry-ownership` | Wulin#14 场景离场与独有几何的归属 · Ownership of scene geometry | 已在游戏侧绕过 · worked around |
 | `world3d-screen-markers-safe-insets` | TeaHorseRoad#29 3D DOM 标记不能分边避让安全区 · 3D DOM markers cannot respect per-edge safe areas | 已在游戏侧绕过 · worked around |
@@ -149,32 +153,33 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 
 | 游戏 · Game | 笔记 · Notes | 未解决 · Open | 部分 · Partly | 绕过 · Worked around | 文档 · Documented | 已解决 · Resolved | 引擎已解决待去掉 · To take out | 引擎副本 · Engine pin |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
-| [CanalWatch](../CanalWatch/ENGINE-NOTES.md) | 8 | 0 | 1 | 2 | 2 | 3 | 0 | `cb6e72e` |
-| [FengshenChronicle](../FengshenChronicle/ENGINE-NOTES.md) | 5 | 1 | 0 | 1 | 0 | 3 | 0 | `cb6e72e` |
-| [FivePhases](../FivePhases/ENGINE-NOTES.md) | 7 | 1 | 1 | 0 | 0 | 5 | 0 | `cb6e72e` |
-| [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 11 | 9 | 0 | 1 | 0 | 1 | 0 | `cb6e72e` |
-| [FPS](../FPS/ENGINE-NOTES.md) | 17 | 2 | 3 | 0 | 2 | 10 | 0 | `cb6e72e` |
-| [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 14 | 0 | 1 | 4 | 1 | 8 | 0 | `cb6e72e` |
-| [IroncladBlitz](../IroncladBlitz/ENGINE-NOTES.md) | 3 | 0 | 0 | 1 | 2 | 0 | 0 | `cb6e72e` |
-| [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 11 | 4 | 2 | 0 | 0 | 5 | 0 | `cb6e72e` |
-| [JY](../JY/ENGINE-NOTES.md) | 6 | 3 | 1 | 0 | 0 | 2 | 0 | `cb6e72e` |
-| [LanternShadows](../LanternShadows/ENGINE-NOTES.md) | 14 | 3 | 1 | 3 | 2 | 5 | 0 | `cb6e72e` |
-| [LoveElective](../LoveElective/ENGINE-NOTES.md) | 8 | 2 | 1 | 0 | 0 | 5 | 0 | `cb6e72e` |
-| [LubanBridge](../LubanBridge/ENGINE-NOTES.md) | 8 | 3 | 0 | 3 | 1 | 1 | 0 | `cb6e72e` |
-| [MechanismCity](../MechanismCity/ENGINE-NOTES.md) | 22 | 1 | 2 | 1 | 5 | 13 | 0 | `cb6e72e` |
-| [NezhaSea](../NezhaSea/ENGINE-NOTES.md) | 19 | 2 | 1 | 3 | 1 | 12 | 0 | `cb6e72e` |
-| [NightWardens](../NightWardens/ENGINE-NOTES.md) | 5 | 0 | 0 | 1 | 3 | 1 | 0 | `cb6e72e` |
-| [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 16 | 4 | 3 | 0 | 1 | 8 | 0 | `cb6e72e` |
-| [OneScroll](../OneScroll/ENGINE-NOTES.md) | 2 | 0 | 0 | 1 | 1 | 0 | 0 | `cb6e72e` |
-| [OperaDrums](../OperaDrums/ENGINE-NOTES.md) | 24 | 13 | 1 | 1 | 3 | 6 | 0 | `cb6e72e` |
-| [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 11 | 0 | 4 | 2 | 0 | 5 | 0 | `cb6e72e` |
-| [Rally](../Rally/ENGINE-NOTES.md) | 7 | 3 | 0 | 0 | 2 | 2 | 0 | `cb6e72e` |
-| [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 4 | 1 | 0 | `cb6e72e` |
-| [Shanhai](../Shanhai/ENGINE-NOTES.md) | 3 | 0 | 0 | 0 | 0 | 3 | 0 | `cb6e72e` |
-| [SkyboundPress](../SkyboundPress/ENGINE-NOTES.md) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | `cb6e72e` |
-| [SkyforgeBlitz](../SkyforgeBlitz/ENGINE-NOTES.md) | 3 | 0 | 0 | 0 | 3 | 0 | 0 | `cb6e72e` |
-| [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 11 | 6 | 0 | 0 | 0 | 5 | 0 | `cb6e72e` |
-| [StarBanner](../StarBanner/ENGINE-NOTES.md) | 13 | 3 | 0 | 0 | 4 | 6 | 0 | `cb6e72e` |
-| [TaiwanMahjong](../TaiwanMahjong/ENGINE-NOTES.md) | 13 | 3 | 0 | 1 | 3 | 6 | 0 | `cb6e72e` |
-| [TeaHorseRoad](../TeaHorseRoad/ENGINE-NOTES.md) | 33 | 6 | 1 | 1 | 7 | 18 | 0 | `cb6e72e` |
-| [Wulin](../Wulin/ENGINE-NOTES.md) | 14 | 3 | 3 | 1 | 0 | 7 | 0 | `cb6e72e` |
+| [CanalWatch](../CanalWatch/ENGINE-NOTES.md) | 8 | 0 | 1 | 2 | 2 | 3 | 0 | `8bf75d8` |
+| [FengshenChronicle](../FengshenChronicle/ENGINE-NOTES.md) | 5 | 1 | 0 | 1 | 0 | 3 | 0 | `8bf75d8` |
+| [FivePhases](../FivePhases/ENGINE-NOTES.md) | 7 | 1 | 1 | 0 | 0 | 5 | 0 | `8bf75d8` |
+| [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 11 | 9 | 0 | 1 | 0 | 1 | 0 | `8bf75d8` |
+| [FPS](../FPS/ENGINE-NOTES.md) | 17 | 2 | 3 | 0 | 2 | 10 | 0 | `8bf75d8` |
+| [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 14 | 0 | 1 | 4 | 1 | 8 | 0 | `8bf75d8` |
+| [IroncladBlitz](../IroncladBlitz/ENGINE-NOTES.md) | 3 | 0 | 0 | 1 | 2 | 0 | 0 | `8bf75d8` |
+| [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 11 | 4 | 2 | 0 | 0 | 5 | 0 | `8bf75d8` |
+| [JY](../JY/ENGINE-NOTES.md) | 6 | 3 | 1 | 0 | 0 | 2 | 0 | `8bf75d8` |
+| [LanternShadows](../LanternShadows/ENGINE-NOTES.md) | 14 | 3 | 1 | 3 | 2 | 5 | 0 | `8bf75d8` |
+| [LoveElective](../LoveElective/ENGINE-NOTES.md) | 8 | 2 | 1 | 0 | 0 | 5 | 0 | `8bf75d8` |
+| [LubanBridge](../LubanBridge/ENGINE-NOTES.md) | 8 | 3 | 0 | 3 | 1 | 1 | 0 | `8bf75d8` |
+| [MechanismCity](../MechanismCity/ENGINE-NOTES.md) | 22 | 1 | 2 | 1 | 5 | 13 | 0 | `8bf75d8` |
+| [NezhaSea](../NezhaSea/ENGINE-NOTES.md) | 19 | 2 | 1 | 3 | 1 | 12 | 0 | `8bf75d8` |
+| [NightWardens](../NightWardens/ENGINE-NOTES.md) | 5 | 0 | 0 | 1 | 3 | 1 | 0 | `8bf75d8` |
+| [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 16 | 4 | 3 | 0 | 1 | 8 | 0 | `8bf75d8` |
+| [OneScroll](../OneScroll/ENGINE-NOTES.md) | 2 | 0 | 0 | 1 | 1 | 0 | 0 | `8bf75d8` |
+| [OperaDrums](../OperaDrums/ENGINE-NOTES.md) | 24 | 13 | 1 | 1 | 3 | 6 | 0 | `8bf75d8` |
+| [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 11 | 0 | 4 | 2 | 0 | 5 | 0 | `8bf75d8` |
+| [Rally](../Rally/ENGINE-NOTES.md) | 7 | 3 | 0 | 0 | 2 | 2 | 0 | `8bf75d8` |
+| [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 4 | 1 | 0 | `8bf75d8` |
+| [Shanhai](../Shanhai/ENGINE-NOTES.md) | 3 | 0 | 0 | 0 | 0 | 3 | 0 | `8bf75d8` |
+| [SkyboundPress](../SkyboundPress/ENGINE-NOTES.md) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | `8bf75d8` |
+| [SkyforgeBlitz](../SkyforgeBlitz/ENGINE-NOTES.md) | 3 | 0 | 0 | 0 | 3 | 0 | 0 | `8bf75d8` |
+| [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 11 | 5 | 0 | 0 | 0 | 6 | 0 | `8bf75d8` |
+| [StarBanner](../StarBanner/ENGINE-NOTES.md) | 13 | 3 | 0 | 0 | 4 | 6 | 0 | `8bf75d8` |
+| [TaiwanMahjong](../TaiwanMahjong/ENGINE-NOTES.md) | 13 | 3 | 0 | 1 | 3 | 6 | 0 | `8bf75d8` |
+| [TeaHorseRoad](../TeaHorseRoad/ENGINE-NOTES.md) | 33 | 6 | 1 | 1 | 7 | 18 | 0 | `8bf75d8` |
+| [Tidewake](../Tidewake/ENGINE-NOTES.md) | 5 | 5 | 0 | 0 | 0 | 0 | 0 | `8bf75d8` |
+| [Wulin](../Wulin/ENGINE-NOTES.md) | 14 | 3 | 3 | 1 | 0 | 7 | 0 | `8bf75d8` |

@@ -1,5 +1,5 @@
 {
-  "engine": "ebe0a1984fa517f1a98365ffd75a57297c5d5c45",
+  "engine": "8bf75d8048779bd53515ecd39a01f39942d65e81",
   "esbuild": "0.28.2",
   "entry": "game-XSL4LQ6G.mjs",
   "river": "chunk-FL6LY534.mjs",
@@ -8,7 +8,7 @@
     "canal-dusk.webp": "2c85a389dd57519ef1303e86f9e0c0d379cbeda25e030358b1b04c2a73879d45"
   },
   "inputs": {
-    "engine-files.json": "34859e6e5ec9d62005a5359865ec9c2d35537c4000c1232c9b164dc4efc53f0e",
+    "engine-files.json": "2eb981463aa74edaa73daaf6ec31d51bb6f0dffe366610df6b8b0d276500512e",
     "src/art-cache.mjs": "6f5814356a7f064cac1cdc8401a2df51ccbdf0e430b53579480507359b7eee98",
     "src/chart-input.mjs": "c09c7f8e9771fbfd66018203b801ef588ff40306ceb153deeb982d8b334d8662",
     "src/chart.mjs": "739c8e9bed38f052e29d7083243ef2b927fe3571e94a49a1d9405f80e01a6be9",
@@ -52,7 +52,7 @@
     "src/view.mjs": "bd1716837d4e2e1647e77c6f206b66c45b123e8ff04d8843728a379421c0ffeb",
     "style.css": "b024242122b9bd22c8e88662afc0842085cb42ba5b7ecf99ae4f9e970b3e5101",
     "tools/bundle.mjs": "8b8f08c4fc7d529527aeab47f65ac14ea2916a1d93f0fd3561a5d29bd18e9cc6",
-    "vendor/SOURCE.md": "dbb0c40deca087ee08eaec91fd74b5bbfb4a789183915f8f79616d226e97e1b3",
+    "vendor/SOURCE.md": "5d6f92c4d5ebd2102f2b42638b27fae33154be774845421329dcdea85fda1aa9",
     "vendor/importmap.json": "7cb287610e175b3b9d99b869498e7ec4baa177cceeb21876ef1da375f69c7c08",
     "index.html": "93077eaf2f553e075791f8604afb8b62dfca176355b1952993ad0defe8c3d303"
   },

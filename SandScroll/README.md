@@ -155,11 +155,17 @@ Your first clear sets the palette of Spring Hills. Azurite shades the far peaks,
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0，见 `vendor/SOURCE.md`）。 · Engine commit `ebe0a198` (see `vendor/SOURCE.md`).
+在仓库根目录运行以下命令，从共享快照还原本地引擎。 · Run this at the repository root to restore the local engine from the shared snapshot.
+
+```sh
+node tools/engine-files.mjs hydrate --game SandScroll
+```
+
+- 引擎提交 `8bf75d8048779bd53515ecd39a01f39942d65e81`（v7.7.0，见 `vendor/SOURCE.md`）。 · Engine commit `8bf75d80` (see `vendor/SOURCE.md`).
 - 生成命令（在引擎仓库里）· Made with, in the engine repository:
 
 ```sh
-node tools/vendor-game.mjs ../PortedGamesEgret/SandScroll @egret/engine @egret/engine/ui @egret/engine/ui/semantics @egret/engine/web/semantics @egret/engine/kit @egret/engine/web/kit @egret/engine/web/game @egret/engine/audio @egret/engine/web/audio @egret/engine/text @egret/engine/web/text @egret/engine/particles @egret/engine/webgpu @egret/engine/webgl2 @egret/engine/web/pointer
+node tools/vendor-game.mjs ../PortedGamesEgret/SandScroll @egret/engine @egret/engine/ui @egret/engine/ui/semantics @egret/engine/web/semantics @egret/engine/kit @egret/engine/web/kit @egret/engine/web/game @egret/engine/audio @egret/engine/web/audio @egret/engine/text @egret/engine/web/text @egret/engine/particles @egret/engine/webgpu @egret/engine/webgl2 @egret/engine/web/pointer @egret/engine/display
 ```
 
 - 游戏代码直接用到的入口：`@egret/engine`、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/web/semantics`、`@egret/engine/kit`、`@egret/engine/web/kit`、`@egret/engine/web/game`、`@egret/engine/web/audio`、`@egret/engine/particles`；WebGPU 与 WebGL2 后端由 `createBrowserGame` 按需加载。 · Entries the game imports itself are listed above; the WebGPU and WebGL2 backends are loaded by `createBrowserGame` as needed.

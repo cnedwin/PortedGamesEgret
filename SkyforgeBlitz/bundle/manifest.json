@@ -1,7 +1,7 @@
 {
-  "engine": "ebe0a1984fa517f1a98365ffd75a57297c5d5c45",
+  "engine": "8bf75d8048779bd53515ecd39a01f39942d65e81",
   "esbuild": "0.28.2",
-  "bundle": "6e68436eeda0628cd30538a7f89e035541d084ce82e4f042a5079b95d7e958fd",
+  "bundle": "640e1114ae7b7b49231bd6da3b43898f3da5a88b5e7ff80b8ee6a87cd0c5c0f9",
   "worker": "9d18df76dfb4d543a9b709a2f8ee54356121ebcc5f31cd2231a93dc34d09983c",
   "inputs": {
     "src/audio/effects.mjs": "19ce1f36cced95846db6557f1b2ff4bf4d1e996049f557dee651163d020ac180",
@@ -9,9 +9,9 @@
     "src/audio/render-worker.mjs": "de64263463589aeefbb9690bebb5c707aff46181045f6df36d248b8d7d8436b6",
     "src/audio/score.mjs": "70d3be379780630820ff8409740fb97cc9ddaacd73414ef5ade70f86d579d577",
     "src/audio/sound.mjs": "9f6d0cf6929dcdc9838d693379ce37489622fc5969b197daf4385cebd3dc267d",
-    "src/i18n.mjs": "3532aa0c9e91e471bc4cf26ac87d55f4e27eb0400c072232fba6ba6791e6524a",
+    "src/i18n.mjs": "1efad762e99ac9872def41ffca15da150afb63fbfa451981c12e6d728916fabe",
     "src/main.mjs": "fb3616c7aa81315e7bea484e0987d54e03e7f559f6a4d3eb54e64bd3319f2b76",
-    "src/saves.mjs": "1dfb6d93c2148395cb5fc4905b3276a375394fe1719efe600a1637a546f1b6ee",
+    "src/saves.mjs": "8ec11b06af8f53f2ad78a1dbb9d102c2b0c63f10bba4e99982d517a982f44d77",
     "src/screens.mjs": "2872ef565dcd99261ea8d2441485b8d86ee97c0ca5060b7e41cf7decc68e7452",
     "src/sim/arenas.mjs": "5f9eee80b7c61c954d02727098a2ecf8f414d8942aface7126702601e1f3046a",
     "src/sim/ballistics.mjs": "4840774eaeaad8c91a972a80128d7d96ab21845dca5bdd801edeb6cb1ee58260",
@@ -36,7 +36,7 @@
     "src/view/terrain-mesh3d.mjs": "68c37662c02d5954759e6ed482b42faab45337209efab20a4fec4792d1fdc0da",
     "src/view/vfx-particles.mjs": "36d2cfcce1089a7cb1886801d4f46a8ccef1d62893c4713ce035c41333dc6d84",
     "src/view/world-view.mjs": "df01bcf57a91c1c9876ee730b0e2836b012ea85381ed3e7a8e7d2b6de7830389",
-    "vendor/SOURCE.md": "0268bae718055611d31d2bebaee403eae794fe2acc77fcdb4c86999ad2d5e046",
+    "vendor/SOURCE.md": "c7087e9426d962bca9c1bd7c8d9a1b8554442d0235b697efb58142f6c3346673",
     "vendor/importmap.json": "242eff62f1e30705bc46fcb2a76648a9cfac75905423a8c7d61d204ea42377b1"
   }
 }

@@ -26,6 +26,14 @@ test('the reviewed pointer adapter ships intact and an unknown clock still stops
   assert.ok(!manifest.inputs.includes('src/pointer-timeline.mjs'));
 });
 
+test('the embedded score worker leaves Egret encoding to the page', () => {
+  assert.ok(manifest.inputs.includes('src/audio-worker.mjs'));
+  assert.deepEqual(manifest.inputs.filter(name => name.startsWith('vendor/')), [
+    'vendor/SOURCE.md', 'vendor/engine/dist/web/input/BrowserPointerInput.js'
+  ]);
+  assert.doesNotMatch(bundle, /AUDIO_WAV_INVALID/);
+});
+
 test('the release has one current ESM bundle from the exact source graph and pinned build tool', () => {
   execFileSync(process.execPath, ['tools/bundle.mjs', '--check'], { cwd, stdio: 'pipe' });
   const html = read('index.html');

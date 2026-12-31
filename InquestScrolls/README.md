@@ -158,14 +158,14 @@ On LAN HTTP, browsers without `crypto.subtle.digest` use engine labels for parag
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（v7.6.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `8bf75d8048779bd53515ecd39a01f39942d65e81`（v7.7.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
 The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit
-`ebe0a1984fa517f1a98365ffd75a57297c5d5c45` (v7.6.0), copied by the engine's `tools/vendor-game.mjs`; see
+`8bf75d8048779bd53515ecd39a01f39942d65e81` (v7.7.0), copied by the engine's `tools/vendor-game.mjs`; see
 [vendor/SOURCE.md](vendor/SOURCE.md).
 
 ```sh
-node tools/vendor-game.mjs <this folder> @egret/engine @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/paragraph @egret/engine/web/paragraph @egret/engine/web/text-input @egret/engine/ui @egret/engine/ui/editing @egret/engine/web/editing @egret/engine/layout @egret/engine/resources @egret/engine/web/resources @egret/engine/input/hover @egret/engine/web/hover @egret/engine/web/audio @egret/engine/animation @egret/engine/web/gestures
+node tools/vendor-game.mjs <this folder> @egret/engine @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/paragraph @egret/engine/web/paragraph @egret/engine/web/text-input @egret/engine/ui @egret/engine/ui/editing @egret/engine/web/editing @egret/engine/ui/semantics @egret/engine/web/semantics @egret/engine/layout @egret/engine/resources @egret/engine/web/resources @egret/engine/input/hover @egret/engine/web/hover @egret/engine/web/audio @egret/engine/animation @egret/engine/web/gestures @egret/engine/display
 ```
 
 网页发布入口 · Web release entry

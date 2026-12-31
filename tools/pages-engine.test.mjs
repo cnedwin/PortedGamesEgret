@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { hydrateEngineFiles } from './engine-files.mjs';
-import { compactPagesEngine, inspectSnapshot } from './pages-engine.mjs';
+import { compactPagesEngine, inspectSnapshot, pagesEngine } from './pages-engine.mjs';
 import { finalizeJyClient } from './pages-jy.mjs';
 import { engineIdentityFiles } from '../JY/src/browser-imports.mjs';
 import { checkSiteSize } from './pages-release.mjs';
@@ -59,7 +59,7 @@ async function site(t, names = ['First', 'Second']) {
 }
 
 test('the reviewed Blob worker cannot authorize a new module, a changed URL or a different revision', async t => {
-  const pin = 'ebe0a1984fa517f1a98365ffd75a57297c5d5c45';
+  const pin = pagesEngine.revision;
   const file = 'engine/dist/web/ktx2/BrowserKtx2.js';
   const original = read(new URL('../shared/egret/' + pin + '/' + file, import.meta.url));
   const { source } = await site(t);

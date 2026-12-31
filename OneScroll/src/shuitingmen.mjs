@@ -155,9 +155,11 @@ export function pagodaTrim(width,spire) {
   const rim=width*.509, start=width*(spire?.048:.237);
   for(let j=0;j<8;j++) {
     const a=j*Math.PI/4;
-    const line = (t,u,offset,tint) => {
-      const radius=start+(rim-start)*t;
+    const line = (reach,u,offset,tint) => {
+      const radius=start+(rim-start)*reach;
       const x=radius*Math.sin(Math.PI/8)*u,z=radius*Math.cos(Math.PI/8);
+      // The lip projects past the rim, where the pagodaEaves height curve ends.
+      const t=Math.min(1,reach);
       const height=(spire?.61:.326)*(1-t)**1.48+.041*width*Math.abs(u)**7*t*t;
       positions.push(x*Math.cos(a)+z*Math.sin(a),height+offset,z*Math.cos(a)-x*Math.sin(a));
       colors.push(...tint);

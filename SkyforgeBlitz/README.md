@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《天穹轰炸：奥术铁砧》是基于[白鹭引擎 7.6.0](https://github.com/cnedwin/Egret_rebuild)开发的立体弹道对战游戏。观察风向，带四位炮手越过飞艇船坞和熔炉塔。可以直接瞄准敌人，也能用一枚炮弹挖掉他脚下的浮岛。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/)
+《天穹轰炸：奥术铁砧》是基于[白鹭引擎 7.7.0](https://github.com/cnedwin/Egret_rebuild)开发的立体弹道对战游戏。观察风向，带四位炮手越过飞艇船坞和熔炉塔。可以直接瞄准敌人，也能用一枚炮弹挖掉他脚下的浮岛。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/)
 
-Skyforge Blitz is a turn-based artillery game built on [Egret Engine 7.6.0](https://github.com/cnedwin/Egret_rebuild). Read the wind and aim across the airship docks or the furnace tower. Land a direct hit or carve out the ground beneath an opponent. [Play online](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/)
+Skyforge Blitz is a turn-based artillery game built on [Egret Engine 7.7.0](https://github.com/cnedwin/Egret_rebuild). Read the wind and aim across the airship docks or the furnace tower. Land a direct hit or carve out the ground beneath an opponent. [Play online](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/)
 
 ## 玩法与操作 · How to play
 
@@ -129,7 +129,7 @@ Complete the feat and win to earn the badge for the selected captain. Four capta
   - `ballistics.mjs` — 固定步长风偏重力积分、双螺旋集束分裂、跃迁瞬移、奇点黑洞与坠渊秒杀；
   - `tactical-ai.mjs` — 三档逆向弹道积分求解战术 AI 与机械巨龙多阶段预告决策；
   - `match.mjs` — CT 延迟回合状态机与快照导出。
-- `src/view/` — 白鹭 7.6.0 `World3D` 立体表现与着色器层：
+- `src/view/` — 白鹭 7.7.0 `World3D` 立体表现与着色器层：
   - `terrain-mesh3d.mjs` — 厚岩层挤出、坡面装饰与熔岩焦痕 · Layered rock, surface details and molten scars.
   - `atelier3d.mjs`, `pilot3d.mjs`, `podium3d.mjs`, `heroes3d.mjs` — 分件网格、四名炮手、展台与机械巨龙 · Meshes, gunners, podium and Mecha-Drake.
   - `scenery3d.mjs` — 天空、环形观星台、高架桥、飞艇与水面 · Sky, ring observatories, viaducts, airships and water.
@@ -142,12 +142,18 @@ Complete the feat and win to earn the badge for the selected captain. Four capta
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交号 · Engine commit：`ebe0a1984fa517f1a98365ffd75a57297c5d5c45`（与 `vendor/SOURCE.md` 一致）。
+在仓库根目录运行以下命令，从共享快照还原本地引擎。 · Run this at the repository root to restore the local engine from the shared snapshot.
+
+```sh
+node tools/engine-files.mjs hydrate --game SkyforgeBlitz
+```
+
+- 引擎提交号 · Engine commit：`8bf75d8048779bd53515ecd39a01f39942d65e81`（与 `vendor/SOURCE.md` 一致）。
 - 生成命令 · Command：
   ```sh
-  node tools/vendor-game.mjs ../PortedGamesEgret/SkyforgeBlitz @egret/engine @egret/engine/world3d @egret/engine/webgl2/world3d @egret/engine/webgpu/world3d @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/kit @egret/engine/web/kit @egret/engine/web/game @egret/engine/audio @egret/engine/web/audio @egret/engine/bitmapfont @egret/engine/web/gestures @egret/engine/web/hover @egret/engine/text @egret/engine/web/text
+  node tools/vendor-game.mjs ../PortedGamesEgret/SkyforgeBlitz @egret/engine @egret/engine/world3d @egret/engine/webgl2/world3d @egret/engine/webgpu/world3d @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/kit @egret/engine/web/kit @egret/engine/web/game @egret/engine/audio @egret/engine/web/audio @egret/engine/bitmapfont @egret/engine/web/gestures @egret/engine/web/hover @egret/engine/text @egret/engine/web/text @egret/engine/display
   ```
-- 用到的入口 · Entries used：`@egret/engine`、`@egret/engine/world3d`、`@egret/engine/webgl2/world3d`、`@egret/engine/webgpu/world3d`、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/ui/testing`、`@egret/engine/web/semantics`、`@egret/engine/kit`、`@egret/engine/web/kit`、`@egret/engine/web/game`、`@egret/engine/audio`、`@egret/engine/web/audio`、`@egret/engine/bitmapfont`、`@egret/engine/web/gestures`、`@egret/engine/web/hover`、`@egret/engine/text`、`@egret/engine/web/text`。
+- 用到的入口 · Entries used：`@egret/engine`、`@egret/engine/world3d`、`@egret/engine/webgl2/world3d`、`@egret/engine/webgpu/world3d`、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/ui/testing`、`@egret/engine/web/semantics`、`@egret/engine/kit`、`@egret/engine/web/kit`、`@egret/engine/web/game`、`@egret/engine/audio`、`@egret/engine/web/audio`、`@egret/engine/bitmapfont`、`@egret/engine/web/gestures`、`@egret/engine/web/hover`、`@egret/engine/text`、`@egret/engine/web/text`、`@egret/engine/display`。
 
 ### 启动包 · Startup bundle
 

@@ -33,3 +33,17 @@ test('rounded tile courses follow eight lifted corners on each pagoda level', as
   assert.equal(corners,8);
   assert.ok(geometry.index.data.length/3 < 1500);
 });
+
+test('the projecting trim stays at the height of each pagoda eave, including the spire', async () => {
+  const { pagodaTrim } = await import('../src/shuitingmen.mjs');
+  for (let floor=0;floor<5;floor++) {
+    const width=2.96-.36*floor;
+    const p=pagodaTrim(width,floor===4).getAttribute('position').data;
+    assert.ok(p.every(Number.isFinite));
+    let tips=0;
+    for (let i=0;i<p.length;i+=3) {
+      if (Math.hypot(p[i],p[i+2])>width*.509 && Math.abs(p[i+1]-(.041*width+.003))<1e-6) tips++;
+    }
+    assert.equal(tips,16,'both ends of all eight lips extend past the roof');
+  }
+});

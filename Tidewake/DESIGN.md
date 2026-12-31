@@ -8,9 +8,9 @@
 
 The helm changes the heading, hoisting changes exposed canvas and bracing changes the angle of the working sails. The crew preserves the original sailing speeds in Auto. Manual trim turns at 60°/s up to 60° either side. With a beam wind, match the suggested 45° for up to 8% extra wind drive on intact sails. Poor trim can cost up to 48%. The gauge shows the change in sail drive. Cargo, damage, currents and inertia still affect speed. In a headwind, change tack first.
 
-《航海世家》是基于白鹭引擎 7.6.0 的原创单人航海 RPG，工程名 Tidewake。沈砚要证明父亲没有刻错灯线。阿玛妮想找回从账簿上消失的救船人。两人同去马六甲，想从一张旧渔网里找到的答案却不同。
+《航海世家》是基于白鹭引擎 7.7.0 的原创单人航海 RPG，工程名 Tidewake。沈砚要证明父亲没有刻错灯线。阿玛妮想找回从账簿上消失的救船人。两人同去马六甲，想从一张旧渔网里找到的答案却不同。
 
-House of Sails is an original single-player sailing RPG built with Egret 7.6.0. Shen Yan wants to clear his father’s name. Amani wants credit for the rescuers the ledger left out. The same fishing net in Melaka might give both of them an answer.
+House of Sails is an original single-player sailing RPG built with Egret 7.7.0. Shen Yan wants to clear his father’s name. Amani wants credit for the rescuers the ledger left out. The same fishing net in Melaka might give both of them an answer.
 
 [上手指南 · Controls](README.md) · [剧情与委托，含剧透 · Story spoilers](STORY.md) · [地理资料 · Geography](ROUTES.md) · [设计研究 · Research](RESEARCH.md)
 
@@ -133,7 +133,7 @@ Dispatching a free sailor builds experience. Practice requires using the talent.
 
 ## 素材与归属 · Sources and credits
 
-- [白鹭引擎 · Egret 7.6.0](https://github.com/cnedwin/Egret_rebuild) 使用仓库共享副本，版本见 [inventory](engine-files.json)。引擎许可与第三方声明见 [LICENSE](vendor/LICENSE) 和 [NOTICE](vendor/NOTICE)。The gallery shares the engine snapshot listed in the inventory. Retain its licence and notices.
+- [白鹭引擎 · Egret 7.7.0](https://github.com/cnedwin/Egret_rebuild) 使用仓库共享副本，版本见 [inventory](engine-files.json)。引擎许可与第三方声明见 [LICENSE](vendor/LICENSE) 和 [NOTICE](vendor/NOTICE)。The gallery shares the engine snapshot listed in the inventory. Retain its licence and notices.
 - [航海研究](RESEARCH.md)记录《大航海时代》系列、ATLAS、帆航与海事博物馆资料的出处和研究范围。本作的案件、船员、委托、商团及规则由本项目创作。The research notes distinguish reference material from original writing, characters, rules and world design.
 - [港城立面](assets/harbour-walls.webp)为本作制作。16 格门窗、木构和灰泥墙面共用一张图，装入码头材质第 3–6 行。图像尚未到达时绘制简化窗格。The 16 original facade tiles occupy four rows of the quay atlas. Recessed panes remain visible while the artwork loads.
 - [港口工艺图集](assets/harbour-craft.webp)为本作原创。16 格图案包含木雕、藻饰、铺面、瓦垄与石材，位于同一材质第 7–10 行。两张图分别加载，未到达时使用本地材质。栏杆、斗拱、绸缎和瓷罐另有立体结构。The original 16-tile craft sheet adds carved screens, shop interiors, roof courses and masonry to rows 7–10. Both sheets load independently over local surfaces. Balustrades, brackets, silk bolts and jars use solid geometry.

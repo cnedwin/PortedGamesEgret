@@ -11,3 +11,24 @@ test('engine storage adapter keeps legacy file bytes and quarantines corrupt slo
  assert(slots.write('2',world,'new'));assert.equal(map.get('wulin-slot-2'),serialize(world,'new'));
  map.set('wulin-slot-auto','broken');assert.equal(slots.read('auto').ok,false);assert.equal(map.get('wulin-slot-auto.unread'),'broken');
 });
+
+test('a full store keeps the previous season report setting and reports a recoverable write failure',()=>{
+  const map=new Map(), problems=[];
+  const quota=new Error('quota');
+  let full=false;
+  const slots=nativeSlots({
+    persistent:true,
+    setItem(key,value){if(full)throw quota;map.set(key,value);}
+  },problem=>problems.push(problem));
+  assert.equal(map.size,0);
+  slots.setSeason('off');
+  assert.equal(map.get('wulin-season'),'off');
+  full=true;
+  slots.setSeason('on');
+  assert.equal(map.get('wulin-season'),'off');
+  assert.deepEqual(problems,[{kind:'write-failed',key:'wulin-season',cause:quota}]);
+  full=false;
+  slots.setSeason('on');
+  assert.equal(map.get('wulin-season'),'on');
+  assert.equal(problems.length,1);
+});

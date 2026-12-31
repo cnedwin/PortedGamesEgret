@@ -1,38 +1,38 @@
 // 由 tools/capability-matrix.mjs 生成，不要手改 · Made by tools/capability-matrix.mjs; do not edit by hand.
 export const MATRIX = {
- "commit": "ebe0a1984fa517f1a98365ffd75a57297c5d5c45",
- "version": "7.6.0",
+ "commit": "8bf75d8048779bd53515ecd39a01f39942d65e81",
+ "version": "7.7.0",
  "versions": {
-  "CanalWatch": "7.6.0",
-  "FengshenChronicle": "7.6.0",
-  "FivePhases": "7.6.0",
-  "FiveRegiments": "7.6.0",
-  "FPS": "7.6.0",
-  "InquestScrolls": "7.6.0",
-  "IroncladBlitz": "7.6.0",
-  "jelly-pandas": "7.6.0",
-  "JY": "7.6.0",
-  "LanternShadows": "7.6.0",
-  "LoveElective": "7.6.0",
-  "LubanBridge": "7.6.0",
-  "MechanismCity": "7.6.0",
-  "NezhaSea": "7.6.0",
-  "NightWardens": "7.6.0",
-  "NineProvinces": "7.6.0",
-  "OneScroll": "7.6.0",
-  "OperaDrums": "7.6.0",
-  "PeachCreek": "7.6.0",
-  "Rally": "7.6.0",
-  "SandScroll": "7.6.0",
-  "Shanhai": "7.6.0",
-  "SkyboundPress": "7.6.0",
-  "SkyforgeBlitz": "7.6.0",
-  "SnowTemple": "7.6.0",
-  "StarBanner": "7.6.0",
-  "TaiwanMahjong": "7.6.0",
-  "TeaHorseRoad": "7.6.0",
-  "Tidewake": "7.6.0",
-  "Wulin": "7.6.0"
+  "CanalWatch": "7.7.0",
+  "FengshenChronicle": "7.7.0",
+  "FivePhases": "7.7.0",
+  "FiveRegiments": "7.7.0",
+  "FPS": "7.7.0",
+  "InquestScrolls": "7.7.0",
+  "IroncladBlitz": "7.7.0",
+  "jelly-pandas": "7.7.0",
+  "JY": "7.7.0",
+  "LanternShadows": "7.7.0",
+  "LoveElective": "7.7.0",
+  "LubanBridge": "7.7.0",
+  "MechanismCity": "7.7.0",
+  "NezhaSea": "7.7.0",
+  "NightWardens": "7.7.0",
+  "NineProvinces": "7.7.0",
+  "OneScroll": "7.7.0",
+  "OperaDrums": "7.7.0",
+  "PeachCreek": "7.7.0",
+  "Rally": "7.7.0",
+  "SandScroll": "7.7.0",
+  "Shanhai": "7.7.0",
+  "SkyboundPress": "7.7.0",
+  "SkyforgeBlitz": "7.7.0",
+  "SnowTemple": "7.7.0",
+  "StarBanner": "7.7.0",
+  "TaiwanMahjong": "7.7.0",
+  "TeaHorseRoad": "7.7.0",
+  "Tidewake": "7.7.0",
+  "Wulin": "7.7.0"
  },
  "games": [
   "CanalWatch",
@@ -1119,6 +1119,10 @@ export const MATRIX = {
      "file": "TeaHorseRoad/src/main.mjs"
     },
     {
+     "game": "Tidewake",
+     "file": "Tidewake/src/helm-readings.mjs"
+    },
+    {
      "game": "Wulin",
      "file": "Wulin/src/view/scene-markers.mjs"
     }
@@ -1188,6 +1192,12 @@ export const MATRIX = {
      "file": "TaiwanMahjong/src/main.mjs"
     }
    ]
+  },
+  {
+   "id": "@egret/engine/preparation",
+   "kind": "entry",
+   "label": "@egret/engine/preparation",
+   "games": []
   },
   {
    "id": "@egret/engine/kit",
@@ -2995,6 +3005,10 @@ export const MATRIX = {
     {
      "game": "TeaHorseRoad",
      "file": "TeaHorseRoad/src/world/programs.mjs"
+    },
+    {
+     "game": "Tidewake",
+     "file": "Tidewake/src/view/duel.mjs"
     },
     {
      "game": "Wulin",

@@ -6,7 +6,7 @@
 
 A celadon ship runs aground outside Quanzhou. Both beacons shone white that night, but one should have marked a channel for rescue boats alone. Choose a captain, take Shen Yan’s tide table aboard and trade between 28 historical ports in this original two-book sailing RPG.
 
-[白鹭引擎 · Egret 7.6.0](https://github.com/cnedwin/Egret_rebuild) · [案例页 · Case study](https://cnedwin.github.io/PortedGamesEgret/#/tidewake) · [在线试玩 · Play](https://cnedwin.github.io/PortedGamesEgret/Tidewake/)
+[白鹭引擎 · Egret 7.7.0](https://github.com/cnedwin/Egret_rebuild) · [案例页 · Case study](https://cnedwin.github.io/PortedGamesEgret/#/tidewake) · [在线试玩 · Play](https://cnedwin.github.io/PortedGamesEgret/Tidewake/)
 
 ## 玩法与操作 · How to play
 
@@ -212,6 +212,6 @@ The world uses a sea-lane network with local 3D scenes. Seamless navigation arou
 
 ## 引擎副本 · Engine copy
 
-本作使用仓库共享的白鹭引擎 7.6.0，提交 `ebe0a1984fa517f1a98365ffd75a57297c5d5c45`。从仓库根目录运行 `node tools/engine-files.mjs hydrate --game Tidewake`，再用本地 HTTP 服务访问 `/Tidewake/`。清单见 [engine-files.json](engine-files.json)，许可见 [LICENSE](vendor/LICENSE) 和 [NOTICE](vendor/NOTICE)。
+本作使用仓库共享的白鹭引擎 7.7.0，提交 `8bf75d8048779bd53515ecd39a01f39942d65e81`。从仓库根目录运行 `node tools/engine-files.mjs hydrate --game Tidewake`，再用本地 HTTP 服务访问 `/Tidewake/`。清单见 [engine-files.json](engine-files.json)，许可见 [LICENSE](vendor/LICENSE) 和 [NOTICE](vendor/NOTICE)。
 
-The gallery shares one Egret 7.6.0 snapshot. Hydrate the files listed in the inventory before serving the game over HTTP. Keep the engine licence and third-party notices with standalone exports.
+The gallery shares one Egret 7.7.0 snapshot. Hydrate the files listed in the inventory before serving the game over HTTP. Keep the engine licence and third-party notices with standalone exports.

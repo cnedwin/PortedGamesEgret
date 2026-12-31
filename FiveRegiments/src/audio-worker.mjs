@@ -1,9 +1,8 @@
-// One job per uncached loop. Transfer the final WAV without a PCM copy.
-import { encodeWav } from '@egret/engine/kit';
-import { RATE, TRACKS } from './audio-synthesis.mjs';
+// Transfer the loop's PCM without copying it. Only the page loads Egret.
+import { TRACKS } from './audio-synthesis.mjs';
 
 self.onmessage = ({ data: name }) => {
   if (!Object.hasOwn(TRACKS, name)) throw Error('Unknown score');
-  const bytes = encodeWav([TRACKS[name]()], RATE);
-  self.postMessage(bytes, [bytes.buffer]);
+  const samples = TRACKS[name]();
+  self.postMessage(samples, [samples.buffer]);
 };

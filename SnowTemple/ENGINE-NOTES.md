@@ -87,10 +87,10 @@ written as in part 3 of [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md).
 - **建议 · Proposal**：验证 canvas backing resize 后 WebKit 实际呈现，提供诊断及可恢复动态分辨率的修复。 · Validate actual browser presentation after canvas backing resize and supply a diagnostic and a fix that permits dynamic resolution.
 - **状态 · Status**：关键截图复测通过；固定尺寸可能提高 GPU 像素成本，尚未做真实 iPhone 性能及多 Safari 版本验证。 · Key visual checks pass; potential extra GPU pixel cost, physical iPhone performance and other Safari versions untested.
 
-### 11. 浏览器存储探测会隐藏可读的旧档 · Write probe hides readable saves — 未解决，游戏侧绕过 / open, worked around
-<!-- engine-note: {"id":"SnowTemple#11","status":"open","topic":"browser-save-storage-readable-quota","workaround":["src/web-page.mjs"]} -->
+### 11. 浏览器存储探测会隐藏可读的旧档 · Write probe hides readable saves — 已在 `8bf75d804` 解决 / resolved in `8bf75d804`
+<!-- engine-note: {"id":"SnowTemple#11","status":"resolved","topic":"browser-save-storage-readable-quota","workaround":[]} -->
 
-- **现象 · What happens**。引擎的 `browserSaveStorage()` 先尝试写入探测键。发生配额错误时，它切到内存，浏览器中的旧档可能依然可读。 · The native adapter switches to memory when the write probe hits quota. Older saves may still be readable.
-- **游戏里 · In the game**。优先使用白鹭浏览器存储。探测未获得持久存储时，保留仍可读的浏览器存档，并沿用已有的旧档迁移和写入失败处理。 · Keep readable existing saves when the native adapter cannot obtain writable storage.
-- **建议 · Suggestion**。独立探测读和写，向调用者报告持久写入失败，同时保留现有内容的读取能力。 · Detect read and write availability independently and retain readable persisted entries.
-- **状态 · Status**。`af03b682` 仍需此处理，单元测试覆盖拒绝写入时的旧档读取。 · Covered by the save regression tests at `af03b682`.
+- **现象 · What happens**。旧版引擎先试写一个键。浏览器存储已满时，试写失败会让游戏切换到内存，玩家看不到仍可读取的旧档。 · When storage was full, a failed write probe switched the game to memory and hid readable saves.
+- **游戏里 · In the game**。[网页入口](src/web-page.mjs)直接使用 `browserSaveStorage()`，移除了二次探测。旧档迁移和写入失败处理仍由[游戏存档模块](src/saves.mjs)负责。 · The page uses `browserSaveStorage()` directly. The game still migrates older records and handles failed writes.
+- **建议 · Suggestion**。每次保存都要检查 `save()` 的返回值。即使 `persistent` 为真，写入仍可能因配额不足而失败。 · Check each `save()` result. A persistent store can still reject a write when full.
+- **状态 · Status**。白鹭 7.7.0（`8bf75d804`）只探测读取。[存档测试](test/saves.test.mjs)覆盖配额耗尽时读取旧档、保存失败后原档不变，以及禁止读取时使用内存存档。 · Egret 7.7.0 (`8bf75d804`) probes reading only. Tests cover loading at quota, preserving the original after a failed save and using memory when reads are denied.

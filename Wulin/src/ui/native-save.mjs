@@ -25,6 +25,11 @@ export function nativeSlots(storage,onProblem=()=>{}) {
   const safeGet=key=>{try{return storage.getItem(key)}catch(error){onProblem({kind:'unreadable',key,cause:error});return null}};
   return {
     persistent:storage.persistent,
+    setSeason(value){
+      const key='wulin-season';
+      try{storage.setItem(key,value);}
+      catch(cause){onProblem({kind:'write-failed',key,cause});}
+    },
     write(slot,state,label){return open(slot).save(serialize(state,label));},
     read(slot){
       const raw=safeGet(keyOf(slot));
